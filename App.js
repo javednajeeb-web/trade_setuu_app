@@ -262,10 +262,6 @@ export default function App() {
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Voice / Smart Search modal state
-  const [voiceSearchVisible, setVoiceSearchVisible] = useState(false);
-  const [voiceSearchDraft, setVoiceSearchDraft] = useState('');
-
   // Full-screen CreatePostScreen & SettingsScreen state
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -308,12 +304,13 @@ export default function App() {
   const themeString = isDark ? 'dark' : 'light';
 
   const T = {
-    bg: isDark ? '#060D12' : '#F3F5F8',
+    bg: isDark ? '#060D12' : '#ECEFF3',
     card: isDark ? '#0B161E' : '#FFFFFF',
-    border: isDark ? '#162C37' : '#E2E8F0',
+    border: isDark ? '#162C37' : '#D8E0E8',
     text: isDark ? '#F1F5F9' : '#0F172A',
-    sub: isDark ? '#94A3B8' : '#64748B',
-    pill: isDark ? '#0F222D' : '#E9EEF5',
+    sub: isDark ? '#94A3B8' : '#526071',
+    pill: isDark ? '#0F222D' : '#E2E8F0',
+    dockOuter: isDark ? '#050B10' : '#E4E9EE',
     accent: '#0D9488',
     gold: '#C9B89A',
   };
@@ -354,10 +351,6 @@ export default function App() {
 
   useEffect(() => {
     const handler = () => {
-      if (voiceSearchVisible) {
-        setVoiceSearchVisible(false);
-        return true;
-      }
       if (showSettingsScreen) {
         setShowSettingsScreen(false);
         return true;
@@ -405,7 +398,6 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => sub.remove();
   }, [
-    voiceSearchVisible,
     showSettingsScreen,
     showCreatePostScreen,
     selectedNews,
@@ -560,6 +552,7 @@ export default function App() {
     return (
       <View style={{ flex: 1, backgroundColor: T.bg }}>
         <SettingsScreen
+          theme={themeString}
           isDark={isDark}
           themeMode={themeMode}
           onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
@@ -575,8 +568,10 @@ export default function App() {
 
   if (showCreatePostScreen) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#07121E' }}>
+      <View style={{ flex: 1, backgroundColor: isDark ? '#07121E' : T.bg }}>
         <CreatePostScreen
+          theme={themeString}
+          isDark={isDark}
           onClose={() => setShowCreatePostScreen(false)}
           onPublishPost={(newPost) => {
             setPosts((prev) => [
@@ -687,16 +682,6 @@ export default function App() {
                 <Text style={hdr.clearBtnTxt}>✕</Text>
               </TouchableOpacity>
             ) : null}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => {
-                setVoiceSearchDraft(searchQuery);
-                setVoiceSearchVisible(true);
-              }}
-              style={hdr.micBtn}
-            >
-              <Text style={hdr.micTxt}>🎙</Text>
-            </TouchableOpacity>
           </View>
 
           <TouchableOpacity
@@ -737,9 +722,19 @@ export default function App() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => setHomeSubTab('feed')}
-              style={[styles.twoToggleBtn, homeSubTab === 'feed' && styles.twoToggleBtnActive]}
+              style={[
+                styles.twoToggleBtn,
+                { backgroundColor: T.pill, borderColor: T.border },
+                homeSubTab === 'feed' && styles.twoToggleBtnActive,
+              ]}
             >
-              <Text style={[styles.twoToggleTxt, homeSubTab === 'feed' && styles.twoToggleTxtActive]}>
+              <Text
+                style={[
+                  styles.twoToggleTxt,
+                  { color: T.sub },
+                  homeSubTab === 'feed' && styles.twoToggleTxtActive,
+                ]}
+              >
                 Trade Feed
               </Text>
             </TouchableOpacity>
@@ -747,9 +742,19 @@ export default function App() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => setHomeSubTab('news')}
-              style={[styles.twoToggleBtn, homeSubTab === 'news' && styles.twoToggleBtnActive]}
+              style={[
+                styles.twoToggleBtn,
+                { backgroundColor: T.pill, borderColor: T.border },
+                homeSubTab === 'news' && styles.twoToggleBtnActive,
+              ]}
             >
-              <Text style={[styles.twoToggleTxt, homeSubTab === 'news' && styles.twoToggleTxtActive]}>
+              <Text
+                style={[
+                  styles.twoToggleTxt,
+                  { color: T.sub },
+                  homeSubTab === 'news' && styles.twoToggleTxtActive,
+                ]}
+              >
                 EXIM News
               </Text>
             </TouchableOpacity>
@@ -769,9 +774,19 @@ export default function App() {
                     key={flt}
                     activeOpacity={0.85}
                     onPress={() => setSelectedPostType(flt)}
-                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    style={[
+                      styles.filterChip,
+                      { backgroundColor: T.card, borderColor: T.border },
+                      active && styles.filterChipActive,
+                    ]}
                   >
-                    <Text style={[styles.filterChipTxt, active && styles.filterChipTxtActive]}>
+                    <Text
+                      style={[
+                        styles.filterChipTxt,
+                        { color: T.sub },
+                        active && styles.filterChipTxtActive,
+                      ]}
+                    >
                       {flt === 'All' ? 'All Posts' : flt}
                     </Text>
                   </TouchableOpacity>
@@ -792,7 +807,7 @@ export default function App() {
           ) : null}
 
           {homeSubTab === 'news' ? (
-            <ScrollView contentContainerStyle={{ paddingBottom: 105 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
               {visibleNews.map((n) => (
                 <TouchableOpacity
                   key={n.id}
@@ -801,7 +816,7 @@ export default function App() {
                   style={[styles.spaciousCard, { backgroundColor: T.card, borderColor: T.border }]}
                 >
                   <View style={styles.rowBetween}>
-                    <Text style={{ color: '#2DD4BF', fontSize: 12, fontWeight: '800' }}>
+                    <Text style={{ color: '#0D9488', fontSize: 12, fontWeight: '800' }}>
                       {n.source} • {n.date}
                     </Text>
                     <TouchableOpacity onPress={() => shareText(n.title, n.summary)}>
@@ -819,7 +834,7 @@ export default function App() {
                   {renderTranslationBlock(n.id, n.title, n.summary)}
 
                   <View style={styles.newsFooterRow}>
-                    <Text style={{ color: '#2DD4BF', fontSize: 12.5, fontWeight: '800' }}>
+                    <Text style={{ color: '#0D9488', fontSize: 12.5, fontWeight: '800' }}>
                       Read Complete News Inside App →
                     </Text>
                   </View>
@@ -827,7 +842,7 @@ export default function App() {
               ))}
             </ScrollView>
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: 105 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
               {visiblePosts.length === 0 ? (
                 <View style={[styles.spaciousCard, { backgroundColor: T.card, borderColor: T.border, alignItems: 'center' }]}>
                   <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>
@@ -964,7 +979,7 @@ export default function App() {
                         </View>
                         <View style={[styles.specCol, { paddingLeft: 10 }]}>
                           <Text style={{ color: T.sub, fontSize: 10.5, fontWeight: '700' }}>TARGET RATE</Text>
-                          <Text style={{ color: '#14B8A6', fontSize: 13.5, fontWeight: '900', marginTop: 3 }}>
+                          <Text style={{ color: '#0D9488', fontSize: 13.5, fontWeight: '900', marginTop: 3 }}>
                             {post.price}
                           </Text>
                         </View>
@@ -977,7 +992,7 @@ export default function App() {
                             setLikedIds(liked ? likedIds.filter((i) => i !== post.id) : [...likedIds, post.id])
                           }
                         >
-                          <Text style={{ color: liked ? '#14B8A6' : T.sub, fontSize: 12.5, fontWeight: '800' }}>
+                          <Text style={{ color: liked ? '#0D9488' : T.sub, fontSize: 12.5, fontWeight: '800' }}>
                             {liked ? '❤️ Liked' : '🤍 Like'}
                           </Text>
                         </TouchableOpacity>
@@ -1021,6 +1036,7 @@ export default function App() {
       {activeTab === 'mandi' && (
         <MarketPulseScreen
           theme={themeString}
+          isDark={isDark}
           onBackToApp={() => switchTab('feed')}
         />
       )}
@@ -1028,6 +1044,7 @@ export default function App() {
       {activeTab === 'logistics' && (
         <GlobalLogisticsHubScreen
           theme={themeString}
+          isDark={isDark}
           onExitHub={() => switchTab('feed')}
         />
       )}
@@ -1035,6 +1052,7 @@ export default function App() {
       {activeTab === 'services' && (
         <ServiceHubScreen
           theme={themeString}
+          isDark={isDark}
           isPaid={isPaid}
           vaultBalance={vaultBalance}
           onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
@@ -1043,123 +1061,43 @@ export default function App() {
         />
       )}
 
-      <View style={styles.bottomDockOuter}>
+      {/* IMAGE-BASED BOTTOM NAVIGATION (TRANSPARENT TOUCH ZONES ONLY, NO DUPLICATE OVERLAY TEXT) */}
+      <View style={[styles.bottomDockOuter, { backgroundColor: T.dockOuter }]}>
         <View style={styles.bottomDockFrame}>
           <Image
             source={BOTTOM_NAV_IMG}
             resizeMode="cover"
-            style={styles.bottomDockBgImage}
+            style={styles.bottomDockImage}
           />
-
-          <View style={styles.bottomDockOverlay}>
+          <View style={styles.bottomDockTouchRow}>
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.navSlot, activeTab === 'feed' && styles.navSlotActive]}
+              activeOpacity={0.7}
+              style={styles.touchSlot}
               onPress={() => switchTab('feed')}
-            >
-              <Text
-                style={[styles.navLbl, activeTab === 'feed' && styles.navLblActive]}
-                numberOfLines={1}
-              >
-                Trade Feed
-              </Text>
-            </TouchableOpacity>
-
+            />
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.navSlot, activeTab === 'mandi' && styles.navSlotActive]}
+              activeOpacity={0.7}
+              style={styles.touchSlot}
               onPress={() => switchTab('mandi')}
-            >
-              <Text
-                style={[styles.navLbl, activeTab === 'mandi' && styles.navLblActive]}
-                numberOfLines={1}
-              >
-                Market Pulse
-              </Text>
-            </TouchableOpacity>
-
+            />
             <TouchableOpacity
-              activeOpacity={0.88}
-              style={styles.centerCreateSlot}
+              activeOpacity={0.7}
+              style={styles.centerTouchSlot}
               onPress={() => setShowCreatePostScreen(true)}
-            >
-              <View style={styles.centerPlusCircle}>
-                <Text style={styles.centerPlusTxt}>+</Text>
-              </View>
-              <Text style={styles.centerLbl} numberOfLines={1}>
-                Create
-              </Text>
-            </TouchableOpacity>
-
+            />
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.navSlot, activeTab === 'logistics' && styles.navSlotActive]}
+              activeOpacity={0.7}
+              style={styles.touchSlot}
               onPress={() => switchTab('logistics')}
-            >
-              <Text
-                style={[styles.navLblTwoLine, activeTab === 'logistics' && styles.navLblActive]}
-                numberOfLines={2}
-              >
-                {'Global\nLogistics Hub'}
-              </Text>
-            </TouchableOpacity>
-
+            />
             <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.navSlot, activeTab === 'services' && styles.navSlotActive]}
+              activeOpacity={0.7}
+              style={styles.touchSlot}
               onPress={() => switchTab('services')}
-            >
-              <Text
-                style={[styles.navLbl, activeTab === 'services' && styles.navLblActive]}
-                numberOfLines={1}
-              >
-                Service Hub
-              </Text>
-            </TouchableOpacity>
+            />
           </View>
         </View>
       </View>
-
-      <Modal
-        visible={voiceSearchVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setVoiceSearchVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <Text style={styles.mHead}>Voice / Smart Search</Text>
-            <Text style={{ color: '#94A3B8', fontSize: 12, marginBottom: 8 }}>
-              Bol kar ya keyboard mic se 3+ letters/words bolen — commodity, port ya post turant filter hoga.
-            </Text>
-            <TextInput
-              style={[styles.mInp, { minHeight: 72 }]}
-              placeholder="e.g., parboiled rice jnpt or yellow maize..."
-              placeholderTextColor="#64748B"
-              value={voiceSearchDraft}
-              onChangeText={setVoiceSearchDraft}
-              autoFocus
-            />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <TouchableOpacity
-                style={[styles.readerSecondaryBtn, { flex: 1, alignItems: 'center' }]}
-                onPress={() => setVoiceSearchVisible(false)}
-              >
-                <Text style={{ color: '#E2E8F0', fontSize: 12.5, fontWeight: '800' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.mBtn}
-                onPress={() => {
-                  setSearchQuery(voiceSearchDraft.trim());
-                  setVoiceSearchVisible(false);
-                }}
-              >
-                <Text style={styles.mBtnTxt}>Search Now</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
@@ -1507,25 +1445,25 @@ const hdr = StyleSheet.create({
   brandBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    maxWidth: 120,
+    maxWidth: 112,
     marginRight: 6,
   },
   logoRing: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1.8,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1.6,
     borderColor: '#14B8A6',
     overflow: 'hidden',
     backgroundColor: '#0A161E',
   },
   brandTextCol: {
-    marginLeft: 6,
+    marginLeft: 5,
     flexShrink: 1,
   },
   brandTitle: {
     color: '#F8FAFC',
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.2,
   },
@@ -1534,7 +1472,7 @@ const hdr = StyleSheet.create({
   },
   brandSub: {
     color: '#94A3B8',
-    fontSize: 8.5,
+    fontSize: 8,
     fontWeight: '600',
     marginTop: 1,
   },
@@ -1544,14 +1482,14 @@ const hdr = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#0C1821',
     borderRadius: 18,
-    paddingHorizontal: 8,
-    height: 34,
+    paddingHorizontal: 9,
+    height: 33,
     borderWidth: 1,
     borderColor: '#1B3442',
   },
   searchIcon: {
     fontSize: 11,
-    marginRight: 4,
+    marginRight: 5,
     opacity: 0.85,
   },
   searchInput: {
@@ -1568,16 +1506,10 @@ const hdr = StyleSheet.create({
     fontSize: 11,
     fontWeight: '800',
   },
-  micBtn: {
-    paddingLeft: 4,
-  },
-  micTxt: {
-    fontSize: 12,
-  },
   iconBtn: {
-    width: 31,
-    height: 31,
-    borderRadius: 15.5,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: '#0B1720',
     borderWidth: 1,
     borderColor: '#1B3A46',
@@ -1587,7 +1519,7 @@ const hdr = StyleSheet.create({
     position: 'relative',
   },
   iconGlyph: {
-    fontSize: 12.5,
+    fontSize: 12,
     color: '#E2E8F0',
   },
   badge: {
@@ -1625,21 +1557,18 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 12,
     alignItems: 'center',
-    backgroundColor: 'rgba(15, 34, 45, 0.7)',
     borderWidth: 1,
-    borderColor: '#1B3442',
   },
   twoToggleBtnActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.26)',
-    borderColor: '#2DD4BF',
+    backgroundColor: 'rgba(13, 148, 136, 0.24)',
+    borderColor: '#0D9488',
   },
   twoToggleTxt: {
-    color: '#94A3B8',
     fontSize: 13,
     fontWeight: '800',
   },
   twoToggleTxtActive: {
-    color: '#FFFFFF',
+    color: '#0D9488',
   },
   filterStrip: {
     paddingHorizontal: 12,
@@ -1650,21 +1579,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 14,
-    backgroundColor: '#0D1B26',
     borderWidth: 1,
-    borderColor: '#1B3442',
   },
   filterChipActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.3)',
-    borderColor: '#2DD4BF',
+    backgroundColor: 'rgba(13, 148, 136, 0.24)',
+    borderColor: '#0D9488',
   },
   filterChipTxt: {
-    color: '#94A3B8',
     fontSize: 11,
     fontWeight: '700',
   },
   filterChipTxtActive: {
-    color: '#FFFFFF',
+    color: '#0D9488',
     fontWeight: '800',
   },
   activeTagBanner: {
@@ -1678,7 +1604,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
   },
   activeTagBannerTxt: {
-    color: '#5EEAD4',
+    color: '#0D9488',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -1711,7 +1637,7 @@ const styles = StyleSheet.create({
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   offerPill: {
-    color: '#14B8A6',
+    color: '#0D9488',
     fontSize: 11.5,
     fontWeight: '800',
     backgroundColor: 'rgba(13,148,136,0.14)',
@@ -1720,7 +1646,7 @@ const styles = StyleSheet.create({
     borderRadius: 7,
   },
   seeMoreTxt: {
-    color: '#38BDF8',
+    color: '#0284C7',
     fontSize: 12.5,
     fontWeight: '800',
   },
@@ -1740,7 +1666,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   safeLinkTxt: {
-    color: '#7DD3FC',
+    color: '#0284C7',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -1751,19 +1677,19 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   hashtagChip: {
-    backgroundColor: 'rgba(20, 184, 166, 0.1)',
+    backgroundColor: 'rgba(13, 148, 136, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(45, 212, 191, 0.28)',
+    borderColor: 'rgba(13, 148, 136, 0.28)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
   hashtagChipActive: {
     backgroundColor: '#0D9488',
-    borderColor: '#5EEAD4',
+    borderColor: '#14B8A6',
   },
   hashtagTxt: {
-    color: '#2DD4BF',
+    color: '#0D9488',
     fontSize: 11.5,
     fontWeight: '700',
   },
@@ -1771,7 +1697,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   transWrap: { marginTop: 10 },
-  transToggleTxt: { color: '#38BDF8', fontSize: 11.5, fontWeight: '800' },
+  transToggleTxt: { color: '#0284C7', fontSize: 11.5, fontWeight: '800' },
   langChip: {
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -1779,9 +1705,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#334155',
   },
-  langChipActive: { borderColor: '#14B8A6', backgroundColor: 'rgba(20,184,166,0.16)' },
+  langChipActive: { borderColor: '#0D9488', backgroundColor: 'rgba(13,148,136,0.16)' },
   langChipTxt: { color: '#94A3B8', fontSize: 10, fontWeight: '800' },
-  langChipTxtActive: { color: '#2DD4BF' },
+  langChipTxtActive: { color: '#0D9488' },
   transBox: { marginTop: 6, padding: 9, borderRadius: 8, borderWidth: 1 },
   videoBox: {
     marginTop: 12,
@@ -1835,8 +1761,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  // Image-Based Bottom Navigation
   bottomDockOuter: {
-    backgroundColor: '#050B10',
     paddingHorizontal: 8,
     paddingTop: 4,
     paddingBottom: Platform.OS === 'ios' ? 14 : 8,
@@ -1847,93 +1773,25 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
     backgroundColor: '#07141C',
-    borderWidth: 1,
-    borderColor: '#163844',
-    justifyContent: 'flex-end',
   },
-  bottomDockBgImage: {
+  bottomDockImage: {
     ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
-    transform: [{ scale: 1.06 }],
   },
-  bottomDockOverlay: {
+  bottomDockTouchRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
+    alignItems: 'stretch',
+    width: '100%',
     height: '100%',
-    paddingHorizontal: 4,
-    paddingBottom: 5,
-    backgroundColor: 'rgba(5, 13, 19, 0.32)',
   },
-  navSlot: {
+  touchSlot: {
     flex: 1,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 3,
-    paddingHorizontal: 2,
+    height: '100%',
   },
-  navSlotActive: {
-    backgroundColor: 'rgba(32, 191, 174, 0.16)',
-    borderBottomWidth: 2,
-    borderBottomColor: '#2DD4BF',
-  },
-  navLbl: {
-    color: '#E2E8F0',
-    fontSize: 9.5,
-    fontWeight: '800',
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
-  },
-  navLblTwoLine: {
-    color: '#E2E8F0',
-    fontSize: 9,
-    fontWeight: '800',
-    lineHeight: 10.5,
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
-  },
-  navLblActive: {
-    color: '#5EEAD4',
-  },
-  centerCreateSlot: {
-    width: 64,
-    height: 60,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    paddingBottom: 3,
-  },
-  centerPlusCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(13, 148, 136, 0.25)',
-    borderWidth: 1.5,
-    borderColor: '#5EEAD4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  centerPlusTxt: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '600',
-    lineHeight: 22,
-  },
-  centerLbl: {
-    color: '#FFFFFF',
-    fontSize: 9.5,
-    fontWeight: '800',
-    textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.85)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
+  centerTouchSlot: {
+    width: 68,
+    height: '100%',
   },
 
   readerBackdrop: {
