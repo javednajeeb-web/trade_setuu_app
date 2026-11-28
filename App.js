@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -23,19 +23,12 @@ import ServiceHubScreen from './src/screens/ServiceHubScreen';
 import MarketPulseScreen from './src/screens/MarketPulseScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import SetuAiCopilotScreen, { SetuAiFloatingTrigger } from './src/screens/SetuAiCopilotScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
 const TS_LOGO = require('./1795099375380.png');
-const COPILOT_CAPSULE_IMG = require('./IMG_20261128_171321.png');
-const COPILOT_SQUARE_IMG = require('./IMG_20261128_171240.png');
 const BOTTOM_NAV_IMG = require('./IMG_20261128_171448.png');
 
-/**
- * Common search/voice matcher usable across all search bars/engines:
- * - Matches full phrase or individual words when >= 3 letters or >= 3 words are entered.
- */
 export function smartSearchMatch(rawQuery = '', targetText = '') {
   const q = String(rawQuery || '')
     .trim()
@@ -269,19 +262,13 @@ export default function App() {
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Voice Search modal state
+  // Voice / Smart Search modal state
   const [voiceSearchVisible, setVoiceSearchVisible] = useState(false);
   const [voiceSearchDraft, setVoiceSearchDraft] = useState('');
 
   // Full-screen CreatePostScreen & SettingsScreen state
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
-
-  // SETU AI Co-Pilot state
-  const [copilotOpen, setCopilotOpen] = useState(false);
-  const [copilotFloatingWindow, setCopilotFloatingWindow] = useState(true);
-  const [copilotContext, setCopilotContext] = useState(null);
-  const [appliedDraftForCreate, setAppliedDraftForCreate] = useState(null);
 
   // See more expansion per post id
   const [expandedPosts, setExpandedPosts] = useState({});
@@ -331,42 +318,6 @@ export default function App() {
     gold: '#C9B89A',
   };
 
-  const currentScreenContext = useMemo(() => {
-    if (showCreatePostScreen) {
-      return {
-        screenName: 'CreatePostScreen',
-        title: 'Create Trade Post',
-        summary: 'Drafting trade offer, requirement, or logistics update.',
-      };
-    }
-    if (activeTab === 'mandi') {
-      return {
-        screenName: 'MarketPulseScreen',
-        title: 'Market Pulse',
-        summary: `Live commodity & USD/INR reference (₹${usdInr}).`,
-      };
-    }
-    if (activeTab === 'logistics') {
-      return {
-        screenName: 'GlobalLogisticsHubScreen',
-        title: 'Global Logistics Hub',
-        summary: 'Freight corridors, ports, and container movement.',
-      };
-    }
-    if (activeTab === 'services') {
-      return {
-        screenName: 'ServiceHubScreen',
-        title: 'Service Hub',
-        summary: `Trade tools & Setuu Vault balance (₹${vaultBalance}).`,
-      };
-    }
-    return {
-      screenName: 'TradeFeed',
-      title: homeSubTab === 'news' ? 'EXIM News' : 'Trade Feed',
-      summary: activeHashtag ? `Filtered by ${activeHashtag}` : 'Active trade posts & offers.',
-    };
-  }, [showCreatePostScreen, activeTab, usdInr, vaultBalance, homeSubTab, activeHashtag]);
-
   useEffect(() => {
     let mounted = true;
     fetch('https://open.er-api.com/v6/latest/USD')
@@ -405,10 +356,6 @@ export default function App() {
     const handler = () => {
       if (voiceSearchVisible) {
         setVoiceSearchVisible(false);
-        return true;
-      }
-      if (copilotOpen) {
-        setCopilotOpen(false);
         return true;
       }
       if (showSettingsScreen) {
@@ -459,7 +406,6 @@ export default function App() {
     return () => sub.remove();
   }, [
     voiceSearchVisible,
-    copilotOpen,
     showSettingsScreen,
     showCreatePostScreen,
     selectedNews,
@@ -475,17 +421,6 @@ export default function App() {
   const switchTab = (t) => {
     setActiveTab(t);
     setTabHistory((prev) => (prev[prev.length - 1] === t ? prev : [...prev, t]));
-  };
-
-  const openCopilotWithContext = (ctxPayload = null) => {
-    setCopilotContext(ctxPayload || currentScreenContext);
-    setCopilotOpen(true);
-  };
-
-  const handleApplyDraftFromCopilot = (payload) => {
-    if (!payload) return;
-    setAppliedDraftForCreate(payload);
-    setCopilotOpen(false);
   };
 
   const shareText = (title, body) =>
@@ -617,37 +552,6 @@ export default function App() {
     return null;
   };
 
-  const renderGlobalCopilotOverlay = () => {
-    if (!isLoggedIn || showSplash) return null;
-
-    const useCompactSquare = activeTab === 'mandi' || activeTab === 'logistics';
-
-    return (
-      <>
-        {!copilotOpen ? (
-          <SetuAiFloatingTrigger
-            isDark={isDark}
-            compactSquare={useCompactSquare}
-            capsuleSource={COPILOT_CAPSULE_IMG}
-            squareSource={COPILOT_SQUARE_IMG}
-            onPress={() => openCopilotWithContext(currentScreenContext)}
-          />
-        ) : null}
-
-        {copilotOpen ? (
-          <SetuAiCopilotScreen
-            isDark={isDark}
-            floatingWindow={copilotFloatingWindow}
-            currentContext={copilotContext || currentScreenContext}
-            onClose={() => setCopilotOpen(false)}
-            onToggleExpand={() => setCopilotFloatingWindow((prev) => !prev)}
-            onApplyDraftToScreen={handleApplyDraftFromCopilot}
-          />
-        ) : null}
-      </>
-    );
-  };
-
   if (showSplash) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
@@ -660,20 +564,11 @@ export default function App() {
           themeMode={themeMode}
           onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
           onClose={() => setShowSettingsScreen(false)}
-          onOpenAiCopilot={() => {
-            setShowSettingsScreen(false);
-            openCopilotWithContext({
-              screenName: 'SettingsScreen',
-              title: 'Settings & Preferences',
-              summary: `Theme: ${themeMode}`,
-            });
-          }}
           onSignOut={() => {
             setShowSettingsScreen(false);
             setIsLoggedIn(false);
           }}
         />
-        {renderGlobalCopilotOverlay()}
       </View>
     );
   }
@@ -682,13 +577,7 @@ export default function App() {
     return (
       <View style={{ flex: 1, backgroundColor: '#07121E' }}>
         <CreatePostScreen
-          onClose={() => {
-            setShowCreatePostScreen(false);
-            setAppliedDraftForCreate(null);
-          }}
-          onOpenAiCopilot={(ctxPayload) => openCopilotWithContext(ctxPayload)}
-          appliedDraft={appliedDraftForCreate}
-          onConsumedAppliedDraft={() => setAppliedDraftForCreate(null)}
+          onClose={() => setShowCreatePostScreen(false)}
           onPublishPost={(newPost) => {
             setPosts((prev) => [
               {
@@ -709,12 +598,10 @@ export default function App() {
               },
               ...prev,
             ]);
-            setAppliedDraftForCreate(null);
             setHomeSubTab('feed');
             setActiveTab('feed');
           }}
         />
-        {renderGlobalCopilotOverlay()}
       </View>
     );
   }
@@ -762,7 +649,6 @@ export default function App() {
     <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 }}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="#060D12" />
 
-      {/* CLEAN TOP HEADER + COMPLETE SEARCH BAR WITH VOICE & OPTIONS */}
       {showTopGlobalHeader && (
         <View style={hdr.bar}>
           <TouchableOpacity
@@ -845,7 +731,6 @@ export default function App() {
         </View>
       )}
 
-      {/* TAB 1: Trade Feed | EXIM News + Built-in Filters */}
       {activeTab === 'feed' && (
         <View style={{ flex: 1 }}>
           <View style={[styles.twoToggleBar, { backgroundColor: T.card, borderBottomColor: T.border }]}>
@@ -1133,7 +1018,6 @@ export default function App() {
         </View>
       )}
 
-      {/* TAB 2: MARKET PULSE */}
       {activeTab === 'mandi' && (
         <MarketPulseScreen
           theme={themeString}
@@ -1141,7 +1025,6 @@ export default function App() {
         />
       )}
 
-      {/* TAB 4: GLOBAL LOGISTICS HUB */}
       {activeTab === 'logistics' && (
         <GlobalLogisticsHubScreen
           theme={themeString}
@@ -1149,7 +1032,6 @@ export default function App() {
         />
       )}
 
-      {/* TAB 5: SERVICE HUB */}
       {activeTab === 'services' && (
         <ServiceHubScreen
           theme={themeString}
@@ -1161,7 +1043,6 @@ export default function App() {
         />
       )}
 
-      {/* BOTTOM NAVIGATION WITH UPLOADED REFERENCE IMAGE + 5 EXACT LABELS */}
       <View style={styles.bottomDockOuter}>
         <View style={styles.bottomDockFrame}>
           <Image
@@ -1239,7 +1120,6 @@ export default function App() {
         </View>
       </View>
 
-      {/* VOICE / DICTATION SEARCH MODAL */}
       <Modal
         visible={voiceSearchVisible}
         transparent
@@ -1281,7 +1161,6 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* FULL IN-APP NEWS READER MODAL */}
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
           <View style={styles.readerCard}>
@@ -1326,7 +1205,6 @@ export default function App() {
         </SafeAreaView>
       </Modal>
 
-      {/* SIDE DRAWER */}
       <Modal visible={drawerOpen} transparent animationType="slide">
         <View style={styles.drawerOverlay}>
           <ScrollView style={styles.drawerPanel} contentContainerStyle={{ paddingBottom: 35 }}>
@@ -1394,7 +1272,6 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* UNIVERSAL MODALS */}
       <Modal visible={!!modal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
@@ -1574,7 +1451,6 @@ export default function App() {
         </View>
       </Modal>
 
-      {/* COMMENT MODAL */}
       <Modal visible={!!commentPost} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalBox}>
@@ -1614,9 +1490,6 @@ export default function App() {
           </View>
         </View>
       </Modal>
-
-      {/* GLOBAL MOVABLE SETU AI CO-PILOT TRIGGER & FLOATING WINDOW */}
-      {renderGlobalCopilotOverlay()}
     </SafeAreaView>
   );
 }
@@ -1962,7 +1835,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Bottom Navigation with Reference Image + 5 Labels
   bottomDockOuter: {
     backgroundColor: '#050B10',
     paddingHorizontal: 8,
@@ -2064,7 +1936,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
   },
 
-  // In-App Full News Reader
   readerBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.82)',
