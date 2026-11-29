@@ -9,6 +9,7 @@ import {
   ScrollView,
   SafeAreaView,
   Switch,
+  Image,
   Alert,
   BackHandler,
   StyleSheet,
@@ -494,6 +495,40 @@ export default function CreatePostScreen({
     }
   };
 
+  const renderMediaItem = (m) => {
+    const isImage = m.type === 'image' && Boolean(m.uri || m.url);
+    return (
+      <View
+        key={m.id}
+        style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
+      >
+        <View style={styles.mediaLeftRow}>
+          {isImage ? (
+            <Image
+              source={{ uri: m.uri || m.url }}
+              style={styles.inlineThumb}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.inlineFileTag, { backgroundColor: T.pill, borderColor: T.accent }]}>
+              <Text style={[styles.inlineFileTagTxt, { color: T.accent }]}>
+                {m.type === 'video' ? 'VID' : 'PDF'}
+              </Text>
+            </View>
+          )}
+          <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
+            {m.label}
+          </Text>
+        </View>
+        <TouchableOpacity
+          onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
+        >
+          <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   const headlineListening = listeningField === 'headline';
   const detailsListening = listeningField === 'details';
 
@@ -658,21 +693,7 @@ export default function CreatePostScreen({
 
             {attachedMedia.length > 0 ? (
               <View style={styles.mediaListWrap}>
-                {attachedMedia.map((m) => (
-                  <View
-                    key={m.id}
-                    style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
-                  >
-                    <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
-                      {m.label}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
-                    >
-                      <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                {attachedMedia.map(renderMediaItem)}
               </View>
             ) : null}
 
@@ -832,6 +853,13 @@ export default function CreatePostScreen({
                   { backgroundColor: T.surface, borderColor: T.border, color: T.text },
                 ]}
               />
+
+              {/* Compact Media Preview right inside form */}
+              {attachedMedia.length > 0 ? (
+                <View style={styles.mediaListWrap}>
+                  {attachedMedia.map(renderMediaItem)}
+                </View>
+              ) : null}
             </View>
 
             {/* Separate Specification Box */}
@@ -927,21 +955,7 @@ export default function CreatePostScreen({
             {attachedMedia.length > 0 ? (
               <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
                 <Text style={[styles.label, { color: T.text }]}>Attached Files</Text>
-                {attachedMedia.map((m) => (
-                  <View
-                    key={m.id}
-                    style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
-                  >
-                    <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
-                      {m.label}
-                    </Text>
-                    <TouchableOpacity
-                      onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
-                    >
-                      <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
-                    </TouchableOpacity>
-                  </View>
-                ))}
+                {attachedMedia.map(renderMediaItem)}
               </View>
             ) : null}
           </>
@@ -1089,7 +1103,29 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  attachedTxt: { fontSize: 12, fontWeight: '700', flex: 1, marginRight: 8 },
+  mediaLeftRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+    marginRight: 8,
+  },
+  inlineThumb: {
+    width: 36,
+    height: 36,
+    borderRadius: 6,
+  },
+  inlineFileTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  inlineFileTagTxt: {
+    fontSize: 10,
+    fontWeight: '900',
+  },
+  attachedTxt: { fontSize: 12, fontWeight: '700', flex: 1 },
   previewTopMeta: {
     flexDirection: 'row',
     alignItems: 'center',
