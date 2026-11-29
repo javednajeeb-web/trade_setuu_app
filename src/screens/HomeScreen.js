@@ -6,13 +6,74 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  TextInput,
-  Image,
   StyleSheet,
-  Platform,
 } from 'react-native';
+import * as ThemeMod from '../../src/src/theme/tradeSetuuTheme';
 
 const POST_TYPE_FILTERS = ['All', 'Sell Offer', 'Buy Requirement', 'Logistics', 'Sponsored'];
+
+const FALLBACK_DARK = {
+  bg: '#0C141D',
+  card: '#151F29',
+  pill: '#1A2736',
+  border: '#243547',
+  text: '#E7EDF2',
+  sub: '#9AA8B6',
+  accent: '#1AB3A6',
+  accentSoft: 'rgba(26, 179, 166, 0.16)',
+  gold: '#C9B89A',
+  wa: '#16A34A',
+};
+
+const FALLBACK_LIGHT = {
+  bg: '#E4E8EC',
+  card: '#F2F4F7',
+  pill: '#D9DFE5',
+  border: '#C3CCD5',
+  text: '#1F2933',
+  sub: '#52606D',
+  accent: '#0F8A80',
+  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  gold: '#9C855C',
+  wa: '#15803D',
+};
+
+function resolveHomeTheme(isDark) {
+  const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+  const raw = isDark
+    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    bg: raw.bg || base.bg,
+    card: raw.card || raw.surface || base.card,
+    pill: raw.pill || raw.pillBg || base.pill,
+    border: raw.border || base.border,
+    text: raw.text || base.text,
+    sub: raw.sub || raw.subtext || base.sub,
+    accent: raw.accent || base.accent,
+    accentSoft: raw.accentSoft || base.accentSoft,
+    gold: raw.gold || base.gold,
+    wa: raw.wa || base.wa,
+  };
+}
+
+function cleanPlainText(input = '') {
+  return String(input || '')
+    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function defaultSmartMatch(rawQuery = '', targetText = '') {
   const q = String(rawQuery || '')
@@ -82,31 +143,7 @@ export default function HomeScreen({
   const feedScrollRef = useRef(null);
   const scrollOffsetRef = useRef(0);
 
-  const C = isDark
-    ? {
-        bg: '#0C141D',
-        card: '#151F29',
-        pill: '#1A2736',
-        border: '#243547',
-        text: '#EDF2F7',
-        sub: '#9AA8B6',
-        accent: '#1AB3A6',
-        accentSoft: 'rgba(26, 179, 166, 0.16)',
-        gold: '#C9B89A',
-        wa: '#16A34A',
-      }
-    : {
-        bg: '#E6EAEE',
-        card: '#F5F7F9',
-        pill: '#DCE2E8',
-        border: '#C5CFD9',
-        text: '#1E293B',
-        sub: '#475569',
-        accent: '#0F8A80',
-        accentSoft: 'rgba(15, 138, 128, 0.14)',
-        gold: '#9C855C',
-        wa: '#15803D',
-      };
+  const C = resolveHomeTheme(isDark);
 
   useEffect(() => {
     if (homeSubTab === 'feed' && feedScrollRef.current && scrollOffsetRef.current > 0) {
@@ -132,8 +169,10 @@ export default function HomeScreen({
   });
 
   const visibleNews = newsList.filter((n) => {
+    const cleanTitle = cleanPlainText(n.title || '');
+    const cleanSummary = cleanPlainText(n.summary || '');
     if (!searchQuery.trim()) return true;
-    return defaultSmartMatch(searchQuery, `${n.title || ''} ${n.summary || ''} ${n.source || ''}`);
+    return defaultSmartMatch(searchQuery, `${cleanTitle} ${cleanSummary} ${n.source || ''}`);
   });
 
   const handleReset = () => {
@@ -144,7 +183,7 @@ export default function HomeScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: C.bg }]}>
-      {/* Top Sub-Tab Switch: Trade Feed | EXIM News (No Ticker) */}
+      {/* Top Sub-Tab Switch: Trade Feed | EXIM News */}
       <View style={[styles.toggleBar, { backgroundColor: C.card, borderBottomColor: C.border }]}>
         <TouchableOpacity
           activeOpacity={0.85}
@@ -187,7 +226,7 @@ export default function HomeScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Built-in Post Type Filter Strip */}
+      {/* Post Type Filter Strip */}
       {homeSubTab === 'feed' && (
         <ScrollView
           horizontal
@@ -241,42 +280,48 @@ export default function HomeScreen({
           contentContainerStyle={{ paddingBottom: contentBottomPadding }}
           showsVerticalScrollIndicator={false}
         >
-          {visibleNews.map((n) => (
-            <TouchableOpacity
-              key={n.id}
-              activeOpacity={0.9}
-              onPress={() => typeof onSelectNews === 'function' && onSelectNews(n)}
-              style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}
-            >
-              <View style={styles.rowBetween}>
-                <Text style={{ color: C.accent, fontSize: 12, fontWeight: '800' }}>
-                  {n.source} • {n.date}
+          {visibleNews.map((n) => {
+            const cleanTitle = cleanPlainText(n.title || '');
+            const cleanSummary = cleanPlainText(n.summary || '');
+            const cleanNewsItem = { ...n, title: cleanTitle, summary: cleanSummary };
+
+            return (
+              <TouchableOpacity
+                key={n.id}
+                activeOpacity={0.9}
+                onPress={() => typeof onSelectNews === 'function' && onSelectNews(cleanNewsItem)}
+                style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}
+              >
+                <View style={styles.rowBetween}>
+                  <Text style={{ color: C.accent, fontSize: 12, fontWeight: '800' }}>
+                    {n.source} • {n.date}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() =>
+                      typeof onShareItem === 'function' && onShareItem(cleanTitle, cleanSummary)
+                    }
+                  >
+                    <Text style={{ fontSize: 16 }}>📤</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={[styles.newsTitle, { color: C.text }]}>{cleanTitle}</Text>
+                <Text style={[styles.newsSummary, { color: C.sub }]} numberOfLines={3}>
+                  {cleanSummary}
                 </Text>
-                <TouchableOpacity
-                  onPress={() =>
-                    typeof onShareItem === 'function' && onShareItem(n.title, n.summary)
-                  }
-                >
-                  <Text style={{ fontSize: 16 }}>📤</Text>
-                </TouchableOpacity>
-              </View>
 
-              <Text style={[styles.newsTitle, { color: C.text }]}>{n.title}</Text>
-              <Text style={[styles.newsSummary, { color: C.sub }]} numberOfLines={3}>
-                {n.summary}
-              </Text>
+                {typeof renderTranslationBlock === 'function'
+                  ? renderTranslationBlock(n.id, cleanTitle, cleanSummary)
+                  : null}
 
-              {typeof renderTranslationBlock === 'function'
-                ? renderTranslationBlock(n.id, n.title, n.summary)
-                : null}
-
-              <View style={[styles.newsFooter, { borderTopColor: C.border }]}>
-                <Text style={{ color: C.accent, fontSize: 12.5, fontWeight: '800' }}>
-                  Read Complete News Inside App →
-                </Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+                <View style={[styles.newsFooter, { borderTopColor: C.border }]}>
+                  <Text style={{ color: C.accent, fontSize: 12.5, fontWeight: '800' }}>
+                    Read Complete News Inside App →
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
       ) : (
         /* Trade Feed List */
@@ -319,7 +364,7 @@ export default function HomeScreen({
                   <View style={styles.rowBetween}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                       <View style={[styles.avatarCircle, { backgroundColor: C.accent }]}>
-                        <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13 }}>
+                        <Text style={{ color: '#E7EDF2', fontWeight: '900', fontSize: 13 }}>
                           {post.initials || 'TS'}
                         </Text>
                       </View>
@@ -392,7 +437,7 @@ export default function HomeScreen({
                           >
                             <Text
                               style={{
-                                color: selected ? '#FFFFFF' : C.accent,
+                                color: selected ? '#E7EDF2' : C.accent,
                                 fontSize: 11.5,
                                 fontWeight: '700',
                               }}
@@ -485,7 +530,7 @@ export default function HomeScreen({
                         onOpenWhatsApp(post.phone, `Hi ${post.trader_name}, regarding ${post.title}`)
                       }
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>WA</Text>
+                      <Text style={{ color: '#E7EDF2', fontSize: 11, fontWeight: '900' }}>WA</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -569,10 +614,8 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     maxWidth: '100%',
   },
-  safeLinkTxt: { fontSize: 12, fontWeight: '800' },
   hashtagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   hashtagChip: { borderWidth: 1, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  hashtagTxt: { fontSize: 11.5, fontWeight: '700' },
   specStrip: {
     flexDirection: 'row',
     borderTopWidth: 0.6,
@@ -601,5 +644,5 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
   },
-  resetBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '800' },
+  resetBtnTxt: { color: '#E7EDF2', fontSize: 12.5, fontWeight: '800' },
 });
