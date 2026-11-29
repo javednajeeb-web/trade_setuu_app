@@ -1,12 +1,10 @@
-// src/services/mandiRateService.js
+// src/services/mandi/rate.service.js
 
-const AGMARKNET_RESOURCE_ID =
+export const DATA_GOV_API_KEY =
   '579b464db66ec23bdd00000126e3ad53d0e049c374bb6bbccfee0b03';
 
-// Apni data.gov.in API key yahan daalein
-export const DATA_GOV_API_KEY = '';
-
-const AGMARKNET_BASE_URL = `https://api.data.gov.in/resource/${AGMARKNET_RESOURCE_ID}`;
+export const AGMARKNET_RESOURCE_ID =
+  '9ef84268-d588-465a-a308-a864a43d0070';
 
 function normalizeCategory(commodity = '', groupName = '') {
   const hay = `${commodity} ${groupName}`.toLowerCase();
@@ -90,12 +88,19 @@ function parsePriceNumber(val) {
 
 export async function fetchAgmarknetMandis({
   apiKey = DATA_GOV_API_KEY,
+  resourceId = AGMARKNET_RESOURCE_ID,
   limit = 60,
   commodityFilter = '',
 } = {}) {
   const keyToUse = String(apiKey || '').trim();
-  if (!keyToUse) {
-    return { records: [], isLiveApi: false, reason: 'NO_API_KEY' };
+  const resIdToUse = String(resourceId || '').trim();
+
+  if (!keyToUse || !resIdToUse) {
+    return {
+      records: [],
+      isLiveApi: false,
+      reason: !keyToUse ? 'NO_API_KEY' : 'NO_RESOURCE_ID',
+    };
   }
 
   const params = new URLSearchParams({
@@ -108,8 +113,9 @@ export async function fetchAgmarknetMandis({
     params.append('filters[commodity]', commodityFilter.trim());
   }
 
-  const url = `${AGMARKNET_BASE_URL}?${params.toString()}`;
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const url = `https://api.data.gov.in/resource/${resIdToUse}?${params.toString()}`;
+  const controller =
+    typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timeoutId = controller ? setTimeout(() => controller.abort(), 9000) : null;
 
   try {
@@ -121,7 +127,11 @@ export async function fetchAgmarknetMandis({
 
     if (timeoutId) clearTimeout(timeoutId);
     if (!response.ok) {
-      return { records: [], isLiveApi: false, reason: `HTTP_${response.status}` };
+      return {
+        records: [],
+        isLiveApi: false,
+        reason: `HTTP_${response.status}`,
+      };
     }
 
     const json = await response.json();
@@ -146,10 +156,8 @@ export async function fetchAgmarknetMandis({
         const modalPrice = parsePriceNumber(modalRaw);
         if (!commodity || !modalPrice) return null;
 
-        // Agmarknet usually reports per quintal (₹/Qtl)
         const ratePerQtl = Math.round(modalPrice);
         const minPrice = parsePriceNumber(rec.min_price ?? rec.Min_Price);
-        const maxPrice = parsePriceNumber(rec.max_price ?? rec.Max_Price);
         const baseForDelta = minPrice ? Math.round(minPrice) : ratePerQtl;
         const delta = ratePerQtl - baseForDelta;
         const pct =
@@ -159,7 +167,8 @@ export async function fetchAgmarknetMandis({
 
         const category = normalizeCategory(commodity, variety);
         const displayName = variety ? `${commodity} (${variety})` : commodity;
-        const marketLabel = [market, state].filter(Boolean).join(', ') || 'APMC Mandi';
+        const marketLabel =
+          [market, state].filter(Boolean).join(', ') || 'APMC Mandi';
 
         return {
           id: `agm-${idx}-${commodity}-${market}`.replace(/\s+/g, '_'),
@@ -188,6 +197,10 @@ export async function fetchAgmarknetMandis({
     };
   } catch (err) {
     if (timeoutId) clearTimeout(timeoutId);
-    return { records: [], isLiveApi: false, reason: 'NETWORK_OR_TIMEOUT' };
+    return {
+      records: [],
+      isLiveApi: false,
+      reason: 'NETWORK_OR_TIMEOUT',
+    };
   }
 }
