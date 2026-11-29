@@ -18,6 +18,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import * as ThemeModule from './src/src/theme/tradeSetuuTheme';
+import TradeBottomNav from './src/src/components/TradeBottomNav';
 import SplashScreen from './src/screens/SplashScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import GlobalLogisticsHubScreen from './src/GlobalLogisticsHub';
@@ -29,15 +30,6 @@ import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
 const TS_LOGO = require('./1795099375380.png');
-const BOTTOM_NAV_IMG = require('./IMG_20261128_171448.png');
-
-const NAV_TABS = [
-  { key: 'feed', label: 'Trade Feed', icon: '🏠' },
-  { key: 'mandi', label: 'Market Pulse', icon: '📊' },
-  { key: 'create', label: 'Create', icon: '+', isCenter: true },
-  { key: 'logistics', label: 'Global\nLogistics Hub', icon: '🌐' },
-  { key: 'services', label: 'Service Hub', icon: '🧰' },
-];
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -218,6 +210,15 @@ const STRICT_EXCLUDE_TERMS = [
   'laptop review',
   'earbuds',
   'tax case',
+  'horoscope',
+  'astrology',
+  'recipe',
+  'wedding',
+  'election',
+  'crypto',
+  'bitcoin',
+  'stock tip',
+  'lottery',
 ];
 
 const BLOCKED_URL_PATTERNS = [
@@ -271,16 +272,20 @@ function openFilteredLink(rawUrl) {
 }
 
 function isRelevantEximArticle(item) {
-  const hay = `${stripHtmlTags(item?.title || '')} ${stripHtmlTags(item?.summary || '')}`.toLowerCase();
-  if (!hay.trim()) return false;
+  const titleClean = stripHtmlTags(item?.title || '').toLowerCase();
+  const summaryClean = stripHtmlTags(item?.summary || '').toLowerCase();
+  const hay = `${titleClean} ${summaryClean}`.trim();
+  if (!hay) return false;
   if (STRICT_EXCLUDE_TERMS.some((w) => hay.includes(w))) return false;
 
   const hasCoreExim = CORE_EXIM_TERMS.some((kw) => hay.includes(kw));
   const hasCommodityTrade = COMMODITY_TRADE_TERMS.some((kw) => hay.includes(kw));
   const hasTradeAction =
-    /\b(export|import|customs|tariff|port|shipment|cargo|freight|quota|ban|duty)\b/i.test(hay);
+    /\b(export|import|customs|tariff|port|shipment|cargo|freight|quota|ban|duty|exporters|importers|maritime|vessel)\b/i.test(
+      hay
+    );
 
-  return hasCoreExim || (hasCommodityTrade && hasTradeAction);
+  return hasCoreExim || (hasCommodityTrade && hasTradeAction) || (hasTradeAction && /\b(india|global|trade|supply chain|container)\b/i.test(hay));
 }
 
 const FALLBACK_NEWS = [
@@ -925,104 +930,11 @@ export default function App() {
         </View>
       )}
 
-      {/* BOTTOM NAVIGATION */}
-      <View
-        style={[
-          styles.bottomDockOuter,
-          { backgroundColor: T.dockBg, borderTopColor: T.border },
-        ]}
-      >
-        {isDark ? (
-          <View style={styles.bottomDockStage}>
-            <Image
-              source={BOTTOM_NAV_IMG}
-              resizeMode="stretch"
-              style={styles.bottomDockImage}
-            />
-
-            {activeTab !== 'feed' ? (
-              <View pointerEvents="none" style={styles.staticGlowNeutralizer} />
-            ) : null}
-
-            <View style={styles.bottomDockTouchRow}>
-              {NAV_TABS.map((tab) => {
-                const isSelected = activeTab === tab.key && !tab.isCenter;
-                return (
-                  <TouchableOpacity
-                    key={tab.key}
-                    activeOpacity={0.8}
-                    style={tab.isCenter ? styles.centerTouchSlot : styles.touchSlot}
-                    onPress={() => switchTab(tab.key)}
-                  >
-                    {tab.isCenter ? (
-                      <View
-                        style={[
-                          styles.createRingHalo,
-                          showCreatePostScreen && styles.createRingHaloActive,
-                        ]}
-                      />
-                    ) : isSelected ? (
-                      <View style={styles.dynamicTabGlow}>
-                        <View style={styles.dynamicGlowBeam} />
-                      </View>
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-        ) : (
-          /* Soft Light-Grey + Teal Bottom Bar (No dark band or pure white) */
-          <View style={styles.lightDockRow}>
-            {NAV_TABS.map((tab) => {
-              const isSelected = activeTab === tab.key && !tab.isCenter;
-
-              if (tab.isCenter) {
-                return (
-                  <TouchableOpacity
-                    key={tab.key}
-                    activeOpacity={0.85}
-                    onPress={() => switchTab(tab.key)}
-                    style={styles.lightCenterSlot}
-                  >
-                    <View style={[styles.lightCreateBtn, { backgroundColor: T.accent }]}>
-                      <Text style={styles.lightCreatePlus}>+</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              }
-
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  activeOpacity={0.8}
-                  onPress={() => switchTab(tab.key)}
-                  style={[
-                    styles.lightTabBtn,
-                    isSelected && {
-                      backgroundColor: T.accentSoft,
-                      borderColor: T.accent,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <Text style={styles.lightTabIcon}>{tab.icon}</Text>
-                  <Text
-                    style={[
-                      styles.lightTabLabel,
-                      { color: isSelected ? T.accent : T.sub },
-                      isSelected && { fontWeight: '800' },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
-      </View>
+      <TradeBottomNav
+        activeTab={activeTab}
+        isDark={isDark}
+        onSelectTab={switchTab}
+      />
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
@@ -1530,126 +1442,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     fontSize: 11,
     fontWeight: '900',
-  },
-
-  bottomDockOuter: {
-    paddingHorizontal: 6,
-    paddingTop: 8,
-    paddingBottom: Platform.OS === 'ios' ? 18 : 14,
-    borderTopWidth: 1,
-  },
-  bottomDockStage: {
-    position: 'relative',
-    height: 82,
-    width: '100%',
-    justifyContent: 'center',
-    overflow: 'visible',
-  },
-  bottomDockImage: {
-    width: '100%',
-    height: '100%',
-  },
-  staticGlowNeutralizer: {
-    position: 'absolute',
-    left: 2,
-    top: 8,
-    bottom: 6,
-    width: '21%',
-    backgroundColor: 'rgba(10, 21, 30, 0.42)',
-    borderRadius: 16,
-  },
-  bottomDockTouchRow: {
-    ...StyleSheet.absoluteFillObject,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  touchSlot: {
-    flex: 1,
-    height: '100%',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingBottom: 2,
-  },
-  centerTouchSlot: {
-    width: 72,
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 2,
-  },
-  createRingHalo: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    borderWidth: 1.5,
-    borderColor: 'rgba(26, 179, 166, 0.5)',
-  },
-  createRingHaloActive: {
-    borderColor: '#1AB3A6',
-    backgroundColor: 'rgba(26, 179, 166, 0.18)',
-  },
-  dynamicTabGlow: {
-    width: '88%',
-    height: '82%',
-    borderRadius: 16,
-    borderWidth: 1.4,
-    borderColor: 'rgba(26, 179, 166, 0.85)',
-    backgroundColor: 'rgba(26, 179, 166, 0.14)',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    paddingBottom: 3,
-  },
-  dynamicGlowBeam: {
-    width: '64%',
-    height: 3.5,
-    borderRadius: 2,
-    backgroundColor: '#1AB3A6',
-  },
-
-  lightDockRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    height: 68,
-    paddingHorizontal: 4,
-    gap: 4,
-  },
-  lightTabBtn: {
-    flex: 1,
-    height: 58,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-  },
-  lightTabIcon: {
-    fontSize: 16,
-    marginBottom: 2,
-  },
-  lightTabLabel: {
-    fontSize: 9.5,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 11.5,
-  },
-  lightCenterSlot: {
-    width: 62,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  lightCreateBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 3,
-  },
-  lightCreatePlus: {
-    color: '#F2F4F7',
-    fontSize: 26,
-    fontWeight: '800',
-    lineHeight: 28,
   },
 
   readerBackdrop: {
