@@ -8,7 +8,17 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import * as ThemeMod from '../../src/src/theme/tradeSetuuTheme';
+
+let ThemeMod = null;
+try {
+  ThemeMod = require('../src/theme/tradeSetuuTheme');
+} catch (e1) {
+  try {
+    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
+  } catch (e2) {
+    ThemeMod = null;
+  }
+}
 
 const POST_TYPE_FILTERS = ['All', 'Sell Offer', 'Buy Requirement', 'Logistics', 'Sponsored'];
 
