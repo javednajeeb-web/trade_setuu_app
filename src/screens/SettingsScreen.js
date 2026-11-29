@@ -1,4 +1,4 @@
-// SettingsScreen.js (or src/screens/SettingsScreen.js)
+// src/screens/SettingsScreen.js
 
 import React, { useState, useEffect } from 'react';
 import {
@@ -13,12 +13,67 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as ThemeMod from '../src/theme/tradeSetuuTheme';
+
+const STORAGE_KEY = '@tradesetuu_settings_v1';
 
 const THEME_MODES = ['System', 'Dark', 'Light'];
 const LANGUAGES = ['English', 'हिन्दी', 'Hinglish'];
 const AI_STYLES = ['Professional Trade', 'Short & Direct', 'Detailed Brief'];
 const ALERT_SENSITIVITIES = ['Significant Changes Only', 'All Market Updates'];
 const QUIET_WINDOWS = ['10:00 PM – 07:00 AM', '11:00 PM – 06:30 AM', '09:30 PM – 07:30 AM'];
+
+const FALLBACK_DARK = {
+  bg: '#0C141D',
+  surface: '#101923',
+  card: '#151F29',
+  pillBg: '#1C2936',
+  border: '#243444',
+  divider: '#1F2D3B',
+  text: '#E7EDF2',
+  subtext: '#93A3B3',
+  accent: '#20BFAE',
+  accentSoft: 'rgba(32, 191, 174, 0.16)',
+  danger: '#F87171',
+};
+
+const FALLBACK_LIGHT = {
+  bg: '#E4E8EC',
+  surface: '#ECEFF2',
+  card: '#F2F4F7',
+  pillBg: '#D9DFE5',
+  border: '#C3CCD5',
+  divider: '#D2D9E0',
+  text: '#1F2933',
+  subtext: '#52606D',
+  accent: '#0F8A80',
+  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  danger: '#DC2626',
+};
+
+function resolveColors(effectiveIsDark) {
+  const base = effectiveIsDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+  const raw = effectiveIsDark
+    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    bg: raw.bg || base.bg,
+    card: raw.card || raw.surface || base.card,
+    pillBg: raw.pillBg || raw.pill || base.pillBg,
+    border: raw.border || base.border,
+    divider: raw.divider || raw.border || base.divider,
+    text: raw.text || base.text,
+    subtext: raw.subtext || raw.sub || base.subtext,
+    accent: raw.accent || base.accent,
+    accentSoft: raw.accentSoft || base.accentSoft,
+    danger: raw.danger || base.danger,
+  };
+}
 
 function SectionHeader({ number, title, color }) {
   return (
@@ -78,7 +133,7 @@ function SettingRow({
   return RowContent;
 }
 
-function SegmentedPills({ options, selected, onSelect, themeColors }) {
+function SegmentedPills({ options, selected, onSelect, themeColors, activeTextColor }) {
   return (
     <View style={styles.pillsWrap}>
       {options.map((opt) => {
@@ -99,7 +154,7 @@ function SegmentedPills({ options, selected, onSelect, themeColors }) {
             <Text
               style={[
                 styles.pillText,
-                { color: active ? '#FFFFFF' : themeColors.text },
+                { color: active ? activeTextColor : themeColors.text },
               ]}
             >
               {opt}
@@ -120,6 +175,8 @@ export default function SettingsScreen({
   onOpenLegalDoc,
   onSignOut,
 }) {
+  const [localThemeMode, setLocalThemeMode] = useState(themeMode);
+
   // 01 · APPEARANCE & LANGUAGE
   const [language, setLanguage] = useState('Hinglish');
 
@@ -150,6 +207,104 @@ export default function SettingsScreen({
   const [escrowAlerts, setEscrowAlerts] = useState(true);
   const [autoDeductScope, setAutoDeductScope] = useState('Manual Approval Only');
 
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setLocalThemeMode(themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    let mounted = true;
+    AsyncStorage.getItem(STORAGE_KEY)
+      .then((raw) => {
+        if (!mounted) return;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (THEME_MODES.includes(parsed.themeMode)) {
+              setLocalThemeMode(parsed.themeMode);
+              if (typeof onChangeThemeMode === 'function') {
+                onChangeThemeMode(parsed.themeMode);
+              }
+            }
+            if (LANGUAGES.includes(parsed.language)) setLanguage(parsed.language);
+            if (typeof parsed.twoFactorAuth === 'boolean') setTwoFactorAuth(parsed.twoFactorAuth);
+            if (typeof parsed.blockedUsersCount === 'number') setBlockedUsersCount(parsed.blockedUsersCount);
+            if (typeof parsed.activeSessionsCount === 'number') setActiveSessionsCount(parsed.activeSessionsCount);
+            if (typeof parsed.hideContactUntilApproved === 'boolean') setHideContactUntilApproved(parsed.hideContactUntilApproved);
+            if (typeof parsed.blockUnsafeLinks === 'boolean') setBlockUnsafeLinks(parsed.blockUnsafeLinks);
+            if (typeof parsed.aiAskFirstContext === 'boolean') setAiAskFirstContext(parsed.aiAskFirstContext);
+            if (typeof parsed.aiManualApproval === 'boolean') setAiManualApproval(parsed.aiManualApproval);
+            if (AI_STYLES.includes(parsed.aiWritingStyle)) setAiWritingStyle(parsed.aiWritingStyle);
+            if (typeof parsed.marketAlerts === 'boolean') setMarketAlerts(parsed.marketAlerts);
+            if (ALERT_SENSITIVITIES.includes(parsed.alertSensitivity)) setAlertSensitivity(parsed.alertSensitivity);
+            if (typeof parsed.corridorAlerts === 'boolean') setCorridorAlerts(parsed.corridorAlerts);
+            if (parsed.currencyDisplay) setCurrencyDisplay(parsed.currencyDisplay);
+            if (typeof parsed.pushEnabled === 'boolean') setPushEnabled(parsed.pushEnabled);
+            if (typeof parsed.quietHours === 'boolean') setQuietHours(parsed.quietHours);
+            if (QUIET_WINDOWS.includes(parsed.quietWindow)) setQuietWindow(parsed.quietWindow);
+            if (typeof parsed.escrowAlerts === 'boolean') setEscrowAlerts(parsed.escrowAlerts);
+            if (parsed.autoDeductScope) setAutoDeductScope(parsed.autoDeductScope);
+          }
+        }
+        setHydrated(true);
+      })
+      .catch(() => {
+        if (mounted) setHydrated(true);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const payload = {
+      themeMode: localThemeMode,
+      language,
+      twoFactorAuth,
+      blockedUsersCount,
+      activeSessionsCount,
+      hideContactUntilApproved,
+      blockUnsafeLinks,
+      aiAskFirstContext,
+      aiManualApproval,
+      aiWritingStyle,
+      marketAlerts,
+      alertSensitivity,
+      corridorAlerts,
+      currencyDisplay,
+      pushEnabled,
+      quietHours,
+      quietWindow,
+      escrowAlerts,
+      autoDeductScope,
+    };
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
+  }, [
+    hydrated,
+    localThemeMode,
+    language,
+    twoFactorAuth,
+    blockedUsersCount,
+    activeSessionsCount,
+    hideContactUntilApproved,
+    blockUnsafeLinks,
+    aiAskFirstContext,
+    aiManualApproval,
+    aiWritingStyle,
+    marketAlerts,
+    alertSensitivity,
+    corridorAlerts,
+    currencyDisplay,
+    pushEnabled,
+    quietHours,
+    quietWindow,
+    escrowAlerts,
+    autoDeductScope,
+  ]);
+
   useEffect(() => {
     const onBackPress = () => {
       if (typeof onClose === 'function') {
@@ -162,29 +317,19 @@ export default function SettingsScreen({
     return () => sub.remove();
   }, [onClose]);
 
-  const C = isDark
-    ? {
-        bg: '#0C141D',
-        card: '#151F29',
-        pillBg: '#1C2936',
-        border: '#243444',
-        divider: '#1F2D3B',
-        text: '#E7EDF2',
-        subtext: '#93A3B3',
-        accent: '#20BFAE',
-        danger: '#F87171',
-      }
-    : {
-        bg: '#F1F4F5',
-        card: '#FFFFFF',
-        pillBg: '#E7ECEF',
-        border: '#D5DEE3',
-        divider: '#E6ECEF',
-        text: '#25313A',
-        subtext: '#5E6F7B',
-        accent: '#168F88',
-        danger: '#DC2626',
-      };
+  const activeMode = localThemeMode || themeMode;
+  const effectiveIsDark =
+    activeMode === 'Dark' ? true : activeMode === 'Light' ? false : isDark;
+  const C = resolveColors(effectiveIsDark);
+  const thumbTint = effectiveIsDark ? '#E7EDF2' : '#F2F4F7';
+  const activePillText = effectiveIsDark ? '#E7EDF2' : '#F2F4F7';
+
+  const handleSelectTheme = (mode) => {
+    setLocalThemeMode(mode);
+    if (typeof onChangeThemeMode === 'function') {
+      onChangeThemeMode(mode);
+    }
+  };
 
   const cycleAlertSensitivity = () => {
     const next =
@@ -300,11 +445,10 @@ export default function SettingsScreen({
             </Text>
             <SegmentedPills
               options={THEME_MODES}
-              selected={themeMode}
-              onSelect={(mode) => {
-                if (typeof onChangeThemeMode === 'function') onChangeThemeMode(mode);
-              }}
+              selected={activeMode}
+              onSelect={handleSelectTheme}
               themeColors={C}
+              activeTextColor={activePillText}
             />
           </View>
 
@@ -318,6 +462,7 @@ export default function SettingsScreen({
               selected={language}
               onSelect={setLanguage}
               themeColors={C}
+              activeTextColor={activePillText}
             />
           </View>
         </View>
@@ -334,7 +479,7 @@ export default function SettingsScreen({
                 value={twoFactorAuth}
                 onValueChange={setTwoFactorAuth}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -367,7 +512,7 @@ export default function SettingsScreen({
                 value={hideContactUntilApproved}
                 onValueChange={setHideContactUntilApproved}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -380,7 +525,7 @@ export default function SettingsScreen({
                 value={blockUnsafeLinks}
                 onValueChange={setBlockUnsafeLinks}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
             isLast
@@ -399,7 +544,7 @@ export default function SettingsScreen({
                 value={aiAskFirstContext}
                 onValueChange={setAiAskFirstContext}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -412,7 +557,7 @@ export default function SettingsScreen({
                 value={aiManualApproval}
                 onValueChange={setAiManualApproval}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -451,7 +596,7 @@ export default function SettingsScreen({
                 value={marketAlerts}
                 onValueChange={setMarketAlerts}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -471,7 +616,7 @@ export default function SettingsScreen({
                 value={corridorAlerts}
                 onValueChange={setCorridorAlerts}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -491,7 +636,7 @@ export default function SettingsScreen({
                 value={pushEnabled}
                 onValueChange={setPushEnabled}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
@@ -510,7 +655,7 @@ export default function SettingsScreen({
                 value={quietHours}
                 onValueChange={setQuietHours}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
             isLast
@@ -529,7 +674,7 @@ export default function SettingsScreen({
                 value={escrowAlerts}
                 onValueChange={setEscrowAlerts}
                 trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
+                thumbColor={thumbTint}
               />
             }
           />
