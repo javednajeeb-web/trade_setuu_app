@@ -32,11 +32,11 @@ const TS_LOGO = require('./1795099375380.png');
 const BOTTOM_NAV_IMG = require('./IMG_20261128_171448.png');
 
 const NAV_TABS = [
-  { key: 'feed', label: 'Trade Feed' },
-  { key: 'mandi', label: 'Market Pulse' },
-  { key: 'create', label: 'Create', isCenter: true },
-  { key: 'logistics', label: 'Global\nLogistics Hub' },
-  { key: 'services', label: 'Service Hub' },
+  { key: 'feed', label: 'Trade Feed', icon: '🏠' },
+  { key: 'mandi', label: 'Market Pulse', icon: '📊' },
+  { key: 'create', label: 'Create', icon: '+', isCenter: true },
+  { key: 'logistics', label: 'Global\nLogistics Hub', icon: '🌐' },
+  { key: 'services', label: 'Service Hub', icon: '🧰' },
 ];
 
 const FALLBACK_DARK = {
@@ -44,7 +44,7 @@ const FALLBACK_DARK = {
   card: '#151F29',
   pill: '#1A2736',
   border: '#243547',
-  text: '#EDF2F7',
+  text: '#E7EDF2',
   subtext: '#9AA8B6',
   accent: '#1AB3A6',
   accentSoft: 'rgba(26, 179, 166, 0.16)',
@@ -53,28 +53,46 @@ const FALLBACK_DARK = {
 };
 
 const FALLBACK_LIGHT = {
-  bg: '#E6EAEE',
-  card: '#F5F7F9',
-  pill: '#DCE2E8',
-  border: '#C5CFD9',
-  text: '#1E293B',
-  subtext: '#475569',
+  bg: '#E4E8EC',
+  card: '#F2F4F7',
+  pill: '#D9DFE5',
+  border: '#C3CCD5',
+  text: '#1F2933',
+  subtext: '#52606D',
   accent: '#0F8A80',
   accentSoft: 'rgba(15, 138, 128, 0.14)',
   gold: '#9C855C',
-  dockBg: '#DFE4E9',
+  dockBg: '#DCE1E6',
 };
+
+function stripHtmlTags(str = '') {
+  return String(str || '')
+    .replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function resolveThemeTokens(themeMode, systemScheme) {
   const isDark =
     themeMode === 'System' ? systemScheme !== 'light' : themeMode === 'Dark';
 
   let raw = isDark
-    ? ThemeModule.DARK_THEME || ThemeModule.darkTheme || FALLBACK_DARK
-    : ThemeModule.LIGHT_THEME || ThemeModule.lightTheme || FALLBACK_LIGHT;
+    ? ThemeModule?.DARK_THEME || ThemeModule?.darkTheme || FALLBACK_DARK
+    : ThemeModule?.LIGHT_THEME || ThemeModule?.lightTheme || FALLBACK_LIGHT;
 
-  if (typeof ThemeModule.getTradeSetuuTheme === 'function') {
+  if (typeof ThemeModule?.getTradeSetuuTheme === 'function') {
     raw = ThemeModule.getTradeSetuuTheme(themeMode, systemScheme) || raw;
+  }
+
+  if (!raw || typeof raw !== 'object') {
+    raw = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
   }
 
   const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
@@ -253,7 +271,7 @@ function openFilteredLink(rawUrl) {
 }
 
 function isRelevantEximArticle(item) {
-  const hay = `${item?.title || ''} ${item?.summary || ''}`.toLowerCase();
+  const hay = `${stripHtmlTags(item?.title || '')} ${stripHtmlTags(item?.summary || '')}`.toLowerCase();
   if (!hay.trim()) return false;
   if (STRICT_EXCLUDE_TERMS.some((w) => hay.includes(w))) return false;
 
@@ -414,10 +432,10 @@ export default function App() {
           .slice(0, 15)
           .map((it, idx) => ({
             id: it.id || 'nw-' + idx,
-            title: it.title || 'EXIM Trade Update',
-            source: it.source || 'EXIM Desk',
-            date: it.publishedAt || 'Latest',
-            summary: it.summary || it.title || '',
+            title: stripHtmlTags(it.title || 'EXIM Trade Update'),
+            source: stripHtmlTags(it.source || 'EXIM Desk'),
+            date: stripHtmlTags(it.publishedAt || 'Latest'),
+            summary: stripHtmlTags(it.summary || it.title || ''),
             url: it.url || '',
           }));
         if (cleanArticles.length > 0) {
@@ -492,7 +510,7 @@ export default function App() {
   };
 
   const shareText = (title, body) =>
-    Share.share({ message: `${title}\n${body}\n— Trade SETUU` }).catch(() => {});
+    Share.share({ message: `${stripHtmlTags(title)}\n${stripHtmlTags(body)}\n— Trade SETUU` }).catch(() => {});
 
   const openWA = (phone, msg) =>
     Linking.openURL(
@@ -521,7 +539,10 @@ export default function App() {
       },
     }));
 
-    const translated = await translateText(`${title || ''}\n${body || ''}`.trim(), targetLang);
+    const translated = await translateText(
+      `${stripHtmlTags(title || '')}\n${stripHtmlTags(body || '')}`.trim(),
+      targetLang
+    );
 
     setTranslations((prev) => ({
       ...prev,
@@ -674,6 +695,7 @@ export default function App() {
               },
               ...prev,
             ]);
+            setShowCreatePostScreen(false);
             setActiveTab('feed');
           }}
         />
@@ -726,7 +748,7 @@ export default function App() {
         backgroundColor={T.bg}
       />
 
-      {showTopGlobalHeader && (
+      {showTopGlobalHeader ? (
         <View
           style={[
             hdr.bar,
@@ -811,6 +833,27 @@ export default function App() {
             <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
           </TouchableOpacity>
         </View>
+      ) : (
+        <View
+          style={[
+            styles.subScreenTopBar,
+            { backgroundColor: T.card, borderBottomColor: T.border },
+          ]}
+        >
+          <Text style={[styles.subScreenTopTitle, { color: T.text }]}>
+            {activeTab === 'mandi' ? 'Market Pulse' : 'Global Logistics Hub'}
+          </Text>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setShowSettingsScreen(true)}
+            style={[
+              styles.subScreenSettingsBtn,
+              { backgroundColor: T.pill, borderColor: T.border },
+            ]}
+          >
+            <Text style={[styles.subScreenSettingsTxt, { color: T.text }]}>⚙️ Settings</Text>
+          </TouchableOpacity>
+        </View>
       )}
 
       {activeTab === 'feed' && (
@@ -889,48 +932,96 @@ export default function App() {
           { backgroundColor: T.dockBg, borderTopColor: T.border },
         ]}
       >
-        <View style={styles.bottomDockStage}>
-          <Image
-            source={BOTTOM_NAV_IMG}
-            resizeMode="stretch"
-            style={styles.bottomDockImage}
-          />
+        {isDark ? (
+          <View style={styles.bottomDockStage}>
+            <Image
+              source={BOTTOM_NAV_IMG}
+              resizeMode="stretch"
+              style={styles.bottomDockImage}
+            />
 
-          {activeTab !== 'feed' ? (
-            <View pointerEvents="none" style={styles.staticGlowNeutralizer} />
-          ) : null}
+            {activeTab !== 'feed' ? (
+              <View pointerEvents="none" style={styles.staticGlowNeutralizer} />
+            ) : null}
 
-          {!isDark ? (
-            <View pointerEvents="none" style={styles.lightThemeDockVeil} />
-          ) : null}
-
-          <View style={styles.bottomDockTouchRow}>
+            <View style={styles.bottomDockTouchRow}>
+              {NAV_TABS.map((tab) => {
+                const isSelected = activeTab === tab.key && !tab.isCenter;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    activeOpacity={0.8}
+                    style={tab.isCenter ? styles.centerTouchSlot : styles.touchSlot}
+                    onPress={() => switchTab(tab.key)}
+                  >
+                    {tab.isCenter ? (
+                      <View
+                        style={[
+                          styles.createRingHalo,
+                          showCreatePostScreen && styles.createRingHaloActive,
+                        ]}
+                      />
+                    ) : isSelected ? (
+                      <View style={styles.dynamicTabGlow}>
+                        <View style={styles.dynamicGlowBeam} />
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        ) : (
+          /* Soft Light-Grey + Teal Bottom Bar (No dark band or pure white) */
+          <View style={styles.lightDockRow}>
             {NAV_TABS.map((tab) => {
               const isSelected = activeTab === tab.key && !tab.isCenter;
+
+              if (tab.isCenter) {
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    activeOpacity={0.85}
+                    onPress={() => switchTab(tab.key)}
+                    style={styles.lightCenterSlot}
+                  >
+                    <View style={[styles.lightCreateBtn, { backgroundColor: T.accent }]}>
+                      <Text style={styles.lightCreatePlus}>+</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              }
+
               return (
                 <TouchableOpacity
                   key={tab.key}
                   activeOpacity={0.8}
-                  style={tab.isCenter ? styles.centerTouchSlot : styles.touchSlot}
                   onPress={() => switchTab(tab.key)}
+                  style={[
+                    styles.lightTabBtn,
+                    isSelected && {
+                      backgroundColor: T.accentSoft,
+                      borderColor: T.accent,
+                      borderWidth: 1,
+                    },
+                  ]}
                 >
-                  {tab.isCenter ? (
-                    <View
-                      style={[
-                        styles.createRingHalo,
-                        showCreatePostScreen && styles.createRingHaloActive,
-                      ]}
-                    />
-                  ) : isSelected ? (
-                    <View style={styles.dynamicTabGlow}>
-                      <View style={styles.dynamicGlowBeam} />
-                    </View>
-                  ) : null}
+                  <Text style={styles.lightTabIcon}>{tab.icon}</Text>
+                  <Text
+                    style={[
+                      styles.lightTabLabel,
+                      { color: isSelected ? T.accent : T.sub },
+                      isSelected && { fontWeight: '800' },
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {tab.label}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
-        </View>
+        )}
       </View>
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
@@ -950,10 +1041,10 @@ export default function App() {
 
             <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
               <Text style={{ color: T.text, fontSize: 17.5, fontWeight: '900', lineHeight: 24 }}>
-                {selectedNews?.title}
+                {stripHtmlTags(selectedNews?.title || '')}
               </Text>
               <Text style={{ color: T.sub, fontSize: 14, lineHeight: 22, marginTop: 10 }}>
-                {selectedNews?.summary}
+                {stripHtmlTags(selectedNews?.summary || '')}
               </Text>
               {selectedNews &&
                 renderTranslationBlock(`reader-${selectedNews.id}`, selectedNews.title, selectedNews.summary)}
@@ -987,14 +1078,14 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
                 <View>
-                  <Text style={{ color: '#EDF2F7', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
+                  <Text style={{ color: '#E7EDF2', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
                   <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '700' }}>
                     {userCompany} • {planLabel}
                   </Text>
                 </View>
               </View>
               <TouchableOpacity onPress={() => setDrawerOpen(false)} style={styles.closeBtn}>
-                <Text style={{ color: '#EDF2F7', fontWeight: '900' }}>✕</Text>
+                <Text style={{ color: '#E7EDF2', fontWeight: '900' }}>✕</Text>
               </TouchableOpacity>
             </View>
 
@@ -1004,9 +1095,9 @@ export default function App() {
                 <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '800' }}>{loyaltyPts} Loyalty Pts</Text>
               </View>
               <View style={[styles.rowBetween, { marginTop: 4 }]}>
-                <Text style={{ color: '#EDF2F7', fontSize: 20, fontWeight: '900' }}>₹ {vaultBalance} +</Text>
+                <Text style={{ color: '#E7EDF2', fontSize: 20, fontWeight: '900' }}>₹ {vaultBalance} +</Text>
                 <TouchableOpacity style={styles.vaultAddBtn} onPress={() => setVaultBalance((v) => v + 500)}>
-                  <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>+ Add ₹500</Text>
+                  <Text style={{ color: '#E7EDF2', fontSize: 11, fontWeight: '800' }}>+ Add ₹500</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -1035,7 +1126,7 @@ export default function App() {
                   else setModal(m.id);
                 }}
               >
-                <Text style={{ color: '#EDF2F7', fontSize: 13, fontWeight: '700' }}>{m.label}</Text>
+                <Text style={{ color: '#E7EDF2', fontSize: 13, fontWeight: '700' }}>{m.label}</Text>
               </TouchableOpacity>
             ))}
 
@@ -1080,7 +1171,7 @@ export default function App() {
                           adBudget === b && { backgroundColor: T.accent, borderColor: T.accent },
                         ]}
                       >
-                        <Text style={{ color: adBudget === b ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
+                        <Text style={{ color: adBudget === b ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
                           ₹{b} Boost
                         </Text>
                       </TouchableOpacity>
@@ -1137,7 +1228,7 @@ export default function App() {
                           subRole === r.id && { backgroundColor: T.accent, borderColor: T.accent },
                         ]}
                       >
-                        <Text style={{ color: subRole === r.id ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
+                        <Text style={{ color: subRole === r.id ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
                           {r.label}
                         </Text>
                       </TouchableOpacity>
@@ -1173,7 +1264,7 @@ export default function App() {
                               billingCycle === c && { backgroundColor: T.accent, borderColor: T.accent },
                             ]}
                           >
-                            <Text style={{ color: billingCycle === c ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
+                            <Text style={{ color: billingCycle === c ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
                               {c === 'yearly' ? 'Yearly' : 'Monthly'}
                             </Text>
                           </TouchableOpacity>
@@ -1360,7 +1451,7 @@ const hdr = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeTxt: {
-    color: '#FFFFFF',
+    color: '#E7EDF2',
     fontSize: 9,
     fontWeight: '900',
     lineHeight: 11,
@@ -1369,6 +1460,28 @@ const hdr = StyleSheet.create({
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  subScreenTopBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+  },
+  subScreenTopTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  subScreenSettingsBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  subScreenSettingsTxt: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   transWrap: { marginTop: 10 },
   transToggleTxt: { fontSize: 11.5, fontWeight: '800' },
   langChip: {
@@ -1391,7 +1504,7 @@ const styles = StyleSheet.create({
   videoThumb: { width: '100%', height: '100%', opacity: 0.75 },
   videoBadge: {
     position: 'absolute',
-    color: '#FFF',
+    color: '#E7EDF2',
     fontSize: 12.5,
     fontWeight: '800',
     backgroundColor: 'rgba(0,0,0,0.68)',
@@ -1445,11 +1558,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10, 21, 30, 0.42)',
     borderRadius: 16,
   },
-  lightThemeDockVeil: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(230, 234, 238, 0.34)',
-    borderRadius: 18,
-  },
   bottomDockTouchRow: {
     ...StyleSheet.absoluteFillObject,
     flexDirection: 'row',
@@ -1496,6 +1604,52 @@ const styles = StyleSheet.create({
     height: 3.5,
     borderRadius: 2,
     backgroundColor: '#1AB3A6',
+  },
+
+  lightDockRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: 68,
+    paddingHorizontal: 4,
+    gap: 4,
+  },
+  lightTabBtn: {
+    flex: 1,
+    height: 58,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  lightTabIcon: {
+    fontSize: 16,
+    marginBottom: 2,
+  },
+  lightTabLabel: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    textAlign: 'center',
+    lineHeight: 11.5,
+  },
+  lightCenterSlot: {
+    width: 62,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lightCreateBtn: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 3,
+  },
+  lightCreatePlus: {
+    color: '#F2F4F7',
+    fontSize: 26,
+    fontWeight: '800',
+    lineHeight: 28,
   },
 
   readerBackdrop: {
@@ -1560,7 +1714,7 @@ const styles = StyleSheet.create({
     marginBottom: 9,
   },
   mBtn: { flex: 1, backgroundColor: '#1AB3A6', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  mBtnTxt: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  mBtnTxt: { color: '#E7EDF2', fontSize: 13, fontWeight: '900' },
   chipBtn: {
     paddingHorizontal: 10,
     paddingVertical: 7,
