@@ -20,8 +20,6 @@ try {
   }
 }
 
-const POST_TYPE_FILTERS = ['All', 'Sell Offer', 'Buy Requirement', 'Logistics', 'Sponsored'];
-
 const FALLBACK_DARK = {
   bg: '#0C141D',
   card: '#151F29',
@@ -63,7 +61,7 @@ function resolveHomeTheme(isDark) {
     pill: raw.pill || raw.pillBg || base.pill,
     border: raw.border || base.border,
     text: raw.text || base.text,
-    sub: raw.sub || raw.subtext || base.sub,
+    sub: raw.sub || raw.subtext || raw.muted || base.sub,
     accent: raw.accent || base.accent,
     accentSoft: raw.accentSoft || base.accentSoft,
     gold: raw.gold || base.gold,
@@ -146,7 +144,6 @@ export default function HomeScreen({
   const isDark = typeof isDarkProp === 'boolean' ? isDarkProp : theme !== 'light';
 
   const [homeSubTab, setHomeSubTab] = useState('feed');
-  const [selectedPostType, setSelectedPostType] = useState('All');
   const [activeHashtag, setActiveHashtag] = useState('');
   const [expandedPosts, setExpandedPosts] = useState({});
 
@@ -171,11 +168,10 @@ export default function HomeScreen({
   };
 
   const visiblePosts = posts.filter((p) => {
-    const okType = selectedPostType === 'All' || p.post_type === selectedPostType;
     const combined = `${p.title || ''} ${p.desc || ''} ${p.trader_name || ''} ${p.port || ''} ${p.post_type || ''}`;
     const okTag = !activeHashtag || defaultSmartMatch(activeHashtag, combined);
     const okSearch = !searchQuery.trim() || defaultSmartMatch(searchQuery, combined);
-    return okType && okTag && okSearch;
+    return okTag && okSearch;
   });
 
   const visibleNews = newsList.filter((n) => {
@@ -186,7 +182,6 @@ export default function HomeScreen({
   });
 
   const handleReset = () => {
-    setSelectedPostType('All');
     setActiveHashtag('');
     if (typeof onResetFilters === 'function') onResetFilters();
   };
@@ -235,42 +230,6 @@ export default function HomeScreen({
           </Text>
         </TouchableOpacity>
       </View>
-
-      {/* Post Type Filter Strip */}
-      {homeSubTab === 'feed' && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterStrip}
-          style={[styles.filterScroll, { backgroundColor: C.bg, borderBottomColor: C.border }]}
-        >
-          {POST_TYPE_FILTERS.map((flt) => {
-            const active = selectedPostType === flt;
-            return (
-              <TouchableOpacity
-                key={flt}
-                activeOpacity={0.85}
-                onPress={() => setSelectedPostType(flt)}
-                style={[
-                  styles.filterChip,
-                  { backgroundColor: C.card, borderColor: C.border },
-                  active && { backgroundColor: C.accentSoft, borderColor: C.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.filterTxt,
-                    { color: active ? C.accent : C.sub },
-                    active && { fontWeight: '800' },
-                  ]}
-                >
-                  {flt === 'All' ? 'All Posts' : flt}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      )}
 
       {/* Active Hashtag Filter Banner */}
       {activeHashtag ? (
@@ -570,15 +529,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   toggleTxt: { fontSize: 13, fontWeight: '700' },
-  filterScroll: { flexGrow: 0, borderBottomWidth: 1 },
-  filterStrip: { paddingHorizontal: 12, paddingVertical: 8, gap: 7 },
-  filterChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 14,
-    borderWidth: 1,
-  },
-  filterTxt: { fontSize: 11.5, fontWeight: '700' },
   tagBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
