@@ -16,7 +16,13 @@
       "adaptiveIcon": {
         "foregroundImage": "./1795099375380.png",
         "backgroundColor": "#0B0D12"
-      }
-    }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-speech-recognition"
+    ]
   }
 }
