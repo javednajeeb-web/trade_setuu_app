@@ -14,17 +14,98 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import { DARK_THEME, LIGHT_THEME } from '../src/theme/tradeSetuuTheme';
+
+let ThemeMod = null;
+try {
+  ThemeMod = require('../src/theme/tradeSetuuTheme');
+} catch (e1) {
+  try {
+    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
+  } catch (e2) {
+    ThemeMod = null;
+  }
+}
 
 const POST_TYPES = ['Sell Offer', 'Buy Requirement', 'Logistics'];
-const STAMP_OPTIONS = ['Verified Trade Stamp', 'Urgent / Priority', 'Direct Mill / Fleet'];
+
+const STAMP_CONFIG = [
+  {
+    key: 'verified_trade',
+    label: 'Verified Trade Stamp',
+    shortTag: 'VERIFIED TRADE',
+  },
+  {
+    key: 'urgent_priority',
+    label: 'Urgent / Priority',
+    shortTag: 'URGENT PRIORITY',
+  },
+  {
+    key: 'direct_mill_fleet',
+    label: 'Direct Mill / Fleet',
+    shortTag: 'DIRECT MILL / FLEET',
+  },
+];
+
+const FALLBACK_DARK = {
+  bg: '#0C141D',
+  surface: '#101923',
+  card: '#151F29',
+  pill: '#1A2736',
+  border: '#243547',
+  text: '#E7EDF2',
+  subtext: '#9AA8B6',
+  muted: '#6D7D8D',
+  accent: '#1AB3A6',
+  accentSoft: 'rgba(26, 179, 166, 0.16)',
+  danger: '#F87171',
+};
+
+const FALLBACK_LIGHT = {
+  bg: '#E4E8EC',
+  surface: '#ECEFF2',
+  card: '#F2F4F7',
+  pill: '#D9DFE5',
+  border: '#C3CCD5',
+  text: '#1F2933',
+  subtext: '#52606D',
+  muted: '#64748B',
+  accent: '#0F8A80',
+  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  danger: '#DC2626',
+};
+
+function resolveTheme(isDark) {
+  const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+  const raw = isDark
+    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    bg: raw.bg || base.bg,
+    surface: raw.surface || raw.card || base.surface,
+    card: raw.card || raw.surface || base.card,
+    pill: raw.pill || raw.pillBg || base.pill,
+    border: raw.border || base.border,
+    text: raw.text || base.text,
+    subtext: raw.subtext || raw.sub || base.subtext,
+    muted: raw.muted || raw.subtext || base.muted,
+    accent: raw.accent || base.accent,
+    accentSoft: raw.accentSoft || base.accentSoft,
+    danger: raw.danger || base.danger,
+  };
+}
 
 export default function CreatePostScreen({
-  isDark = true,
+  theme = 'dark',
+  isDark: isDarkProp,
   onClose,
   onPublishPost,
 }) {
-  const T = isDark ? DARK_THEME : LIGHT_THEME;
+  const isDark = typeof isDarkProp === 'boolean' ? isDarkProp : theme !== 'light';
+  const T = resolveTheme(isDark);
 
   const [postType, setPostType] = useState('Sell Offer');
   const [headline, setHeadline] = useState('');
@@ -34,11 +115,20 @@ export default function CreatePostScreen({
   const [specRateOrTerms, setSpecRateOrTerms] = useState('');
 
   const [enableStamp, setEnableStamp] = useState(true);
-  const [selectedStamp, setSelectedStamp] = useState(STAMP_OPTIONS[0]);
+  const [selectedStampKey, setSelectedStampKey] = useState(STAMP_CONFIG[0].key);
   const [attachedMedia, setAttachedMedia] = useState([]);
+  const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
+
+  const activeStampObj =
+    STAMP_CONFIG.find((s) => s.key === selectedStampKey) || STAMP_CONFIG[0];
 
   useEffect(() => {
     const onBack = () => {
+      if (previewMode) {
+        setPreviewMode(false);
+        return true;
+      }
       if (typeof onClose === 'function') {
         onClose();
         return true;
@@ -47,7 +137,7 @@ export default function CreatePostScreen({
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [onClose]);
+  }, [onClose, previewMode]);
 
   const handleAttach = (kind) => {
     const labelMap = {
@@ -61,7 +151,18 @@ export default function CreatePostScreen({
       label: labelMap[kind] || 'Attachment ready',
     };
     setAttachedMedia((prev) => [...prev.filter((m) => m.type !== kind), nextItem]);
+    setShowMediaPicker(false);
     Alert.alert('Attachment Added', nextItem.label);
+  };
+
+  const handleOpenPreview = () => {
+    const cleanTitle = headline.trim();
+    const cleanDetails = details.trim();
+    if (!cleanTitle && !cleanDetails) {
+      Alert.alert('Missing Details', 'Please enter a headline or post details before preview.');
+      return;
+    }
+    setPreviewMode(true);
   };
 
   const handlePublish = () => {
@@ -73,7 +174,8 @@ export default function CreatePostScreen({
       return;
     }
 
-    const stampTag = enableStamp ? `\n\n[Stamp: ${selectedStamp}]` : '';
+    const stampLabel = enableStamp ? activeStampObj.label : '';
+    const stampTag = enableStamp ? `\n\n[Stamp: ${stampLabel}]` : '';
     const finalDesc = `${cleanDetails}${stampTag}`.trim();
 
     const newPost = {
@@ -84,7 +186,8 @@ export default function CreatePostScreen({
       qty: specQty.trim() || 'As per inquiry',
       port: specRouteOrPort.trim() || 'EXIM / Domestic Route',
       price: specRateOrTerms.trim() || 'Negotiable / Best Quote',
-      stamp: enableStamp ? selectedStamp : '',
+      stamp: stampLabel,
+      stampKey: enableStamp ? activeStampObj.key : '',
       media: attachedMedia[0] || null,
     };
 
@@ -103,223 +206,356 @@ export default function CreatePostScreen({
         { backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 6 : 0 },
       ]}
     >
-      {/* Header */}
+      {/* Top Header with Back, Top + Attach, Preview & Publish */}
       <View style={[styles.header, { backgroundColor: T.card, borderBottomColor: T.border }]}>
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={onClose}
+          onPress={() => {
+            if (previewMode) setPreviewMode(false);
+            else if (typeof onClose === 'function') onClose();
+          }}
           style={[styles.hdrBtn, { backgroundColor: T.pill, borderColor: T.border }]}
         >
-          <Text style={[styles.hdrBtnTxt, { color: T.text }]}>← Back</Text>
+          <Text style={[styles.hdrBtnTxt, { color: T.text }]}>
+            {previewMode ? '← Edit' : '← Back'}
+          </Text>
         </TouchableOpacity>
 
-        <Text style={[styles.headerTitle, { color: T.text }]}>Create Post</Text>
+        <Text style={[styles.headerTitle, { color: T.text }]} numberOfLines={1}>
+          {previewMode ? 'Post Preview' : 'Create Post'}
+        </Text>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={handlePublish}
-          style={[styles.publishBtn, { backgroundColor: T.accent }]}
-        >
-          <Text style={styles.publishBtnTxt}>Publish</Text>
-        </TouchableOpacity>
+        <View style={styles.hdrRightGroup}>
+          {!previewMode ? (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setShowMediaPicker((v) => !v)}
+              style={[
+                styles.plusHdrBtn,
+                {
+                  backgroundColor: showMediaPicker ? T.accentSoft : T.pill,
+                  borderColor: showMediaPicker ? T.accent : T.border,
+                },
+              ]}
+            >
+              <Text style={[styles.plusHdrTxt, { color: showMediaPicker ? T.accent : T.text }]}>
+                +
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => (previewMode ? setPreviewMode(false) : handleOpenPreview())}
+            style={[
+              styles.previewHdrBtn,
+              {
+                backgroundColor: previewMode ? T.accentSoft : T.pill,
+                borderColor: previewMode ? T.accent : T.border,
+              },
+            ]}
+          >
+            <Text style={[styles.previewHdrTxt, { color: previewMode ? T.accent : T.text }]}>
+              {previewMode ? 'Form' : 'Preview'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handlePublish}
+            style={[styles.publishBtn, { backgroundColor: T.accent }]}
+          >
+            <Text style={styles.publishBtnTxt}>Publish</Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      {/* Top + Attachment Drawer Strip */}
+      {!previewMode && showMediaPicker ? (
+        <View style={[styles.topPickerBar, { backgroundColor: T.surface, borderBottomColor: T.border }]}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => handleAttach('image')}
+            style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          >
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ Image</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => handleAttach('video')}
+            style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          >
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ Video</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => handleAttach('pdf')}
+            style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          >
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ PDF</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Post Type */}
-        <View style={styles.typeRow}>
-          {POST_TYPES.map((tp) => {
-            const active = postType === tp;
-            return (
-              <TouchableOpacity
-                key={tp}
-                activeOpacity={0.85}
-                onPress={() => setPostType(tp)}
-                style={[
-                  styles.typeChip,
-                  { backgroundColor: T.card, borderColor: T.border },
-                  active && { backgroundColor: T.accentSoft, borderColor: T.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.typeChipTxt,
-                    { color: T.text },
-                    active && { color: T.accent, fontWeight: '800' },
-                  ]}
-                >
-                  {tp}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Headline */}
-        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-          <Text style={[styles.label, { color: T.text }]}>Headline</Text>
-          <TextInput
-            value={headline}
-            onChangeText={setHeadline}
-            placeholder="Write clear headline (commodity, route, or requirement)..."
-            placeholderTextColor={T.muted}
-            style={[
-              styles.input,
-              { backgroundColor: T.surface, borderColor: T.border, color: T.text },
-            ]}
-          />
-
-          {/* Single Large Details Box */}
-          <Text style={[styles.label, { color: T.text, marginTop: 12 }]}>Post Details</Text>
-          <TextInput
-            value={details}
-            onChangeText={setDetails}
-            placeholder="Write full details in one place—specs, packing, loading point, schedule, payment terms, or #hashtags..."
-            placeholderTextColor={T.muted}
-            multiline
-            textAlignVertical="top"
-            style={[
-              styles.largeDetailsBox,
-              { backgroundColor: T.surface, borderColor: T.border, color: T.text },
-            ]}
-          />
-        </View>
-
-        {/* Separate Specification Box */}
-        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-          <Text style={[styles.label, { color: T.text }]}>Specification</Text>
-          <Text style={[styles.subLabel, { color: T.subtext }]}>
-            Key quick figures for trade or logistics
-          </Text>
-
-          <TextInput
-            value={specQty}
-            onChangeText={setSpecQty}
-            placeholder="Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)"
-            placeholderTextColor={T.muted}
-            style={[
-              styles.input,
-              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
-            ]}
-          />
-
-          <TextInput
-            value={specRouteOrPort}
-            onChangeText={setSpecRouteOrPort}
-            placeholder="Port / Corridor (e.g., FOB JNPT or Raipur -> Vizag)"
-            placeholderTextColor={T.muted}
-            style={[
-              styles.input,
-              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
-            ]}
-          />
-
-          <TextInput
-            value={specRateOrTerms}
-            onChangeText={setSpecRateOrTerms}
-            placeholder="Target Rate / Terms (e.g., USD 465/MT or ₹2,150/MT)"
-            placeholderTextColor={T.muted}
-            style={[
-              styles.input,
-              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
-            ]}
-          />
-        </View>
-
-        {/* Stamp Option */}
-        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-          <View style={styles.stampHeaderRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: T.text }]}>Post Stamp</Text>
-              <Text style={[styles.subLabel, { color: T.subtext }]}>
-                Attach a stamp mark to your post
+        {previewMode ? (
+          /* PREVIEW VIEW BEFORE PUBLISHING */
+          <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+            <View style={styles.previewTopMeta}>
+              <Text style={[styles.previewTypePill, { color: T.accent, backgroundColor: T.accentSoft }]}>
+                {postType}
               </Text>
+              {enableStamp ? (
+                <View style={[styles.stampBadge, { backgroundColor: T.pill, borderColor: T.accent }]}>
+                  <Text style={[styles.stampBadgeTxt, { color: T.accent }]}>
+                    ✓ {activeStampObj.label}
+                  </Text>
+                </View>
+              ) : null}
             </View>
-            <Switch
-              value={enableStamp}
-              onValueChange={setEnableStamp}
-              trackColor={{ false: T.pill, true: T.accent }}
-              thumbColor="#FFFFFF"
-            />
-          </View>
 
-          {enableStamp ? (
-            <View style={styles.stampChipsRow}>
-              {STAMP_OPTIONS.map((st) => {
-                const active = selectedStamp === st;
+            <Text style={[styles.previewHeadline, { color: T.text }]}>
+              {headline.trim() || `${postType} Update`}
+            </Text>
+
+            <Text style={[styles.previewBody, { color: T.subtext }]}>
+              {details.trim() || 'No extra details entered.'}
+            </Text>
+
+            <View style={[styles.previewSpecBox, { backgroundColor: T.surface, borderColor: T.border }]}>
+              <View style={styles.previewSpecRow}>
+                <Text style={[styles.previewSpecKey, { color: T.muted }]}>QUANTITY</Text>
+                <Text style={[styles.previewSpecVal, { color: T.text }]}>
+                  {specQty.trim() || 'As per inquiry'}
+                </Text>
+              </View>
+              <View style={styles.previewSpecRow}>
+                <Text style={[styles.previewSpecKey, { color: T.muted }]}>PORT / ROUTE</Text>
+                <Text style={[styles.previewSpecVal, { color: T.text }]}>
+                  {specRouteOrPort.trim() || 'EXIM / Domestic Route'}
+                </Text>
+              </View>
+              <View style={styles.previewSpecRow}>
+                <Text style={[styles.previewSpecKey, { color: T.muted }]}>RATE / TERMS</Text>
+                <Text style={[styles.previewSpecVal, { color: T.accent }]}>
+                  {specRateOrTerms.trim() || 'Negotiable / Best Quote'}
+                </Text>
+              </View>
+            </View>
+
+            {attachedMedia.length > 0 ? (
+              <View style={styles.mediaListWrap}>
+                {attachedMedia.map((m) => (
+                  <View
+                    key={m.id}
+                    style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
+                  >
+                    <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
+                    <TouchableOpacity
+                      onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
+                    >
+                      <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            <View style={styles.previewActionBar}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setPreviewMode(false)}
+                style={[styles.secondaryActionBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+              >
+                <Text style={[styles.secondaryActionTxt, { color: T.text }]}>Back to Edit</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handlePublish}
+                style={[styles.primaryActionBtn, { backgroundColor: T.accent }]}
+              >
+                <Text style={styles.publishBtnTxt}>Confirm & Publish</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : (
+          /* CREATE FORM */
+          <>
+            {/* Post Type */}
+            <View style={styles.typeRow}>
+              {POST_TYPES.map((tp) => {
+                const active = postType === tp;
                 return (
                   <TouchableOpacity
-                    key={st}
+                    key={tp}
                     activeOpacity={0.85}
-                    onPress={() => setSelectedStamp(st)}
+                    onPress={() => setPostType(tp)}
                     style={[
-                      styles.stampChip,
-                      { backgroundColor: T.pill, borderColor: T.border },
+                      styles.typeChip,
+                      { backgroundColor: T.card, borderColor: T.border },
                       active && { backgroundColor: T.accentSoft, borderColor: T.accent },
                     ]}
                   >
                     <Text
                       style={[
-                        styles.stampChipTxt,
+                        styles.typeChipTxt,
                         { color: T.text },
                         active && { color: T.accent, fontWeight: '800' },
                       ]}
                     >
-                      {st}
+                      {tp}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
-          ) : null}
-        </View>
 
-        {/* Upload Image, Video, PDF */}
-        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-          <Text style={[styles.label, { color: T.text }]}>Upload Media / Document</Text>
-          <View style={styles.uploadRow}>
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => handleAttach('image')}
-              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
-            >
-              <Text style={[styles.uploadTxt, { color: T.text }]}>🖼 Upload Image</Text>
-            </TouchableOpacity>
+            {/* Headline + Single Large Details Box */}
+            <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+              <Text style={[styles.label, { color: T.text }]}>Headline</Text>
+              <TextInput
+                value={headline}
+                onChangeText={setHeadline}
+                placeholder="Write clear headline (commodity, route, or requirement)..."
+                placeholderTextColor={T.muted}
+                style={[
+                  styles.input,
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+                ]}
+              />
 
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => handleAttach('video')}
-              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
-            >
-              <Text style={[styles.uploadTxt, { color: T.text }]}>🎥 Upload Video</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => handleAttach('pdf')}
-              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
-            >
-              <Text style={[styles.uploadTxt, { color: T.text }]}>📄 Upload PDF</Text>
-            </TouchableOpacity>
-          </View>
-
-          {attachedMedia.map((m) => (
-            <View
-              key={m.id}
-              style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
-            >
-              <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
-              <TouchableOpacity
-                onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
-              >
-                <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
-              </TouchableOpacity>
+              <Text style={[styles.label, { color: T.text, marginTop: 12 }]}>Post Details</Text>
+              <TextInput
+                value={details}
+                onChangeText={setDetails}
+                placeholder="Write full details in one place—specs, packing, loading point, schedule, payment terms, or #hashtags..."
+                placeholderTextColor={T.muted}
+                multiline
+                textAlignVertical="top"
+                style={[
+                  styles.largeDetailsBox,
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+                ]}
+              />
             </View>
-          ))}
-        </View>
+
+            {/* Separate Specification Box */}
+            <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+              <Text style={[styles.label, { color: T.text }]}>Specification</Text>
+              <Text style={[styles.subLabel, { color: T.subtext }]}>
+                Key quick figures for trade or logistics
+              </Text>
+
+              <TextInput
+                value={specQty}
+                onChangeText={setSpecQty}
+                placeholder="Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)"
+                placeholderTextColor={T.muted}
+                style={[
+                  styles.input,
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                ]}
+              />
+
+              <TextInput
+                value={specRouteOrPort}
+                onChangeText={setSpecRouteOrPort}
+                placeholder="Port / Corridor (e.g., FOB JNPT or Raipur -> Vizag)"
+                placeholderTextColor={T.muted}
+                style={[
+                  styles.input,
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                ]}
+              />
+
+              <TextInput
+                value={specRateOrTerms}
+                onChangeText={setSpecRateOrTerms}
+                placeholder="Target Rate / Terms (e.g., USD 465/MT or ₹2,150/MT)"
+                placeholderTextColor={T.muted}
+                style={[
+                  styles.input,
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                ]}
+              />
+            </View>
+
+            {/* Stamp Option */}
+            <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+              <View style={styles.stampHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.label, { color: T.text }]}>Post Stamp</Text>
+                  <Text style={[styles.subLabel, { color: T.subtext }]}>
+                    Attach a stamp tag to your post before publish
+                  </Text>
+                </View>
+                <Switch
+                  value={enableStamp}
+                  onValueChange={setEnableStamp}
+                  trackColor={{ false: T.pill, true: T.accent }}
+                  thumbColor={isDark ? '#E7EDF2' : '#F2F4F7'}
+                />
+              </View>
+
+              {enableStamp ? (
+                <View style={styles.stampChipsRow}>
+                  {STAMP_CONFIG.map((st) => {
+                    const active = selectedStampKey === st.key;
+                    return (
+                      <TouchableOpacity
+                        key={st.key}
+                        activeOpacity={0.85}
+                        onPress={() => setSelectedStampKey(st.key)}
+                        style={[
+                          styles.stampChip,
+                          { backgroundColor: T.pill, borderColor: T.border },
+                          active && { backgroundColor: T.accentSoft, borderColor: T.accent },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.stampChipTxt,
+                            { color: T.text },
+                            active && { color: T.accent, fontWeight: '800' },
+                          ]}
+                        >
+                          {st.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </View>
+
+            {/* Attached Media Summary (added via top + button) */}
+            {attachedMedia.length > 0 ? (
+              <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+                <Text style={[styles.label, { color: T.text }]}>Attached Files</Text>
+                {attachedMedia.map((m) => (
+                  <View
+                    key={m.id}
+                    style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
+                  >
+                    <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
+                    <TouchableOpacity
+                      onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
+                    >
+                      <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -331,24 +567,57 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 10,
     borderBottomWidth: 1,
+    gap: 6,
   },
   hdrBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
-  hdrBtnTxt: { fontSize: 12.5, fontWeight: '700' },
-  headerTitle: { fontSize: 16, fontWeight: '900' },
+  hdrBtnTxt: { fontSize: 12, fontWeight: '700' },
+  headerTitle: { flex: 1, fontSize: 15, fontWeight: '900', textAlign: 'center' },
+  hdrRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  plusHdrBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plusHdrTxt: { fontSize: 18, fontWeight: '800', lineHeight: 20 },
+  previewHdrBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  previewHdrTxt: { fontSize: 11.5, fontWeight: '800' },
   publishBtn: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 8,
   },
-  publishBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
+  publishBtnTxt: { color: '#F2F4F7', fontSize: 12, fontWeight: '900' },
+  topPickerBar: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  miniPickBtn: {
+    flex: 1,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  miniPickTxt: { fontSize: 12, fontWeight: '800' },
   scroll: { padding: 12, paddingBottom: 32, gap: 12 },
   typeRow: { flexDirection: 'row', gap: 8 },
   typeChip: {
@@ -398,29 +667,72 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   stampChipTxt: { fontSize: 11.5, fontWeight: '700' },
-  uploadRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 10,
-  },
-  uploadBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  uploadTxt: { fontSize: 11.5, fontWeight: '800', textAlign: 'center' },
+  mediaListWrap: { marginTop: 10 },
   attachedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 10,
+    marginTop: 8,
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: 9,
     borderWidth: 1,
   },
   attachedTxt: { fontSize: 12, fontWeight: '700' },
+  previewTopMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  previewTypePill: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  stampBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  stampBadgeTxt: { fontSize: 11, fontWeight: '800' },
+  previewHeadline: { fontSize: 17, fontWeight: '900', marginTop: 12, lineHeight: 23 },
+  previewBody: { fontSize: 13.5, marginTop: 8, lineHeight: 20 },
+  previewSpecBox: {
+    marginTop: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 10,
+    gap: 6,
+  },
+  previewSpecRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  previewSpecKey: { fontSize: 11, fontWeight: '800' },
+  previewSpecVal: { fontSize: 12.5, fontWeight: '800' },
+  previewActionBar: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  secondaryActionTxt: { fontSize: 12.5, fontWeight: '800' },
+  primaryActionBtn: {
+    flex: 1.3,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
 });
