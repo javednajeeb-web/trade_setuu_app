@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -29,6 +29,14 @@ import { translateText } from './src/services/translationService';
 const TS_LOGO = require('./1795099375380.png');
 const BOTTOM_NAV_IMG = require('./IMG_20261128_171448.png');
 
+const NAV_TABS = [
+  { key: 'feed', label: 'Trade Feed' },
+  { key: 'mandi', label: 'Market Pulse' },
+  { key: 'create', label: 'Create', isCenter: true },
+  { key: 'logistics', label: 'Global\nLogistics Hub' },
+  { key: 'services', label: 'Service Hub' },
+];
+
 export function smartSearchMatch(rawQuery = '', targetText = '') {
   const q = String(rawQuery || '')
     .trim()
@@ -57,40 +65,70 @@ export function smartSearchMatch(rawQuery = '', targetText = '') {
 
 const POST_TYPE_FILTERS = ['All', 'Sell Offer', 'Buy Requirement', 'Logistics', 'Sponsored'];
 
-const EXIM_RELEVANCE_KEYWORDS = [
-  'export',
-  'import',
-  'customs',
+const CORE_EXIM_TERMS = [
   'dgft',
   'apeda',
   'cbic',
+  'customs duty',
+  'import duty',
+  'export duty',
   'tariff',
-  'duty',
-  'port',
+  'anti-dumping',
+  'phytosanitary',
+  'bill of lading',
+  'letter of credit',
+  'incoterms',
+  'fob',
+  'cif',
   'jnpt',
-  'mundra',
-  'vizag',
-  'kandla',
-  'shipping',
-  'freight',
-  'cargo',
-  'vessel',
-  'container',
+  'nhava sheva',
+  'mundra port',
+  'vizag port',
+  'kandla port',
+  'container freight',
+  'ocean freight',
   'maritime',
-  'logistics',
-  'rice',
-  'basmati',
-  'maize',
-  'wheat',
-  'grain',
-  'spice',
-  'commodity',
-  'trade deal',
+  'port congestion',
+  'shipping line',
+  'free trade agreement',
   'fta',
   'exim',
+  'export policy',
+  'import policy',
+  'trade corridor',
+  'mercosur',
+  'asean trade',
 ];
 
-const EXCLUDE_NOISE_KEYWORDS = [
+const COMMODITY_TRADE_TERMS = [
+  'basmati',
+  'parboiled rice',
+  'non-basmati',
+  'rice export',
+  'yellow maize',
+  'maize export',
+  'wheat export',
+  'sugar export',
+  'onion export',
+  'spice export',
+  'turmeric',
+  'cumin',
+  'pulses import',
+  'edible oil import',
+  'agro export',
+  'commodity export',
+];
+
+const STRICT_EXCLUDE_TERMS = [
+  'samsung',
+  'galaxy s25',
+  'iphone',
+  'apple watch',
+  'nvidia',
+  'geforce',
+  'gaming',
+  'playstation',
+  'xbox',
   'zara',
   'h&m',
   'under armour',
@@ -98,7 +136,14 @@ const EXCLUDE_NOISE_KEYWORDS = [
   'fashion',
   'sneaker',
   'movie',
+  'bollywood',
+  'hollywood',
   'celebrity',
+  'cricket',
+  'football',
+  'smartphone',
+  'laptop review',
+  'earbuds',
   'tax case',
 ];
 
@@ -155,8 +200,14 @@ function openFilteredLink(rawUrl) {
 function isRelevantEximArticle(item) {
   const hay = `${item?.title || ''} ${item?.summary || ''}`.toLowerCase();
   if (!hay.trim()) return false;
-  if (EXCLUDE_NOISE_KEYWORDS.some((w) => hay.includes(w))) return false;
-  return EXIM_RELEVANCE_KEYWORDS.some((kw) => hay.includes(kw));
+  if (STRICT_EXCLUDE_TERMS.some((w) => hay.includes(w))) return false;
+
+  const hasCoreExim = CORE_EXIM_TERMS.some((kw) => hay.includes(kw));
+  const hasCommodityTrade = COMMODITY_TRADE_TERMS.some((kw) => hay.includes(kw));
+  const hasTradeAction =
+    /\b(export|import|customs|tariff|port|shipment|cargo|freight|quota|ban|duty)\b/i.test(hay);
+
+  return hasCoreExim || (hasCommodityTrade && hasTradeAction);
 }
 
 const FALLBACK_NEWS = [
@@ -262,6 +313,10 @@ export default function App() {
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // Feed Scroll Position Preservation
+  const feedScrollRef = useRef(null);
+  const feedScrollOffsetRef = useRef(0);
+
   // Full-screen CreatePostScreen & SettingsScreen state
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -304,14 +359,14 @@ export default function App() {
   const themeString = isDark ? 'dark' : 'light';
 
   const T = {
-    bg: isDark ? '#060D12' : '#ECEFF3',
-    card: isDark ? '#0B161E' : '#FFFFFF',
-    border: isDark ? '#162C37' : '#D8E0E8',
-    text: isDark ? '#F1F5F9' : '#0F172A',
-    sub: isDark ? '#94A3B8' : '#526071',
-    pill: isDark ? '#0F222D' : '#E2E8F0',
-    dockOuter: isDark ? '#050B10' : '#E4E9EE',
-    accent: '#0D9488',
+    bg: isDark ? '#0C141D' : '#F1F4F5',
+    card: isDark ? '#151F29' : '#FFFFFF',
+    accent: isDark ? '#20BFAE' : '#168F88',
+    text: isDark ? '#E7EDF2' : '#25313A',
+    sub: isDark ? '#93A3B3' : '#5E6F7B',
+    border: isDark ? '#223242' : '#D8E0E5',
+    pill: isDark ? '#1B2836' : '#E6ECEF',
+    dockBg: isDark ? '#0A131C' : '#E7ECEE',
     gold: '#C9B89A',
   };
 
@@ -348,6 +403,19 @@ export default function App() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'feed' && homeSubTab === 'feed' && feedScrollRef.current) {
+      const savedY = feedScrollOffsetRef.current;
+      if (savedY > 0) {
+        const timer = setTimeout(() => {
+          feedScrollRef.current?.scrollTo({ y: savedY, animated: false });
+        }, 20);
+        return () => clearTimeout(timer);
+      }
+    }
+    return undefined;
+  }, [activeTab, homeSubTab]);
 
   useEffect(() => {
     const handler = () => {
@@ -411,6 +479,10 @@ export default function App() {
   ]);
 
   const switchTab = (t) => {
+    if (t === 'create') {
+      setShowCreatePostScreen(true);
+      return;
+    }
     setActiveTab(t);
     setTabHistory((prev) => (prev[prev.length - 1] === t ? prev : [...prev, t]));
   };
@@ -470,7 +542,7 @@ export default function App() {
       <View style={styles.transWrap}>
         <View style={styles.rowBetween}>
           <TouchableOpacity onPress={() => handleToggleTranslation(id, title, body)}>
-            <Text style={styles.transToggleTxt}>
+            <Text style={[styles.transToggleTxt, { color: T.accent }]}>
               {tState?.visible ? 'Hide Translation' : 'Translate'}
             </Text>
           </TouchableOpacity>
@@ -480,10 +552,20 @@ export default function App() {
               return (
                 <TouchableOpacity
                   key={code}
-                  style={[styles.langChip, selected && styles.langChipActive]}
+                  style={[
+                    styles.langChip,
+                    { borderColor: T.border },
+                    selected && { borderColor: T.accent, backgroundColor: `${T.accent}22` },
+                  ]}
                   onPress={() => handleToggleTranslation(id, title, body, code)}
                 >
-                  <Text style={[styles.langChipTxt, selected && styles.langChipTxtActive]}>
+                  <Text
+                    style={[
+                      styles.langChipTxt,
+                      { color: T.sub },
+                      selected && { color: T.accent },
+                    ]}
+                  >
                     {code === 'en' ? 'EN' : 'हिंदी'}
                   </Text>
                 </TouchableOpacity>
@@ -568,7 +650,7 @@ export default function App() {
 
   if (showCreatePostScreen) {
     return (
-      <View style={{ flex: 1, backgroundColor: isDark ? '#07121E' : T.bg }}>
+      <View style={{ flex: 1, backgroundColor: T.bg }}>
         <CreatePostScreen
           theme={themeString}
           isDark={isDark}
@@ -603,20 +685,20 @@ export default function App() {
 
   if (!isLoggedIn) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: '#060D12', justifyContent: 'center', padding: 20 }}>
-        <StatusBar barStyle="light-content" backgroundColor="#060D12" />
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0C141D', justifyContent: 'center', padding: 20 }}>
+        <StatusBar barStyle="light-content" backgroundColor="#0C141D" />
         <View style={{ alignItems: 'center', marginBottom: 24 }}>
           <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
-          <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '900' }}>Trade SETUU</Text>
-          <Text style={{ color: '#14B8A6', fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: '#E7EDF2', fontSize: 22, fontWeight: '900' }}>Trade SETUU</Text>
+          <Text style={{ color: '#20BFAE', fontSize: 12, fontWeight: '700' }}>
             Global Trade & Logistics Ecosystem
           </Text>
         </View>
-        <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Your Name</Text>
+        <Text style={{ color: '#93A3B3', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Your Name</Text>
         <TextInput style={styles.mInp} value={userName} onChangeText={setUserName} />
-        <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Company / Firm Name</Text>
+        <Text style={{ color: '#93A3B3', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Company / Firm Name</Text>
         <TextInput style={styles.mInp} value={userCompany} onChangeText={setUserCompany} />
-        <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Mobile / Email</Text>
+        <Text style={{ color: '#93A3B3', fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Mobile / Email</Text>
         <TextInput style={styles.mInp} value={loginMobile} onChangeText={setLoginMobile} />
         <TouchableOpacity style={styles.mBtn} onPress={() => setIsLoggedIn(true)}>
           <Text style={styles.mBtnTxt}>Continue to Trade SETUU →</Text>
@@ -642,54 +724,72 @@ export default function App() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 }}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="#060D12" />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={T.bg}
+      />
 
       {showTopGlobalHeader && (
-        <View style={hdr.bar}>
+        <View
+          style={[
+            hdr.bar,
+            { backgroundColor: T.bg, borderBottomColor: T.border },
+          ]}
+        >
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setDrawerOpen(true)}
             style={hdr.brandBtn}
           >
-            <View style={hdr.logoRing}>
+            <View
+              style={[
+                hdr.logoRing,
+                { backgroundColor: T.card, borderColor: T.accent },
+              ]}
+            >
               <Image
                 source={TS_LOGO}
                 style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
               />
             </View>
             <View style={hdr.brandTextCol}>
-              <Text style={hdr.brandTitle} numberOfLines={1}>
-                Trade <Text style={hdr.brandAccent}>SETUU</Text>
+              <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
+                Trade <Text style={{ color: T.accent }}>SETUU</Text>
               </Text>
-              <Text style={hdr.brandSub} numberOfLines={1}>
+              <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
                 EXIM & Logistics
               </Text>
             </View>
           </TouchableOpacity>
 
-          <View style={hdr.searchWrap}>
+          <View
+            style={[
+              hdr.searchWrap,
+              { backgroundColor: T.card, borderColor: T.border },
+            ]}
+          >
             <Text style={hdr.searchIcon}>🔍</Text>
             <TextInput
-              style={hdr.searchInput}
+              style={[hdr.searchInput, { color: T.text }]}
               placeholder="Search rice, maize, ports, FOB..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={T.sub}
               value={searchQuery}
               onChangeText={setSearchQuery}
               returnKeyType="search"
             />
             {searchQuery.length > 0 ? (
               <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
-                <Text style={hdr.clearBtnTxt}>✕</Text>
+                <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
               </TouchableOpacity>
             ) : null}
           </View>
 
           <TouchableOpacity
             activeOpacity={0.85}
-            style={hdr.iconBtn}
+            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
             onPress={() => setModal('chat')}
           >
-            <Text style={hdr.iconGlyph}>💬</Text>
+            <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
             <View style={hdr.badge}>
               <Text style={hdr.badgeTxt}>2</Text>
             </View>
@@ -697,10 +797,10 @@ export default function App() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            style={hdr.iconBtn}
+            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
             onPress={() => setModal('bell')}
           >
-            <Text style={hdr.iconGlyph}>🔔</Text>
+            <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
             <View style={hdr.badge}>
               <Text style={hdr.badgeTxt}>3</Text>
             </View>
@@ -708,16 +808,16 @@ export default function App() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            style={hdr.iconBtn}
+            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
             onPress={() => setShowSettingsScreen(true)}
           >
-            <Text style={hdr.iconGlyph}>⚙️</Text>
+            <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
           </TouchableOpacity>
         </View>
       )}
 
       {activeTab === 'feed' && (
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
           <View style={[styles.twoToggleBar, { backgroundColor: T.card, borderBottomColor: T.border }]}>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -725,14 +825,17 @@ export default function App() {
               style={[
                 styles.twoToggleBtn,
                 { backgroundColor: T.pill, borderColor: T.border },
-                homeSubTab === 'feed' && styles.twoToggleBtnActive,
+                homeSubTab === 'feed' && {
+                  backgroundColor: `${T.accent}22`,
+                  borderColor: T.accent,
+                },
               ]}
             >
               <Text
                 style={[
                   styles.twoToggleTxt,
                   { color: T.sub },
-                  homeSubTab === 'feed' && styles.twoToggleTxtActive,
+                  homeSubTab === 'feed' && { color: T.accent },
                 ]}
               >
                 Trade Feed
@@ -745,14 +848,17 @@ export default function App() {
               style={[
                 styles.twoToggleBtn,
                 { backgroundColor: T.pill, borderColor: T.border },
-                homeSubTab === 'news' && styles.twoToggleBtnActive,
+                homeSubTab === 'news' && {
+                  backgroundColor: `${T.accent}22`,
+                  borderColor: T.accent,
+                },
               ]}
             >
               <Text
                 style={[
                   styles.twoToggleTxt,
                   { color: T.sub },
-                  homeSubTab === 'news' && styles.twoToggleTxtActive,
+                  homeSubTab === 'news' && { color: T.accent },
                 ]}
               >
                 EXIM News
@@ -765,7 +871,12 @@ export default function App() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterStrip}
-              style={{ backgroundColor: T.bg, borderBottomWidth: 1, borderBottomColor: T.border }}
+              style={{
+                flexGrow: 0,
+                backgroundColor: T.bg,
+                borderBottomWidth: 1,
+                borderBottomColor: T.border,
+              }}
             >
               {POST_TYPE_FILTERS.map((flt) => {
                 const active = selectedPostType === flt;
@@ -777,14 +888,17 @@ export default function App() {
                     style={[
                       styles.filterChip,
                       { backgroundColor: T.card, borderColor: T.border },
-                      active && styles.filterChipActive,
+                      active && {
+                        backgroundColor: `${T.accent}22`,
+                        borderColor: T.accent,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.filterChipTxt,
                         { color: T.sub },
-                        active && styles.filterChipTxtActive,
+                        active && { color: T.accent, fontWeight: '800' },
                       ]}
                     >
                       {flt === 'All' ? 'All Posts' : flt}
@@ -796,8 +910,8 @@ export default function App() {
           )}
 
           {activeHashtag ? (
-            <View style={styles.activeTagBanner}>
-              <Text style={styles.activeTagBannerTxt}>
+            <View style={[styles.activeTagBanner, { borderBottomColor: T.border }]}>
+              <Text style={[styles.activeTagBannerTxt, { color: T.accent }]}>
                 Sector Focus: {activeHashtag}
               </Text>
               <TouchableOpacity onPress={() => setActiveHashtag('')}>
@@ -807,7 +921,7 @@ export default function App() {
           ) : null}
 
           {homeSubTab === 'news' ? (
-            <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+            <ScrollView contentContainerStyle={{ paddingBottom: 112 }}>
               {visibleNews.map((n) => (
                 <TouchableOpacity
                   key={n.id}
@@ -816,7 +930,7 @@ export default function App() {
                   style={[styles.spaciousCard, { backgroundColor: T.card, borderColor: T.border }]}
                 >
                   <View style={styles.rowBetween}>
-                    <Text style={{ color: '#0D9488', fontSize: 12, fontWeight: '800' }}>
+                    <Text style={{ color: T.accent, fontSize: 12, fontWeight: '800' }}>
                       {n.source} • {n.date}
                     </Text>
                     <TouchableOpacity onPress={() => shareText(n.title, n.summary)}>
@@ -833,8 +947,8 @@ export default function App() {
 
                   {renderTranslationBlock(n.id, n.title, n.summary)}
 
-                  <View style={styles.newsFooterRow}>
-                    <Text style={{ color: '#0D9488', fontSize: 12.5, fontWeight: '800' }}>
+                  <View style={[styles.newsFooterRow, { borderTopColor: T.border }]}>
+                    <Text style={{ color: T.accent, fontSize: 12.5, fontWeight: '800' }}>
                       Read Complete News Inside App →
                     </Text>
                   </View>
@@ -842,14 +956,21 @@ export default function App() {
               ))}
             </ScrollView>
           ) : (
-            <ScrollView contentContainerStyle={{ paddingBottom: 100 }}>
+            <ScrollView
+              ref={feedScrollRef}
+              onScroll={(e) => {
+                feedScrollOffsetRef.current = e.nativeEvent.contentOffset.y;
+              }}
+              scrollEventThrottle={32}
+              contentContainerStyle={{ paddingBottom: 112 }}
+            >
               {visiblePosts.length === 0 ? (
                 <View style={[styles.spaciousCard, { backgroundColor: T.card, borderColor: T.border, alignItems: 'center' }]}>
                   <Text style={{ color: T.text, fontSize: 15, fontWeight: '800' }}>
                     No matching trade posts found
                   </Text>
                   <TouchableOpacity
-                    style={[styles.mBtn, { marginTop: 12, paddingHorizontal: 18 }]}
+                    style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12, paddingHorizontal: 18 }]}
                     onPress={() => {
                       setActiveHashtag('');
                       setSearchQuery('');
@@ -876,7 +997,7 @@ export default function App() {
                     >
                       <View style={styles.rowBetween}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                          <View style={styles.avatarCircle}>
+                          <View style={[styles.avatarCircle, { backgroundColor: T.accent }]}>
                             <Text style={{ color: '#FFF', fontWeight: '900', fontSize: 13 }}>
                               {post.initials || 'TS'}
                             </Text>
@@ -890,7 +1011,9 @@ export default function App() {
                             </Text>
                           </View>
                         </View>
-                        <Text style={styles.offerPill}>{post.post_type}</Text>
+                        <Text style={[styles.offerPill, { color: T.accent, backgroundColor: `${T.accent}20` }]}>
+                          {post.post_type}
+                        </Text>
                       </View>
 
                       <Text style={{ color: T.text, fontSize: 16.5, fontWeight: '900', marginTop: 12, lineHeight: 23 }}>
@@ -910,7 +1033,7 @@ export default function App() {
                               onPress={() => toggleSeeMore(post.id)}
                               style={{ marginTop: 4, alignSelf: 'flex-start' }}
                             >
-                              <Text style={styles.seeMoreTxt}>
+                              <Text style={[styles.seeMoreTxt, { color: T.accent }]}>
                                 {isExpanded ? 'Show less' : 'See more'}
                               </Text>
                             </TouchableOpacity>
@@ -941,10 +1064,20 @@ export default function App() {
                             return (
                               <TouchableOpacity
                                 key={tag}
-                                style={[styles.hashtagChip, selected && styles.hashtagChipActive]}
+                                style={[
+                                  styles.hashtagChip,
+                                  { borderColor: `${T.accent}55`, backgroundColor: `${T.accent}18` },
+                                  selected && { backgroundColor: T.accent, borderColor: T.accent },
+                                ]}
                                 onPress={() => setActiveHashtag(selected ? '' : tag)}
                               >
-                                <Text style={[styles.hashtagTxt, selected && styles.hashtagTxtActive]}>
+                                <Text
+                                  style={[
+                                    styles.hashtagTxt,
+                                    { color: T.accent },
+                                    selected && { color: '#FFFFFF' },
+                                  ]}
+                                >
                                   {tag}
                                 </Text>
                               </TouchableOpacity>
@@ -979,7 +1112,7 @@ export default function App() {
                         </View>
                         <View style={[styles.specCol, { paddingLeft: 10 }]}>
                           <Text style={{ color: T.sub, fontSize: 10.5, fontWeight: '700' }}>TARGET RATE</Text>
-                          <Text style={{ color: '#0D9488', fontSize: 13.5, fontWeight: '900', marginTop: 3 }}>
+                          <Text style={{ color: T.accent, fontSize: 13.5, fontWeight: '900', marginTop: 3 }}>
                             {post.price}
                           </Text>
                         </View>
@@ -992,7 +1125,7 @@ export default function App() {
                             setLikedIds(liked ? likedIds.filter((i) => i !== post.id) : [...likedIds, post.id])
                           }
                         >
-                          <Text style={{ color: liked ? '#0D9488' : T.sub, fontSize: 12.5, fontWeight: '800' }}>
+                          <Text style={{ color: liked ? T.accent : T.sub, fontSize: 12.5, fontWeight: '800' }}>
                             {liked ? '❤️ Liked' : '🤍 Like'}
                           </Text>
                         </TouchableOpacity>
@@ -1034,88 +1167,110 @@ export default function App() {
       )}
 
       {activeTab === 'mandi' && (
-        <MarketPulseScreen
-          theme={themeString}
-          isDark={isDark}
-          onBackToApp={() => switchTab('feed')}
-        />
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <MarketPulseScreen
+            theme={themeString}
+            isDark={isDark}
+            onBackToApp={() => switchTab('feed')}
+          />
+        </View>
       )}
 
       {activeTab === 'logistics' && (
-        <GlobalLogisticsHubScreen
-          theme={themeString}
-          isDark={isDark}
-          onExitHub={() => switchTab('feed')}
-        />
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <GlobalLogisticsHubScreen
+            theme={themeString}
+            isDark={isDark}
+            onExitHub={() => switchTab('feed')}
+          />
+        </View>
       )}
 
       {activeTab === 'services' && (
-        <ServiceHubScreen
-          theme={themeString}
-          isDark={isDark}
-          isPaid={isPaid}
-          vaultBalance={vaultBalance}
-          onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
-          onOpenCalc={() => switchTab('services')}
-          onOpenLogistics={() => switchTab('logistics')}
-        />
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <ServiceHubScreen
+            theme={themeString}
+            isDark={isDark}
+            isPaid={isPaid}
+            vaultBalance={vaultBalance}
+            onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
+            onOpenCalc={() => switchTab('services')}
+            onOpenLogistics={() => switchTab('logistics')}
+          />
+        </View>
       )}
 
-      {/* IMAGE-BASED BOTTOM NAVIGATION (TRANSPARENT TOUCH ZONES ONLY, NO DUPLICATE OVERLAY TEXT) */}
-      <View style={[styles.bottomDockOuter, { backgroundColor: T.dockOuter }]}>
-        <View style={styles.bottomDockFrame}>
+      {/* BOTTOM NAVIGATION */}
+      <View
+        style={[
+          styles.bottomDockOuter,
+          { backgroundColor: T.dockBg, borderTopColor: T.border },
+        ]}
+      >
+        <View style={styles.bottomDockStage}>
           <Image
             source={BOTTOM_NAV_IMG}
-            resizeMode="cover"
+            resizeMode="stretch"
             style={styles.bottomDockImage}
           />
+
+          {activeTab !== 'feed' ? (
+            <View pointerEvents="none" style={styles.staticGlowNeutralizer} />
+          ) : null}
+
+          {!isDark ? (
+            <View pointerEvents="none" style={styles.lightThemeDockVeil} />
+          ) : null}
+
           <View style={styles.bottomDockTouchRow}>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.touchSlot}
-              onPress={() => switchTab('feed')}
-            />
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.touchSlot}
-              onPress={() => switchTab('mandi')}
-            />
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.centerTouchSlot}
-              onPress={() => setShowCreatePostScreen(true)}
-            />
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.touchSlot}
-              onPress={() => switchTab('logistics')}
-            />
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.touchSlot}
-              onPress={() => switchTab('services')}
-            />
+            {NAV_TABS.map((tab) => {
+              const isSelected = activeTab === tab.key && !tab.isCenter;
+              return (
+                <TouchableOpacity
+                  key={tab.key}
+                  activeOpacity={0.8}
+                  style={tab.isCenter ? styles.centerTouchSlot : styles.touchSlot}
+                  onPress={() => switchTab(tab.key)}
+                >
+                  {tab.isCenter ? (
+                    <View
+                      style={[
+                        styles.createRingHalo,
+                        showCreatePostScreen && styles.createRingHaloActive,
+                      ]}
+                    />
+                  ) : isSelected ? (
+                    <View style={styles.dynamicTabGlow}>
+                      <View style={styles.dynamicGlowBeam} />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
       </View>
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
-          <View style={styles.readerCard}>
-            <View style={styles.readerHeader}>
-              <Text style={{ color: '#2DD4BF', fontSize: 12, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+          <View style={[styles.readerCard, { backgroundColor: T.card, borderColor: T.border }]}>
+            <View style={[styles.readerHeader, { borderBottomColor: T.border }]}>
+              <Text style={{ color: T.accent, fontSize: 12, fontWeight: '800', flex: 1 }} numberOfLines={1}>
                 {selectedNews?.source || 'EXIM News'} • {selectedNews?.date || ''}
               </Text>
-              <TouchableOpacity onPress={() => setSelectedNews(null)} style={styles.readerCloseBtn}>
-                <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '800' }}>✕ Close</Text>
+              <TouchableOpacity
+                onPress={() => setSelectedNews(null)}
+                style={[styles.readerCloseBtn, { backgroundColor: T.pill }]}
+              >
+                <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>✕ Close</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
-              <Text style={{ color: '#FFF', fontSize: 17.5, fontWeight: '900', lineHeight: 24 }}>
+              <Text style={{ color: T.text, fontSize: 17.5, fontWeight: '900', lineHeight: 24 }}>
                 {selectedNews?.title}
               </Text>
-              <Text style={{ color: '#CBD5E1', fontSize: 14, lineHeight: 22, marginTop: 10 }}>
+              <Text style={{ color: T.sub, fontSize: 14, lineHeight: 22, marginTop: 10 }}>
                 {selectedNews?.summary}
               </Text>
               {selectedNews &&
@@ -1124,15 +1279,15 @@ export default function App() {
 
             <View style={styles.readerActionsRow}>
               <TouchableOpacity
-                style={styles.readerSecondaryBtn}
+                style={[styles.readerSecondaryBtn, { backgroundColor: T.pill, borderColor: T.border }]}
                 onPress={() => selectedNews && shareText(selectedNews.title, selectedNews.summary)}
               >
-                <Text style={{ color: '#E2E8F0', fontSize: 12.5, fontWeight: '800' }}>Share</Text>
+                <Text style={{ color: T.text, fontSize: 12.5, fontWeight: '800' }}>Share</Text>
               </TouchableOpacity>
 
               {selectedNews?.url ? (
                 <TouchableOpacity
-                  style={styles.mBtn}
+                  style={[styles.mBtn, { backgroundColor: T.accent }]}
                   onPress={() => openFilteredLink(selectedNews.url)}
                 >
                   <Text style={styles.mBtnTxt}>Open Source Link →</Text>
@@ -1150,24 +1305,24 @@ export default function App() {
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
                 <View>
-                  <Text style={{ color: '#FFF', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
-                  <Text style={{ color: '#14B8A6', fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: '#E7EDF2', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
+                  <Text style={{ color: '#20BFAE', fontSize: 11, fontWeight: '700' }}>
                     {userCompany} • {planLabel}
                   </Text>
                 </View>
               </View>
               <TouchableOpacity onPress={() => setDrawerOpen(false)} style={styles.closeBtn}>
-                <Text style={{ color: '#FFF', fontWeight: '900' }}>✕</Text>
+                <Text style={{ color: '#E7EDF2', fontWeight: '900' }}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.vaultCard}>
               <View style={styles.rowBetween}>
                 <Text style={{ color: '#C9B89A', fontSize: 12, fontWeight: '800' }}>Setuu Vault</Text>
-                <Text style={{ color: '#14B8A6', fontSize: 11, fontWeight: '800' }}>{loyaltyPts} Loyalty Pts</Text>
+                <Text style={{ color: '#20BFAE', fontSize: 11, fontWeight: '800' }}>{loyaltyPts} Loyalty Pts</Text>
               </View>
               <View style={[styles.rowBetween, { marginTop: 4 }]}>
-                <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900' }}>₹ {vaultBalance} +</Text>
+                <Text style={{ color: '#E7EDF2', fontSize: 20, fontWeight: '900' }}>₹ {vaultBalance} +</Text>
                 <TouchableOpacity style={styles.vaultAddBtn} onPress={() => setVaultBalance((v) => v + 500)}>
                   <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>+ Add ₹500</Text>
                 </TouchableOpacity>
@@ -1179,7 +1334,6 @@ export default function App() {
               { id: 'catalogue', label: '📦 Company Product Catalogue' },
               { id: 'dashboard', label: '📈 Business Dashboard' },
               { id: 'logistics', label: '🌐 Global Logistics Hub' },
-              { id: 'blind', label: '🔐 Blind Deal Room (Preview)' },
               { id: 'ad', label: '📢 Ad Manager (Setuu Vault)' },
               { id: 'custom_ad', label: '✨ Custom Ad Manager (Pro)' },
               { id: 'sub', label: '💎 Subscription Plans (Broker ₹11,499)' },
@@ -1199,11 +1353,11 @@ export default function App() {
                   else setModal(m.id);
                 }}
               >
-                <Text style={{ color: '#F1F5F9', fontSize: 13, fontWeight: '700' }}>{m.label}</Text>
+                <Text style={{ color: '#E7EDF2', fontSize: 13, fontWeight: '700' }}>{m.label}</Text>
               </TouchableOpacity>
             ))}
 
-            <Text style={{ color: '#8A8F98', fontSize: 11, fontWeight: '800', marginTop: 18 }}>
+            <Text style={{ color: '#93A3B3', fontSize: 11, fontWeight: '800', marginTop: 18 }}>
               Powered by Apex Sync Technologies
             </Text>
           </ScrollView>
@@ -1213,21 +1367,23 @@ export default function App() {
       <Modal visible={!!modal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <View style={styles.modalBox}>
+            <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
               {modal === 'ad' && (
                 <View>
-                  <Text style={styles.mHead}>Ad Manager (Setuu Vault: ₹{vaultBalance})</Text>
+                  <Text style={[styles.mHead, { color: T.text }]}>
+                    Ad Manager (Setuu Vault: ₹{vaultBalance})
+                  </Text>
                   <TextInput
-                    style={styles.mInp}
+                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
                     placeholder="Ad Headline"
-                    placeholderTextColor="#64748B"
+                    placeholderTextColor={T.sub}
                     value={adTitle}
                     onChangeText={setAdTitle}
                   />
                   <TextInput
-                    style={styles.mInp}
+                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
                     placeholder="Offer & Port Details"
-                    placeholderTextColor="#64748B"
+                    placeholderTextColor={T.sub}
                     value={adDesc}
                     onChangeText={setAdDesc}
                   />
@@ -1236,14 +1392,20 @@ export default function App() {
                       <TouchableOpacity
                         key={b}
                         onPress={() => setAdBudget(b)}
-                        style={[styles.chipBtn, adBudget === b && { backgroundColor: '#0D9488' }]}
+                        style={[
+                          styles.chipBtn,
+                          { borderColor: T.border },
+                          adBudget === b && { backgroundColor: T.accent, borderColor: T.accent },
+                        ]}
                       >
-                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>₹{b} Boost</Text>
+                        <Text style={{ color: adBudget === b ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
+                          ₹{b} Boost
+                        </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                   <TouchableOpacity
-                    style={styles.mBtn}
+                    style={[styles.mBtn, { backgroundColor: T.accent }]}
                     onPress={() => {
                       if (vaultBalance < adBudget) {
                         Alert.alert('Low Balance', 'Add funds to Setuu Vault first.');
@@ -1277,7 +1439,7 @@ export default function App() {
 
               {modal === 'sub' && (
                 <View>
-                  <Text style={styles.mHead}>Subscription Plans</Text>
+                  <Text style={[styles.mHead, { color: T.text }]}>Subscription Plans</Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
                     {[
                       { id: 'commodity_broker', label: 'Commodity Broker' },
@@ -1287,20 +1449,26 @@ export default function App() {
                       <TouchableOpacity
                         key={r.id}
                         onPress={() => setSubRole(r.id)}
-                        style={[styles.chipBtn, subRole === r.id && { backgroundColor: '#0D9488' }]}
+                        style={[
+                          styles.chipBtn,
+                          { borderColor: T.border },
+                          subRole === r.id && { backgroundColor: T.accent, borderColor: T.accent },
+                        ]}
                       >
-                        <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>{r.label}</Text>
+                        <Text style={{ color: subRole === r.id ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
+                          {r.label}
+                        </Text>
                       </TouchableOpacity>
                     ))}
                   </ScrollView>
                   {subRole === 'commodity_broker' ? (
                     <View>
-                      <Text style={{ color: '#14B8A6', fontSize: 11, fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
-                      <Text style={{ color: '#FFF', fontSize: 22, fontWeight: '900', marginVertical: 6 }}>
+                      <Text style={{ color: T.accent, fontSize: 11, fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
+                      <Text style={{ color: T.text, fontSize: 22, fontWeight: '900', marginVertical: 6 }}>
                         ₹11,499 Only
                       </Text>
                       <TouchableOpacity
-                        style={styles.mBtn}
+                        style={[styles.mBtn, { backgroundColor: T.accent }]}
                         onPress={() => {
                           setIsPaid(true);
                           setPlanLabel('Commodity Broker (₹11,499)');
@@ -1317,15 +1485,19 @@ export default function App() {
                           <TouchableOpacity
                             key={c}
                             onPress={() => setBillingCycle(c)}
-                            style={[styles.chipBtn, billingCycle === c && { backgroundColor: '#0D9488' }]}
+                            style={[
+                              styles.chipBtn,
+                              { borderColor: T.border },
+                              billingCycle === c && { backgroundColor: T.accent, borderColor: T.accent },
+                            ]}
                           >
-                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '800' }}>
+                            <Text style={{ color: billingCycle === c ? '#FFF' : T.text, fontSize: 11, fontWeight: '800' }}>
                               {c === 'yearly' ? 'Yearly' : 'Monthly'}
                             </Text>
                           </TouchableOpacity>
                         ))}
                       </View>
-                      <Text style={{ color: '#FFF', fontSize: 20, fontWeight: '900', marginBottom: 8 }}>
+                      <Text style={{ color: T.text, fontSize: 20, fontWeight: '900', marginBottom: 8 }}>
                         {subRole === 'shipping_line'
                           ? billingCycle === 'yearly'
                             ? '₹21,999 / Year'
@@ -1335,7 +1507,7 @@ export default function App() {
                             : '₹1,499 / Month'}
                       </Text>
                       <TouchableOpacity
-                        style={styles.mBtn}
+                        style={[styles.mBtn, { backgroundColor: T.accent }]}
                         onPress={() => {
                           setIsPaid(true);
                           setPlanLabel('Pro Member');
@@ -1349,29 +1521,14 @@ export default function App() {
                 </View>
               )}
 
-              {modal === 'settings' && (
-                <View>
-                  <Text style={styles.mHead}>Theme & Language</Text>
-                  <TouchableOpacity
-                    style={styles.mBtn}
-                    onPress={() => setThemeMode(isDark ? 'Light' : 'Dark')}
-                  >
-                    <Text style={styles.mBtnTxt}>
-                      {isDark ? '🌤️ Switch to Clean Light Mode' : '🌙 Switch to Dark Mode'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
               {(modal === 'profile' ||
                 modal === 'catalogue' ||
                 modal === 'dashboard' ||
-                modal === 'blind' ||
                 modal === 'chat' ||
                 modal === 'bell') && (
                 <View>
-                  <Text style={styles.mHead}>{modal.toUpperCase()}</Text>
-                  <Text style={{ color: '#CBD5E1', fontSize: 13, lineHeight: 20 }}>
+                  <Text style={[styles.mHead, { color: T.text }]}>{modal.toUpperCase()}</Text>
+                  <Text style={{ color: T.sub, fontSize: 13, lineHeight: 20 }}>
                     {modal === 'catalogue'
                       ? '• 1121 Sella Basmati Rice\n• IR-64 Parboiled Rice (5% Broken)\n• Yellow Maize Feed Grade\n• Nutmeg ABC Grade'
                       : modal === 'bell'
@@ -1382,7 +1539,7 @@ export default function App() {
               )}
 
               <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setModal(null)}>
-                <Text style={{ color: '#94A3B8', fontSize: 12, fontWeight: '700' }}>Close</Text>
+                <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700' }}>Close</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -1391,22 +1548,24 @@ export default function App() {
 
       <Modal visible={!!commentPost} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={styles.modalBox}>
-            <Text style={styles.mHead}>Comments — {commentPost?.trader_name}</Text>
+          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+            <Text style={[styles.mHead, { color: T.text }]}>
+              Comments — {commentPost?.trader_name}
+            </Text>
             {(commentPost?.comments || []).map((c, idx) => (
-              <Text key={idx} style={{ color: '#CBD5E1', fontSize: 12.5, marginBottom: 6 }}>
+              <Text key={idx} style={{ color: T.sub, fontSize: 12.5, marginBottom: 6 }}>
                 • {c}
               </Text>
             ))}
             <TextInput
-              style={styles.mInp}
+              style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
               placeholder="Write a comment or enquiry..."
-              placeholderTextColor="#64748B"
+              placeholderTextColor={T.sub}
               value={commentText}
               onChangeText={setCommentText}
             />
             <TouchableOpacity
-              style={styles.mBtn}
+              style={[styles.mBtn, { backgroundColor: T.accent }]}
               onPress={() => {
                 if (!commentText.trim()) return;
                 setPosts(
@@ -1423,7 +1582,7 @@ export default function App() {
               <Text style={styles.mBtnTxt}>Post Comment</Text>
             </TouchableOpacity>
             <TouchableOpacity style={{ marginTop: 10, alignItems: 'center' }} onPress={() => setCommentPost(null)}>
-              <Text style={{ color: '#94A3B8', fontSize: 12 }}>Close</Text>
+              <Text style={{ color: T.sub, fontSize: 12 }}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1436,11 +1595,9 @@ const hdr = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#060D12',
-    paddingHorizontal: 8,
-    paddingVertical: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#132833',
   },
   brandBtn: {
     flexDirection: 'row',
@@ -1453,25 +1610,18 @@ const hdr = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 1.6,
-    borderColor: '#14B8A6',
     overflow: 'hidden',
-    backgroundColor: '#0A161E',
   },
   brandTextCol: {
     marginLeft: 5,
     flexShrink: 1,
   },
   brandTitle: {
-    color: '#F8FAFC',
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 0.2,
   },
-  brandAccent: {
-    color: '#14B8A6',
-  },
   brandSub: {
-    color: '#94A3B8',
     fontSize: 8,
     fontWeight: '600',
     marginTop: 1,
@@ -1480,12 +1630,10 @@ const hdr = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0C1821',
     borderRadius: 18,
     paddingHorizontal: 9,
-    height: 33,
+    height: 34,
     borderWidth: 1,
-    borderColor: '#1B3442',
   },
   searchIcon: {
     fontSize: 11,
@@ -1494,7 +1642,6 @@ const hdr = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
-    color: '#F1F5F9',
     fontSize: 11.5,
     paddingVertical: 0,
   },
@@ -1502,25 +1649,21 @@ const hdr = StyleSheet.create({
     paddingHorizontal: 4,
   },
   clearBtnTxt: {
-    color: '#94A3B8',
     fontSize: 11,
     fontWeight: '800',
   },
   iconBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#0B1720',
+    width: 31,
+    height: 31,
+    borderRadius: 15.5,
     borderWidth: 1,
-    borderColor: '#1B3A46',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 4,
+    marginLeft: 5,
     position: 'relative',
   },
   iconGlyph: {
-    fontSize: 12,
-    color: '#E2E8F0',
+    fontSize: 12.5,
   },
   badge: {
     position: 'absolute',
@@ -1533,8 +1676,6 @@ const hdr = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#060D12',
   },
   badgeTxt: {
     color: '#FFFFFF',
@@ -1559,52 +1700,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
   },
-  twoToggleBtnActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.24)',
-    borderColor: '#0D9488',
-  },
   twoToggleTxt: {
     fontSize: 13,
     fontWeight: '800',
   },
-  twoToggleTxtActive: {
-    color: '#0D9488',
-  },
   filterStrip: {
     paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingVertical: 8,
     gap: 7,
   },
   filterChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: 14,
     borderWidth: 1,
   },
-  filterChipActive: {
-    backgroundColor: 'rgba(13, 148, 136, 0.24)',
-    borderColor: '#0D9488',
-  },
   filterChipTxt: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
-  },
-  filterChipTxtActive: {
-    color: '#0D9488',
-    fontWeight: '800',
   },
   activeTagBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: 'rgba(13, 148, 136, 0.16)',
+    backgroundColor: 'rgba(32, 191, 174, 0.14)',
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(45, 212, 191, 0.35)',
     paddingHorizontal: 14,
     paddingVertical: 7,
   },
   activeTagBannerTxt: {
-    color: '#0D9488',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -1617,13 +1741,11 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingTop: 10,
     borderTopWidth: 0.5,
-    borderTopColor: '#162C37',
   },
   avatarCircle: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#0D9488',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 11,
@@ -1637,16 +1759,13 @@ const styles = StyleSheet.create({
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   offerPill: {
-    color: '#0D9488',
     fontSize: 11.5,
     fontWeight: '800',
-    backgroundColor: 'rgba(13,148,136,0.14)',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 7,
   },
   seeMoreTxt: {
-    color: '#0284C7',
     fontSize: 12.5,
     fontWeight: '800',
   },
@@ -1677,37 +1796,24 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   hashtagChip: {
-    backgroundColor: 'rgba(13, 148, 136, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(13, 148, 136, 0.28)',
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
-  hashtagChipActive: {
-    backgroundColor: '#0D9488',
-    borderColor: '#14B8A6',
-  },
   hashtagTxt: {
-    color: '#0D9488',
     fontSize: 11.5,
     fontWeight: '700',
   },
-  hashtagTxtActive: {
-    color: '#FFFFFF',
-  },
   transWrap: { marginTop: 10 },
-  transToggleTxt: { color: '#0284C7', fontSize: 11.5, fontWeight: '800' },
+  transToggleTxt: { fontSize: 11.5, fontWeight: '800' },
   langChip: {
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 5,
     borderWidth: 1,
-    borderColor: '#334155',
   },
-  langChipActive: { borderColor: '#0D9488', backgroundColor: 'rgba(13,148,136,0.16)' },
-  langChipTxt: { color: '#94A3B8', fontSize: 10, fontWeight: '800' },
-  langChipTxtActive: { color: '#0D9488' },
+  langChipTxt: { fontSize: 10, fontWeight: '800' },
   transBox: { marginTop: 6, padding: 9, borderRadius: 8, borderWidth: 1 },
   videoBox: {
     marginTop: 12,
@@ -1761,37 +1867,83 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Image-Based Bottom Navigation
   bottomDockOuter: {
-    paddingHorizontal: 8,
-    paddingTop: 4,
-    paddingBottom: Platform.OS === 'ios' ? 14 : 8,
+    paddingHorizontal: 6,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === 'ios' ? 18 : 14,
+    borderTopWidth: 1,
   },
-  bottomDockFrame: {
+  bottomDockStage: {
     position: 'relative',
-    height: 66,
-    borderRadius: 24,
-    overflow: 'hidden',
-    backgroundColor: '#07141C',
+    height: 82,
+    width: '100%',
+    justifyContent: 'center',
+    overflow: 'visible',
   },
   bottomDockImage: {
-    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },
+  staticGlowNeutralizer: {
+    position: 'absolute',
+    left: 2,
+    top: 8,
+    bottom: 6,
+    width: '21%',
+    backgroundColor: 'rgba(10, 21, 30, 0.42)',
+    borderRadius: 16,
+  },
+  lightThemeDockVeil: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(241, 244, 245, 0.24)',
+    borderRadius: 18,
+  },
   bottomDockTouchRow: {
+    ...StyleSheet.absoluteFillObject,
     flexDirection: 'row',
     alignItems: 'stretch',
-    width: '100%',
-    height: '100%',
   },
   touchSlot: {
     flex: 1,
     height: '100%',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingBottom: 2,
   },
   centerTouchSlot: {
-    width: 68,
+    width: 72,
     height: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 2,
+  },
+  createRingHalo: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    borderWidth: 1.5,
+    borderColor: 'rgba(32, 191, 174, 0.5)',
+  },
+  createRingHaloActive: {
+    borderColor: '#20BFAE',
+    backgroundColor: 'rgba(32, 191, 174, 0.18)',
+  },
+  dynamicTabGlow: {
+    width: '88%',
+    height: '82%',
+    borderRadius: 16,
+    borderWidth: 1.4,
+    borderColor: 'rgba(32, 191, 174, 0.85)',
+    backgroundColor: 'rgba(32, 191, 174, 0.14)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingBottom: 3,
+  },
+  dynamicGlowBeam: {
+    width: '64%',
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: '#20BFAE',
   },
 
   readerBackdrop: {
@@ -1801,11 +1953,9 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   readerCard: {
-    backgroundColor: '#09151E',
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#1E3E4B',
   },
   readerHeader: {
     flexDirection: 'row',
@@ -1814,10 +1964,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#152B36',
   },
   readerCloseBtn: {
-    backgroundColor: '#162834',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
@@ -1829,49 +1977,43 @@ const styles = StyleSheet.create({
     marginTop: 14,
   },
   readerSecondaryBtn: {
-    backgroundColor: '#132430',
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#254252',
   },
 
   drawerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', flexDirection: 'row' },
-  drawerPanel: { width: '83%', backgroundColor: '#060D12', padding: 16, borderRightWidth: 1, borderRightColor: '#1E293B' },
-  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#1E293B', alignItems: 'center', justifyContent: 'center' },
+  drawerPanel: { width: '83%', backgroundColor: '#0C141D', padding: 16, borderRightWidth: 1, borderRightColor: '#223242' },
+  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#1B2836', alignItems: 'center', justifyContent: 'center' },
   vaultCard: {
-    backgroundColor: '#0B161E',
+    backgroundColor: '#151F29',
     borderRadius: 12,
     padding: 12,
     marginVertical: 12,
     borderWidth: 1,
     borderColor: '#C9B89A',
   },
-  vaultAddBtn: { backgroundColor: '#0D9488', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  menuItem: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#1E293B' },
+  vaultAddBtn: { backgroundColor: '#20BFAE', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  menuItem: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#223242' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 16 },
-  modalBox: { backgroundColor: '#09151E', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#C9B89A' },
-  mHead: { color: '#FFF', fontSize: 16, fontWeight: '900', marginBottom: 10 },
+  modalBox: { borderRadius: 16, padding: 16, borderWidth: 1 },
+  mHead: { fontSize: 16, fontWeight: '900', marginBottom: 10 },
   mInp: {
-    backgroundColor: '#0B161E',
-    color: '#FFF',
     borderWidth: 1,
-    borderColor: '#1E293B',
     borderRadius: 9,
     paddingHorizontal: 10,
     paddingVertical: 8,
     fontSize: 13,
     marginBottom: 9,
   },
-  mBtn: { flex: 1, backgroundColor: '#0D9488', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  mBtnTxt: { color: '#FFF', fontSize: 13, fontWeight: '900' },
+  mBtn: { flex: 1, backgroundColor: '#20BFAE', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  mBtnTxt: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
   chipBtn: {
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#334155',
     marginRight: 6,
     marginBottom: 6,
   },
