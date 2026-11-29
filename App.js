@@ -358,15 +358,16 @@ export default function App() {
     themeMode === 'System' ? systemScheme !== 'light' : themeMode === 'Dark';
   const themeString = isDark ? 'dark' : 'light';
 
+  // Soft, eye-friendly Light Grey & Balanced Dark tokens (avoiding harsh pure white)
   const T = {
-    bg: isDark ? '#0C141D' : '#F1F4F5',
-    card: isDark ? '#151F29' : '#FFFFFF',
+    bg: isDark ? '#0C141D' : '#E5E9EC',
+    card: isDark ? '#151F29' : '#F3F5F7',
     accent: isDark ? '#20BFAE' : '#168F88',
     text: isDark ? '#E7EDF2' : '#25313A',
     sub: isDark ? '#93A3B3' : '#5E6F7B',
-    border: isDark ? '#223242' : '#D8E0E5',
-    pill: isDark ? '#1B2836' : '#E6ECEF',
-    dockBg: isDark ? '#0A131C' : '#E7ECEE',
+    border: isDark ? '#223242' : '#CFD7DE',
+    pill: isDark ? '#1B2836' : '#DCE2E7',
+    dockBg: isDark ? '#0A131C' : '#DFE4E8',
     gold: '#C9B89A',
   };
 
@@ -816,6 +817,7 @@ export default function App() {
         </View>
       )}
 
+      {/* TAB 1: HOME FEED (Ticker completely removed; Direct Toggles -> Filters -> Posts) */}
       {activeTab === 'feed' && (
         <View style={{ flex: 1, backgroundColor: T.bg }}>
           <View style={[styles.twoToggleBar, { backgroundColor: T.card, borderBottomColor: T.border }]}>
@@ -1895,7 +1897,7 @@ const styles = StyleSheet.create({
   },
   lightThemeDockVeil: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(241, 244, 245, 0.24)',
+    backgroundColor: 'rgba(229, 233, 236, 0.36)',
     borderRadius: 18,
   },
   bottomDockTouchRow: {
