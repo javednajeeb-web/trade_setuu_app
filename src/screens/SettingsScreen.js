@@ -13,10 +13,7 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ThemeMod from '../src/theme/tradeSetuuTheme';
-
-const STORAGE_KEY = '@tradesetuu_settings_v1';
 
 const THEME_MODES = ['System', 'Dark', 'Light'];
 const LANGUAGES = ['English', 'हिन्दी', 'Hinglish'];
@@ -194,7 +191,7 @@ export default function SettingsScreen({
   const [aiManualApproval, setAiManualApproval] = useState(true);
   const [aiWritingStyle, setAiWritingStyle] = useState('Professional Trade');
 
-  // 05 · MARKET ALERTS & NOTIFICATIONS
+  // 05 · MARKET INTELLIGENCE & NOTIFICATIONS
   const [marketAlerts, setMarketAlerts] = useState(true);
   const [alertSensitivity, setAlertSensitivity] = useState('Significant Changes Only');
   const [corridorAlerts, setCorridorAlerts] = useState(true);
@@ -207,103 +204,9 @@ export default function SettingsScreen({
   const [escrowAlerts, setEscrowAlerts] = useState(true);
   const [autoDeductScope, setAutoDeductScope] = useState('Manual Approval Only');
 
-  const [hydrated, setHydrated] = useState(false);
-
   useEffect(() => {
     setLocalThemeMode(themeMode);
   }, [themeMode]);
-
-  useEffect(() => {
-    let mounted = true;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (!mounted) return;
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === 'object') {
-            if (THEME_MODES.includes(parsed.themeMode)) {
-              setLocalThemeMode(parsed.themeMode);
-              if (typeof onChangeThemeMode === 'function') {
-                onChangeThemeMode(parsed.themeMode);
-              }
-            }
-            if (LANGUAGES.includes(parsed.language)) setLanguage(parsed.language);
-            if (typeof parsed.twoFactorAuth === 'boolean') setTwoFactorAuth(parsed.twoFactorAuth);
-            if (typeof parsed.blockedUsersCount === 'number') setBlockedUsersCount(parsed.blockedUsersCount);
-            if (typeof parsed.activeSessionsCount === 'number') setActiveSessionsCount(parsed.activeSessionsCount);
-            if (typeof parsed.hideContactUntilApproved === 'boolean') setHideContactUntilApproved(parsed.hideContactUntilApproved);
-            if (typeof parsed.blockUnsafeLinks === 'boolean') setBlockUnsafeLinks(parsed.blockUnsafeLinks);
-            if (typeof parsed.aiAskFirstContext === 'boolean') setAiAskFirstContext(parsed.aiAskFirstContext);
-            if (typeof parsed.aiManualApproval === 'boolean') setAiManualApproval(parsed.aiManualApproval);
-            if (AI_STYLES.includes(parsed.aiWritingStyle)) setAiWritingStyle(parsed.aiWritingStyle);
-            if (typeof parsed.marketAlerts === 'boolean') setMarketAlerts(parsed.marketAlerts);
-            if (ALERT_SENSITIVITIES.includes(parsed.alertSensitivity)) setAlertSensitivity(parsed.alertSensitivity);
-            if (typeof parsed.corridorAlerts === 'boolean') setCorridorAlerts(parsed.corridorAlerts);
-            if (parsed.currencyDisplay) setCurrencyDisplay(parsed.currencyDisplay);
-            if (typeof parsed.pushEnabled === 'boolean') setPushEnabled(parsed.pushEnabled);
-            if (typeof parsed.quietHours === 'boolean') setQuietHours(parsed.quietHours);
-            if (QUIET_WINDOWS.includes(parsed.quietWindow)) setQuietWindow(parsed.quietWindow);
-            if (typeof parsed.escrowAlerts === 'boolean') setEscrowAlerts(parsed.escrowAlerts);
-            if (parsed.autoDeductScope) setAutoDeductScope(parsed.autoDeductScope);
-          }
-        }
-        setHydrated(true);
-      })
-      .catch(() => {
-        if (mounted) setHydrated(true);
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated) return;
-    const payload = {
-      themeMode: localThemeMode,
-      language,
-      twoFactorAuth,
-      blockedUsersCount,
-      activeSessionsCount,
-      hideContactUntilApproved,
-      blockUnsafeLinks,
-      aiAskFirstContext,
-      aiManualApproval,
-      aiWritingStyle,
-      marketAlerts,
-      alertSensitivity,
-      corridorAlerts,
-      currencyDisplay,
-      pushEnabled,
-      quietHours,
-      quietWindow,
-      escrowAlerts,
-      autoDeductScope,
-    };
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => {});
-  }, [
-    hydrated,
-    localThemeMode,
-    language,
-    twoFactorAuth,
-    blockedUsersCount,
-    activeSessionsCount,
-    hideContactUntilApproved,
-    blockUnsafeLinks,
-    aiAskFirstContext,
-    aiManualApproval,
-    aiWritingStyle,
-    marketAlerts,
-    alertSensitivity,
-    corridorAlerts,
-    currencyDisplay,
-    pushEnabled,
-    quietHours,
-    quietWindow,
-    escrowAlerts,
-    autoDeductScope,
-  ]);
 
   useEffect(() => {
     const onBackPress = () => {
