@@ -120,31 +120,31 @@ export default function SettingsScreen({
   onOpenLegalDoc,
   onSignOut,
 }) {
-  // 01 · ACCOUNT & TRADE PROFILE
-  const [accountVerified] = useState(true);
-  const [kycStatus] = useState('Verified (GST / IEC Ready)');
-  const [tradeRole, setTradeRole] = useState('Exporter & Freight Broker');
-
-  // 02 · APPEARANCE & LANGUAGE
+  // 01 · APPEARANCE & LANGUAGE
   const [language, setLanguage] = useState('Hinglish');
 
-  // 03 · GLOBAL MARKET INTELLIGENCE
+  // 02 · ACCOUNT & SECURITY
+  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
+  const [blockedUsersCount, setBlockedUsersCount] = useState(2);
+  const [activeSessionsCount, setActiveSessionsCount] = useState(2);
+
+  // 03 · SECURITY & PRIVACY
+  const [hideContactUntilApproved, setHideContactUntilApproved] = useState(true);
+  const [blockUnsafeLinks, setBlockUnsafeLinks] = useState(true);
+
+  // 04 · SETU AI CONTEXT PERMISSION & PREFERENCES
+  const [aiAskFirstContext, setAiAskFirstContext] = useState(true);
+  const [aiManualApproval, setAiManualApproval] = useState(true);
+  const [aiWritingStyle, setAiWritingStyle] = useState('Professional Trade');
+
+  // 05 · MARKET ALERTS & NOTIFICATIONS
   const [marketAlerts, setMarketAlerts] = useState(true);
   const [alertSensitivity, setAlertSensitivity] = useState('Significant Changes Only');
   const [corridorAlerts, setCorridorAlerts] = useState(true);
   const [currencyDisplay, setCurrencyDisplay] = useState('INR / USD');
-
-  // 04 · NOTIFICATIONS & AI (SETU AI Co-Pilot)
   const [pushEnabled, setPushEnabled] = useState(true);
   const [quietHours, setQuietHours] = useState(true);
   const [quietWindow, setQuietWindow] = useState('10:00 PM – 07:00 AM');
-  const [aiAskFirstContext, setAiAskFirstContext] = useState(true);
-  const [aiWritingStyle, setAiWritingStyle] = useState('Professional Trade');
-
-  // 05 · ACCOUNT & SECURITY
-  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
-  const [blockedUsersCount, setBlockedUsersCount] = useState(2);
-  const [activeSessionsCount, setActiveSessionsCount] = useState(2);
 
   // 06 · PAYMENTS, WALLET & ESCROW
   const [escrowAlerts, setEscrowAlerts] = useState(true);
@@ -185,17 +185,6 @@ export default function SettingsScreen({
         accent: '#168F88',
         danger: '#DC2626',
       };
-
-  const cycleTradeRole = () => {
-    const roles = [
-      'Exporter & Freight Broker',
-      'Merchant Exporter',
-      'Logistics & Fleet Coordinator',
-      'FoodTech / B2B Buyer',
-    ];
-    const next = roles[(roles.indexOf(tradeRole) + 1) % roles.length];
-    setTradeRole(next);
-  };
 
   const cycleAlertSensitivity = () => {
     const next =
@@ -301,33 +290,8 @@ export default function SettingsScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* 01 · ACCOUNT & TRADE PROFILE */}
-        <SectionHeader number="01" title="ACCOUNT & TRADE PROFILE" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Account & Verification"
-            subtitle={kycStatus}
-            valueText={accountVerified ? 'Verified' : 'Pending'}
-            themeColors={C}
-            onPress={() =>
-              Alert.alert(
-                'Trade Verification',
-                `Status: ${kycStatus}\nKeep business details accurate for trade inquiries.`
-              )
-            }
-          />
-          <SettingRow
-            title="Primary Trade Role"
-            subtitle="Tap to switch trade focus"
-            valueText={tradeRole}
-            themeColors={C}
-            onPress={cycleTradeRole}
-            isLast
-          />
-        </View>
-
-        {/* 02 · APPEARANCE & LANGUAGE */}
-        <SectionHeader number="02" title="APPEARANCE & LANGUAGE" color={C.accent} />
+        {/* 01 · APPEARANCE & LANGUAGE */}
+        <SectionHeader number="01" title="APPEARANCE & LANGUAGE" color={C.accent} />
         <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
           <View style={[styles.blockPad, { borderBottomWidth: 1, borderBottomColor: C.divider }]}>
             <Text style={[styles.rowTitle, { color: C.text }]}>Theme Mode</Text>
@@ -358,8 +322,125 @@ export default function SettingsScreen({
           </View>
         </View>
 
-        {/* 03 · GLOBAL MARKET INTELLIGENCE */}
-        <SectionHeader number="03" title="GLOBAL MARKET INTELLIGENCE" color={C.accent} />
+        {/* 02 · ACCOUNT & SECURITY */}
+        <SectionHeader number="02" title="ACCOUNT & SECURITY" color={C.accent} />
+        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
+          <SettingRow
+            title="Two-Factor Protection"
+            subtitle="Extra verification for sensitive account changes"
+            themeColors={C}
+            rightComponent={
+              <Switch
+                value={twoFactorAuth}
+                onValueChange={setTwoFactorAuth}
+                trackColor={{ false: C.border, true: C.accent }}
+                thumbColor="#FFFFFF"
+              />
+            }
+          />
+          <SettingRow
+            title="Blocked / Restricted Users"
+            subtitle="Manage restricted counterparties on your feed"
+            valueText={`${blockedUsersCount} Active`}
+            themeColors={C}
+            onPress={handleManageBlockedUsers}
+          />
+          <SettingRow
+            title="Active Sessions"
+            subtitle="Review devices currently signed in"
+            valueText={`${activeSessionsCount} Device(s)`}
+            themeColors={C}
+            onPress={handleManageSessions}
+            isLast
+          />
+        </View>
+
+        {/* 03 · SECURITY & PRIVACY */}
+        <SectionHeader number="03" title="SECURITY & PRIVACY" color={C.accent} />
+        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
+          <SettingRow
+            title="Protect Direct Contact Info"
+            subtitle="Keep contact details controlled until inquiry approval"
+            themeColors={C}
+            rightComponent={
+              <Switch
+                value={hideContactUntilApproved}
+                onValueChange={setHideContactUntilApproved}
+                trackColor={{ false: C.border, true: C.accent }}
+                thumbColor="#FFFFFF"
+              />
+            }
+          />
+          <SettingRow
+            title="External Link Safety Filter"
+            subtitle="Warn or block suspicious or shortened links in posts"
+            themeColors={C}
+            rightComponent={
+              <Switch
+                value={blockUnsafeLinks}
+                onValueChange={setBlockUnsafeLinks}
+                trackColor={{ false: C.border, true: C.accent }}
+                thumbColor="#FFFFFF"
+              />
+            }
+            isLast
+          />
+        </View>
+
+        {/* 04 · SETU AI CONTEXT PERMISSION & PREFERENCES */}
+        <SectionHeader number="04" title="SETU AI CONTEXT & PREFERENCES" color={C.accent} />
+        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
+          <SettingRow
+            title="Ask Before Attaching Context"
+            subtitle="Always ask permission before reading active screen/item"
+            themeColors={C}
+            rightComponent={
+              <Switch
+                value={aiAskFirstContext}
+                onValueChange={setAiAskFirstContext}
+                trackColor={{ false: C.border, true: C.accent }}
+                thumbColor="#FFFFFF"
+              />
+            }
+          />
+          <SettingRow
+            title="Manual Approval Before Using Drafts"
+            subtitle="AI never posts or sends messages automatically"
+            themeColors={C}
+            rightComponent={
+              <Switch
+                value={aiManualApproval}
+                onValueChange={setAiManualApproval}
+                trackColor={{ false: C.border, true: C.accent }}
+                thumbColor="#FFFFFF"
+              />
+            }
+          />
+          <SettingRow
+            title="SETU AI · Draft Tone"
+            subtitle="Default style for trade replies & summaries"
+            valueText={aiWritingStyle}
+            themeColors={C}
+            onPress={() => {
+              const next =
+                AI_STYLES[(AI_STYLES.indexOf(aiWritingStyle) + 1) % AI_STYLES.length];
+              setAiWritingStyle(next);
+            }}
+          />
+          <SettingRow
+            title="Open SETU AI Co-Pilot"
+            subtitle="Launch central trade co-pilot workspace"
+            valueText="Open"
+            themeColors={C}
+            onPress={() => {
+              if (typeof onOpenAiCopilot === 'function') onOpenAiCopilot();
+            }}
+            isLast
+          />
+        </View>
+
+        {/* 05 · MARKET INTELLIGENCE & NOTIFICATIONS */}
+        <SectionHeader number="05" title="MARKET & NOTIFICATIONS" color={C.accent} />
         <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
           <SettingRow
             title="Market & Commodity Alerts"
@@ -400,13 +481,7 @@ export default function SettingsScreen({
             valueText={currencyDisplay}
             themeColors={C}
             onPress={cycleCurrency}
-            isLast
           />
-        </View>
-
-        {/* 04 · NOTIFICATIONS & AI */}
-        <SectionHeader number="04" title="NOTIFICATIONS & AI" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
           <SettingRow
             title="Push Notifications"
             subtitle="Inquiries, trade activity & system alerts"
@@ -438,72 +513,6 @@ export default function SettingsScreen({
                 thumbColor="#FFFFFF"
               />
             }
-          />
-          <SettingRow
-            title="SETU AI · Ask Before Attaching Context"
-            subtitle="Always ask permission before reading current screen/item"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={aiAskFirstContext}
-                onValueChange={setAiAskFirstContext}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
-              />
-            }
-          />
-          <SettingRow
-            title="SETU AI · Draft Tone"
-            subtitle="Default style for trade replies & summaries"
-            valueText={aiWritingStyle}
-            themeColors={C}
-            onPress={() => {
-              const next =
-                AI_STYLES[(AI_STYLES.indexOf(aiWritingStyle) + 1) % AI_STYLES.length];
-              setAiWritingStyle(next);
-            }}
-          />
-          <SettingRow
-            title="Open SETU AI Co-Pilot"
-            subtitle="Launch central trade co-pilot workspace"
-            valueText="Open"
-            themeColors={C}
-            onPress={() => {
-              if (typeof onOpenAiCopilot === 'function') onOpenAiCopilot();
-            }}
-            isLast
-          />
-        </View>
-
-        {/* 05 · ACCOUNT & SECURITY */}
-        <SectionHeader number="05" title="ACCOUNT & SECURITY" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Two-Factor Protection"
-            subtitle="Extra verification for sensitive account changes"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={twoFactorAuth}
-                onValueChange={setTwoFactorAuth}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor="#FFFFFF"
-              />
-            }
-          />
-          <SettingRow
-            title="Blocked / Restricted Users"
-            subtitle="Manage restricted counterparties on your feed"
-            valueText={`${blockedUsersCount} Active`}
-            themeColors={C}
-            onPress={handleManageBlockedUsers}
-          />
-          <SettingRow
-            title="Active Sessions"
-            subtitle="Review devices currently signed in"
-            valueText={`${activeSessionsCount} Device(s)`}
-            themeColors={C}
-            onPress={handleManageSessions}
             isLast
           />
         </View>
