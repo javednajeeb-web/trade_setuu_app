@@ -1,6 +1,6 @@
 // src/screens/CreatePostScreen.js
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,35 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
+
+let ImagePicker = null;
+try {
+  ImagePicker = require('expo-image-picker');
+} catch (e) {
+  ImagePicker = null;
+}
+
+let DocumentPicker = null;
+try {
+  DocumentPicker = require('expo-document-picker');
+} catch (e) {
+  DocumentPicker = null;
+}
+
+let VoiceModule = null;
+try {
+  VoiceModule = require('@react-native-voice/voice');
+  if (VoiceModule?.default) VoiceModule = VoiceModule.default;
+} catch (e) {
+  VoiceModule = null;
+}
+
+let ExpoSpeechRecognition = null;
+try {
+  ExpoSpeechRecognition = require('expo-speech-recognition');
+} catch (e) {
+  ExpoSpeechRecognition = null;
+}
 
 let ThemeMod = null;
 try {
@@ -44,6 +73,13 @@ const STAMP_CONFIG = [
     label: 'Direct Mill / Fleet',
     shortTag: 'DIRECT MILL / FLEET',
   },
+];
+
+const VOICE_LANGUAGES = [
+  { label: 'Hindi / Hinglish', code: 'hi-IN' },
+  { label: 'English (IN)', code: 'en-IN' },
+  { label: 'English (US)', code: 'en-US' },
+  { label: 'Arabic', code: 'ar-SA' },
 ];
 
 const FALLBACK_DARK = {
@@ -98,6 +134,20 @@ function resolveTheme(isDark) {
   };
 }
 
+function formatBytes(bytes) {
+  const num = Number(bytes || 0);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  if (num < 1024 * 1024) return `${Math.max(1, Math.round(num / 1024))} KB`;
+  return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function mergeSpokenText(existing, spoken) {
+  const cleanSpoken = String(spoken || '').trim();
+  if (!cleanSpoken) return existing;
+  const base = String(existing || '').trim();
+  return base ? `${base} ${cleanSpoken}` : cleanSpoken;
+}
+
 export default function CreatePostScreen({
   theme = 'dark',
   isDark: isDarkProp,
@@ -118,10 +168,95 @@ export default function CreatePostScreen({
   const [selectedStampKey, setSelectedStampKey] = useState(STAMP_CONFIG[0].key);
   const [attachedMedia, setAttachedMedia] = useState([]);
   const [showMediaPicker, setShowMediaPicker] = useState(false);
+  const [pickingMedia, setPickingMedia] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+
+  const [voiceLang, setVoiceLang] = useState(VOICE_LANGUAGES[0].code);
+  const [listeningField, setListeningField] = useState(null); // 'headline' | 'details' | null
+  const activeVoiceFieldRef = useRef(null);
+  const lastAppliedTranscriptRef = useRef('');
 
   const activeStampObj =
     STAMP_CONFIG.find((s) => s.key === selectedStampKey) || STAMP_CONFIG[0];
+
+  const applyTranscriptToField = (field, transcript) => {
+    const text = Array.isArray(transcript) ? transcript[0] : transcript;
+    const clean = String(text || '').trim();
+    if (!clean || !field) return;
+    if (lastAppliedTranscriptRef.current === clean) return;
+    lastAppliedTranscriptRef.current = clean;
+
+    if (field === 'headline') {
+      setHeadline((prev) => mergeSpokenText(prev, clean));
+    } else if (field === 'details') {
+      setDetails((prev) => mergeSpokenText(prev, clean));
+    }
+  };
+
+  useEffect(() => {
+    const srMod =
+      ExpoSpeechRecognition?.ExpoSpeechRecognitionModule ||
+      ExpoSpeechRecognition;
+
+    const subscriptions = [];
+    if (srMod && typeof srMod.addListener === 'function') {
+      try {
+        subscriptions.push(
+          srMod.addListener('result', (event) => {
+            const transcript =
+              event?.results?.[0]?.transcript ||
+              event?.transcript ||
+              (Array.isArray(event?.value) ? event.value[0] : '');
+            if (transcript && activeVoiceFieldRef.current) {
+              applyTranscriptToField(activeVoiceFieldRef.current, transcript);
+            }
+          })
+        );
+        subscriptions.push(
+          srMod.addListener('end', () => {
+            setListeningField(null);
+            activeVoiceFieldRef.current = null;
+          })
+        );
+        subscriptions.push(
+          srMod.addListener('error', () => {
+            setListeningField(null);
+            activeVoiceFieldRef.current = null;
+          })
+        );
+      } catch (e) {
+        // ignore listener setup issues
+      }
+    }
+
+    if (VoiceModule && typeof VoiceModule === 'object') {
+      VoiceModule.onSpeechResults = (e) => {
+        const words = e?.value?.[0];
+        if (words && activeVoiceFieldRef.current) {
+          applyTranscriptToField(activeVoiceFieldRef.current, words);
+        }
+      };
+      VoiceModule.onSpeechEnd = () => {
+        setListeningField(null);
+        activeVoiceFieldRef.current = null;
+      };
+      VoiceModule.onSpeechError = () => {
+        setListeningField(null);
+        activeVoiceFieldRef.current = null;
+      };
+    }
+
+    return () => {
+      subscriptions.forEach((sub) => {
+        if (sub && typeof sub.remove === 'function') {
+          sub.remove();
+        }
+      });
+      if (VoiceModule && typeof VoiceModule.destroy === 'function') {
+        VoiceModule.destroy().catch(() => {});
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const onBack = () => {
@@ -139,20 +274,180 @@ export default function CreatePostScreen({
     return () => sub.remove();
   }, [onClose, previewMode]);
 
-  const handleAttach = (kind) => {
-    const labelMap = {
-      image: 'Image attached (ready)',
-      video: 'Video attached (ready)',
-      pdf: 'PDF document attached (ready)',
-    };
-    const nextItem = {
-      id: `${kind}-${Date.now()}`,
-      type: kind,
-      label: labelMap[kind] || 'Attachment ready',
-    };
-    setAttachedMedia((prev) => [...prev.filter((m) => m.type !== kind), nextItem]);
-    setShowMediaPicker(false);
-    Alert.alert('Attachment Added', nextItem.label);
+  const stopVoiceInput = async () => {
+    try {
+      const srMod =
+        ExpoSpeechRecognition?.ExpoSpeechRecognitionModule ||
+        ExpoSpeechRecognition;
+      if (srMod && typeof srMod.stop === 'function') {
+        srMod.stop();
+      }
+      if (VoiceModule && typeof VoiceModule.stop === 'function') {
+        await VoiceModule.stop();
+      }
+    } catch (e) {
+      // ignore
+    } finally {
+      setListeningField(null);
+      activeVoiceFieldRef.current = null;
+    }
+  };
+
+  const handleToggleMic = async (field) => {
+    if (listeningField === field) {
+      await stopVoiceInput();
+      return;
+    }
+
+    if (listeningField) {
+      await stopVoiceInput();
+    }
+
+    lastAppliedTranscriptRef.current = '';
+
+    try {
+      const srMod =
+        ExpoSpeechRecognition?.ExpoSpeechRecognitionModule ||
+        ExpoSpeechRecognition;
+
+      if (
+        srMod &&
+        typeof srMod.requestPermissionsAsync === 'function' &&
+        typeof srMod.start === 'function'
+      ) {
+        const perm = await srMod.requestPermissionsAsync();
+        if (perm?.granted === false) {
+          Alert.alert(
+            'Microphone Permission',
+            'Please allow microphone access to speak your post.'
+          );
+          return;
+        }
+        activeVoiceFieldRef.current = field;
+        setListeningField(field);
+        srMod.start({
+          lang: voiceLang,
+          interimResults: false,
+          continuous: false,
+        });
+        return;
+      }
+
+      if (VoiceModule && typeof VoiceModule.start === 'function') {
+        activeVoiceFieldRef.current = field;
+        setListeningField(field);
+        await VoiceModule.start(voiceLang);
+        return;
+      }
+
+      Alert.alert(
+        'Native Speech Module Required',
+        'Naye APK/native build ke baad yeh mic live speech capture karega. Abhi keyboard ke mic se bhi bolkar type kar sakte hain.'
+      );
+    } catch (err) {
+      setListeningField(null);
+      activeVoiceFieldRef.current = null;
+      Alert.alert('Mic Error', err?.message || 'Could not start voice input.');
+    }
+  };
+
+  const handleAttach = async (kind) => {
+    if (pickingMedia) return;
+    setPickingMedia(true);
+
+    try {
+      if (kind === 'image' || kind === 'video') {
+        if (!ImagePicker?.launchImageLibraryAsync) {
+          Alert.alert('Picker Error', 'ImagePicker module not found.');
+          return;
+        }
+
+        const mediaTypeVal =
+          kind === 'image'
+            ? ImagePicker.MediaType?.Images || ImagePicker.MediaTypeOptions?.Images
+            : ImagePicker.MediaType?.Videos || ImagePicker.MediaTypeOptions?.Videos;
+
+        const result = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: mediaTypeVal,
+          allowsEditing: false,
+          quality: 0.85,
+        });
+
+        if (result?.canceled || !result?.assets?.length) return;
+        const asset = result.assets[0];
+        if (!asset?.uri) return;
+
+        const fileName =
+          asset.fileName ||
+          asset.uri.split('/').pop() ||
+          (kind === 'image' ? 'trade_image.jpg' : 'trade_video.mp4');
+        const sizeLabel = formatBytes(asset.fileSize);
+
+        const nextItem =
+          kind === 'image'
+            ? {
+                id: `image-${Date.now()}`,
+                type: 'image',
+                uri: asset.uri,
+                url: asset.uri,
+                fileName,
+                fileSize: sizeLabel,
+                label: `Image: ${fileName}${sizeLabel ? ` (${sizeLabel})` : ''}`,
+              }
+            : {
+                id: `video-${Date.now()}`,
+                type: 'video',
+                uri: asset.uri,
+                thumbnail: asset.uri,
+                fileName,
+                fileSize: sizeLabel,
+                duration: asset.duration
+                  ? `${Math.max(1, Math.round(asset.duration / 1000))}s`
+                  : 'Clip',
+                label: `Video: ${fileName}${sizeLabel ? ` (${sizeLabel})` : ''}`,
+              };
+
+        setAttachedMedia((prev) => [...prev.filter((m) => m.type !== kind), nextItem]);
+        setShowMediaPicker(false);
+        return;
+      }
+
+      if (kind === 'pdf') {
+        if (!DocumentPicker?.getDocumentAsync) {
+          Alert.alert('Picker Error', 'DocumentPicker module not found.');
+          return;
+        }
+
+        const res = await DocumentPicker.getDocumentAsync({
+          type: ['application/pdf'],
+          copyToCacheDirectory: true,
+          multiple: false,
+        });
+
+        if (res?.canceled || !res?.assets?.length) return;
+        const doc = res.assets[0];
+        if (!doc?.uri) return;
+
+        const fileName = doc.name || doc.uri.split('/').pop() || 'Trade_Document.pdf';
+        const sizeLabel = formatBytes(doc.size) || 'PDF';
+
+        const nextPdf = {
+          id: `pdf-${Date.now()}`,
+          type: 'pdf',
+          uri: doc.uri,
+          fileName,
+          fileSize: sizeLabel,
+          label: `PDF: ${fileName} (${sizeLabel})`,
+        };
+
+        setAttachedMedia((prev) => [...prev.filter((m) => m.type !== 'pdf'), nextPdf]);
+        setShowMediaPicker(false);
+      }
+    } catch (err) {
+      Alert.alert('Upload Failed', err?.message || 'Unable to select file.');
+    } finally {
+      setPickingMedia(false);
+    }
   };
 
   const handleOpenPreview = () => {
@@ -198,6 +493,9 @@ export default function CreatePostScreen({
       onClose();
     }
   };
+
+  const headlineListening = listeningField === 'headline';
+  const detailsListening = listeningField === 'details';
 
   return (
     <SafeAreaView
@@ -275,26 +573,35 @@ export default function CreatePostScreen({
         <View style={[styles.topPickerBar, { backgroundColor: T.surface, borderBottomColor: T.border }]}>
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={pickingMedia}
             onPress={() => handleAttach('image')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ Image</Text>
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>
+              {pickingMedia ? 'Opening...' : '+ Image'}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={pickingMedia}
             onPress={() => handleAttach('video')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ Video</Text>
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>
+              {pickingMedia ? 'Opening...' : '+ Video'}
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={pickingMedia}
             onPress={() => handleAttach('pdf')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>+ PDF</Text>
+            <Text style={[styles.miniPickTxt, { color: T.text }]}>
+              {pickingMedia ? 'Opening...' : '+ PDF'}
+            </Text>
           </TouchableOpacity>
         </View>
       ) : null}
@@ -356,7 +663,9 @@ export default function CreatePostScreen({
                     key={m.id}
                     style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
                   >
-                    <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
+                    <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
+                      {m.label}
+                    </Text>
                     <TouchableOpacity
                       onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
                     >
@@ -417,13 +726,69 @@ export default function CreatePostScreen({
               })}
             </View>
 
-            {/* Headline + Single Large Details Box */}
+            {/* Voice Language Selector */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.langRow}
+            >
+              {VOICE_LANGUAGES.map((lng) => {
+                const active = voiceLang === lng.code;
+                return (
+                  <TouchableOpacity
+                    key={lng.code}
+                    activeOpacity={0.85}
+                    onPress={() => setVoiceLang(lng.code)}
+                    style={[
+                      styles.langChip,
+                      { backgroundColor: T.card, borderColor: T.border },
+                      active && { backgroundColor: T.accentSoft, borderColor: T.accent },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.langChipTxt,
+                        { color: active ? T.accent : T.subtext },
+                        active && { fontWeight: '800' },
+                      ]}
+                    >
+                      Mic: {lng.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+
+            {/* Headline + Single Large Details Box with Voice Mic */}
             <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-              <Text style={[styles.label, { color: T.text }]}>Headline</Text>
+              <View style={styles.fieldHeaderRow}>
+                <Text style={[styles.label, { color: T.text }]}>Headline</Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => handleToggleMic('headline')}
+                  style={[
+                    styles.micChip,
+                    {
+                      backgroundColor: headlineListening ? T.accentSoft : T.pill,
+                      borderColor: headlineListening ? T.accent : T.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.micChipTxt,
+                      { color: headlineListening ? T.accent : T.subtext },
+                    ]}
+                  >
+                    {headlineListening ? '🎙 Listening...' : '🎙 Speak'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <TextInput
                 value={headline}
                 onChangeText={setHeadline}
-                placeholder="Write clear headline (commodity, route, or requirement)..."
+                placeholder="Write or speak headline (commodity, route, or requirement)..."
                 placeholderTextColor={T.muted}
                 style={[
                   styles.input,
@@ -431,11 +796,34 @@ export default function CreatePostScreen({
                 ]}
               />
 
-              <Text style={[styles.label, { color: T.text, marginTop: 12 }]}>Post Details</Text>
+              <View style={[styles.fieldHeaderRow, { marginTop: 12 }]}>
+                <Text style={[styles.label, { color: T.text }]}>Post Details</Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => handleToggleMic('details')}
+                  style={[
+                    styles.micChip,
+                    {
+                      backgroundColor: detailsListening ? T.accentSoft : T.pill,
+                      borderColor: detailsListening ? T.accent : T.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.micChipTxt,
+                      { color: detailsListening ? T.accent : T.subtext },
+                    ]}
+                  >
+                    {detailsListening ? '🎙 Listening...' : '🎙 Speak Details'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
               <TextInput
                 value={details}
                 onChangeText={setDetails}
-                placeholder="Write full details in one place—specs, packing, loading point, schedule, payment terms, or #hashtags..."
+                placeholder="Bolkar ya likhkar puri jankari dalein—specs, packing, mandi/port, schedule, rate ya #hashtags..."
                 placeholderTextColor={T.muted}
                 multiline
                 textAlignVertical="top"
@@ -544,7 +932,9 @@ export default function CreatePostScreen({
                     key={m.id}
                     style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
                   >
-                    <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
+                    <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
+                      {m.label}
+                    </Text>
                     <TouchableOpacity
                       onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
                     >
@@ -628,7 +1018,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   typeChipTxt: { fontSize: 12, fontWeight: '700' },
+  langRow: { gap: 6, paddingVertical: 2 },
+  langChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  langChipTxt: { fontSize: 11.5, fontWeight: '700' },
   card: { borderRadius: 14, borderWidth: 1, padding: 14 },
+  fieldHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  micChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  micChipTxt: { fontSize: 11.5, fontWeight: '800' },
   label: { fontSize: 14, fontWeight: '800' },
   subLabel: { fontSize: 11.5, marginTop: 2 },
   input: {
@@ -678,7 +1089,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  attachedTxt: { fontSize: 12, fontWeight: '700' },
+  attachedTxt: { fontSize: 12, fontWeight: '700', flex: 1, marginRight: 8 },
   previewTopMeta: {
     flexDirection: 'row',
     alignItems: 'center',
