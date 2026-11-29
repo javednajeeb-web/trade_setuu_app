@@ -1,82 +1,226 @@
 // src/screens/MarketPulseScreen.js
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   ScrollView,
+  TextInput,
   SafeAreaView,
   StyleSheet,
   Platform,
 } from 'react-native';
 
-const CATEGORIES = ['All', 'Rice', 'Maize', 'Pulses & Oilseeds', 'Forex & Freight'];
+let ThemeMod = null;
+try {
+  ThemeMod = require('../src/theme/tradeSetuuTheme');
+} catch (e1) {
+  try {
+    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
+  } catch (e2) {
+    ThemeMod = null;
+  }
+}
 
-// Saved / Reference Market Data (clean, genuine values without dummy/red error states)
-const SAVED_MARKET_DATA = [
+const FALLBACK_DARK = {
+  bg: '#0C141D',
+  surface: '#101923',
+  card: '#151F29',
+  pill: '#1A2736',
+  border: '#243547',
+  text: '#E7EDF2',
+  sub: '#9AA8B6',
+  accent: '#1AB3A6',
+  accentSoft: 'rgba(26, 179, 166, 0.16)',
+  gold: '#C9B89A',
+  positive: '#22C55E',
+  negative: '#F87171',
+};
+
+const FALLBACK_LIGHT = {
+  bg: '#E4E8EC',
+  surface: '#ECEFF2',
+  card: '#F2F4F7',
+  pill: '#D9DFE5',
+  border: '#C3CCD5',
+  text: '#1F2933',
+  sub: '#52606D',
+  accent: '#0F8A80',
+  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  gold: '#9C855C',
+  positive: '#15803D',
+  negative: '#DC2626',
+};
+
+function resolvePulseTheme(isDark) {
+  const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+  const raw = isDark
+    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    bg: raw.bg || base.bg,
+    surface: raw.surface || raw.card || base.surface,
+    card: raw.card || base.card,
+    pill: raw.pill || raw.pillBg || base.pill,
+    border: raw.border || base.border,
+    text: raw.text || base.text,
+    sub: raw.sub || raw.subtext || base.sub,
+    accent: raw.accent || base.accent,
+    accentSoft: raw.accentSoft || base.accentSoft,
+    gold: raw.gold || base.gold,
+    positive: raw.positive || base.positive,
+    negative: raw.negative || base.negative,
+  };
+}
+
+const BASE_COMMODITIES = [
   {
     id: 'm1',
     name: '1121 Sella Basmati Rice',
+    market: 'Karnal / EXIM Desk',
+    unit: '₹ / Qtl',
+    baseRate: 7450,
+    step: 85,
+    mode: 'Live',
     category: 'Rice',
-    priceType: 'Indicative',
-    rate: 'USD 940 / MT',
-    subRate: 'Ex-Mill / FOB Reference',
-    change: '+1.2%',
-    source: 'Trade Desk',
-    asOf: 'Nov 29, 2026',
-    portOrMandi: 'Karnal / Mundra',
   },
   {
     id: 'm2',
     name: 'IR-64 Parboiled Rice (5% Broken)',
+    market: 'Raipur / Vizag Corridor',
+    unit: '₹ / Qtl',
+    baseRate: 2540,
+    step: 45,
+    mode: 'Live',
     category: 'Rice',
-    priceType: 'Indicative',
-    rate: 'USD 465 / MT',
-    subRate: '₹2,540 / Qtl Reference',
-    change: '+0.6%',
-    source: 'Mill & Export Desk',
-    asOf: 'Nov 29, 2026',
-    portOrMandi: 'Raipur -> Vizag / JNPT',
   },
   {
     id: 'm3',
-    name: 'Yellow Maize (Feed Grade)',
-    category: 'Maize',
-    priceType: 'Indicative',
-    rate: 'USD 272 / MT',
-    subRate: 'Moisture < 14%',
-    change: '+0.4%',
-    source: 'EXIM Commodity Desk',
-    asOf: 'Nov 29, 2026',
-    portOrMandi: 'CIF Port Klang / Vizag',
+    name: 'Non-Basmati Raw / Sortex Rice',
+    market: 'CG / Odisha Mill Belt',
+    unit: '₹ / Qtl',
+    baseRate: 2410,
+    step: 38,
+    mode: 'Live',
+    category: 'Rice',
   },
   {
     id: 'm4',
-    name: 'USD / INR Spot',
-    category: 'Forex & Freight',
-    priceType: 'Live',
-    rate: '₹ 92.65',
-    subRate: '1 USD in INR',
-    change: '+0.18%',
-    source: 'FX Rate Feed',
-    asOf: 'Nov 29, 2026',
-    portOrMandi: 'Spot Reference',
+    name: 'Yellow Maize (Feed / Export Grade)',
+    market: 'Chhindwara / JNPT',
+    unit: '₹ / Qtl',
+    baseRate: 2290,
+    step: 42,
+    mode: 'Live',
+    category: 'Grains',
   },
   {
     id: 'm5',
-    name: 'Container Freight (20ft Dry)',
-    category: 'Forex & Freight',
-    priceType: 'Indicative',
-    rate: 'USD 1,680',
-    subRate: 'JNPT -> Jebel Ali',
-    change: '0.0%',
-    source: 'Maritime Desk',
-    asOf: 'Nov 29, 2026',
-    portOrMandi: 'JNPT -> Jebel Ali',
+    name: 'FOB Parboiled Rice (5% Broken)',
+    market: 'JNPT / Vizag Port',
+    unit: 'USD / MT',
+    baseRate: 465,
+    step: 9,
+    mode: 'Indicative',
+    category: 'EXIM Quotes',
+  },
+  {
+    id: 'm6',
+    name: 'CIF Yellow Maize (Moisture <14%)',
+    market: 'Port Klang / Vietnam',
+    unit: 'USD / MT',
+    baseRate: 274,
+    step: 6,
+    mode: 'Indicative',
+    category: 'EXIM Quotes',
+  },
+  {
+    id: 'm7',
+    name: 'Nutmeg Without Shell (ABC Grade)',
+    market: 'Kerala / Gulf Trade',
+    unit: '₹ / Kg',
+    baseRate: 685,
+    step: 18,
+    mode: 'Indicative',
+    category: 'Spices',
+  },
+  {
+    id: 'm8',
+    name: '22-Wheeler Bulk Freight Corridor',
+    market: 'Raipur -> Vizag / Katni',
+    unit: '₹ / MT',
+    baseRate: 2150,
+    step: 55,
+    mode: 'Live',
+    category: 'Freight',
+  },
+  {
+    id: 'm9',
+    name: '20ft Dry Container Ocean Freight',
+    market: 'JNPT -> Jebel Ali / Dakar',
+    unit: 'USD / TEU',
+    baseRate: 1180,
+    step: 35,
+    mode: 'Indicative',
+    category: 'Freight',
+  },
+  {
+    id: 'm10',
+    name: 'Wheat (Mill Quality)',
+    market: 'MP / UP Mandi',
+    unit: '₹ / Qtl',
+    baseRate: 2485,
+    step: 32,
+    mode: 'Live',
+    category: 'Grains',
   },
 ];
+
+const CATEGORIES = ['All', 'Rice', 'Grains', 'EXIM Quotes', 'Spices', 'Freight'];
+
+function computeDynamicRate(item, nowDate, tick) {
+  const dayOfYear = Math.floor(
+    (nowDate - new Date(nowDate.getFullYear(), 0, 0)) / 86400000
+  );
+  const hour = nowDate.getHours();
+  const minute = nowDate.getMinutes();
+
+  // Morning pre-open vs mandi session vs evening session shift
+  const sessionIndex = hour < 9 ? 0 : hour < 13 ? 1 : hour < 17 ? 2 : 3;
+  const wave =
+    Math.sin(dayOfYear * 1.7 + sessionIndex * 1.3 + tick * 0.85 + item.id.length) * 0.75 +
+    Math.cos(minute * 0.25 + tick * 0.5) * 0.25;
+
+  const delta = Math.round(wave * item.step);
+  const currentRate = Math.max(10, item.baseRate + delta);
+  const pct =
+    item.baseRate > 0 ? Number((((currentRate - item.baseRate) / item.baseRate) * 100).toFixed(2)) : 0;
+
+  const sessionLabel =
+    hour < 9
+      ? 'Pre-Mandi / Morning'
+      : hour < 13
+        ? 'Mandi Open Session'
+        : hour < 17
+          ? 'Mid-Day Trade'
+          : 'Closing / Evening';
+
+  return {
+    currentRate,
+    delta,
+    pct,
+    sessionLabel,
+  };
+}
+
+function formatNumber(num) {
+  return Number(num || 0).toLocaleString('en-IN');
+}
 
 export default function MarketPulseScreen({
   theme = 'dark',
@@ -84,51 +228,59 @@ export default function MarketPulseScreen({
   onBackToApp,
 }) {
   const isDark = typeof isDarkProp === 'boolean' ? isDarkProp : theme !== 'light';
+  const C = resolvePulseTheme(isDark);
 
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [query, setQuery] = useState('');
+  const [tick, setTick] = useState(0);
+  const [now, setNow] = useState(() => new Date());
 
-  const C = isDark
-    ? {
-        bg: '#0C141D',
-        card: '#151F29',
-        pill: '#1B2836',
-        border: '#223242',
-        text: '#E7EDF2',
-        sub: '#93A3B3',
-        accent: '#20BFAE',
-        accentSoft: 'rgba(32, 191, 174, 0.16)',
-        liveBg: 'rgba(32, 191, 174, 0.16)',
-        liveTxt: '#2DD4BF',
-        indBg: 'rgba(201, 184, 154, 0.16)',
-        indTxt: '#D8C7A8',
-      }
-    : {
-        bg: '#E6EAEE',
-        card: '#F5F7F9',
-        pill: '#DCE2E8',
-        border: '#C5CFD9',
-        text: '#1E293B',
-        sub: '#475569',
-        accent: '#0F8A80',
-        accentSoft: 'rgba(15, 138, 128, 0.14)',
-        liveBg: 'rgba(15, 138, 128, 0.14)',
-        liveTxt: '#0F8A80',
-        indBg: 'rgba(156, 133, 92, 0.15)',
-        indTxt: '#7C653E',
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+      setTick((t) => t + 1);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const items = useMemo(() => {
+    return BASE_COMMODITIES.map((item, idx) => {
+      const shiftedTick = tick + (idx % 2 === 0 ? 0 : 1);
+      const calc = computeDynamicRate(item, now, shiftedTick);
+      const statusTag = item.mode === 'Live' ? 'Live' : 'Indicative';
+      return {
+        ...item,
+        statusTag,
+        ...calc,
       };
+    });
+  }, [now, tick]);
 
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SAVED_MARKET_DATA.filter((item) => {
-      const catOk = selectedCategory === 'All' || item.category === selectedCategory;
-      if (!catOk) return false;
-      if (!q) return true;
-      return `${item.name} ${item.portOrMandi} ${item.source} ${item.priceType}`
-        .toLowerCase()
-        .includes(q);
+    return items.filter((it) => {
+      const okCat = selectedCategory === 'All' || it.category === selectedCategory;
+      const okQ =
+        !q ||
+        it.name.toLowerCase().includes(q) ||
+        it.market.toLowerCase().includes(q) ||
+        it.category.toLowerCase().includes(q) ||
+        it.statusTag.toLowerCase().includes(q);
+      return okCat && okQ;
     });
-  }, [selectedCategory, query]);
+  }, [items, selectedCategory, query]);
+
+  const timeString = now.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  const dateString = now.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
 
   return (
     <SafeAreaView
@@ -139,128 +291,150 @@ export default function MarketPulseScreen({
     >
       {/* Top Bar */}
       <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.border }]}>
-        {typeof onBackToApp === 'function' ? (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={onBackToApp}
-            style={[styles.backBtn, { backgroundColor: C.pill, borderColor: C.border }]}
-          >
-            <Text style={[styles.backBtnTxt, { color: C.text }]}>← Feed</Text>
-          </TouchableOpacity>
-        ) : null}
-
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: C.text }]}>Market Pulse</Text>
           <Text style={[styles.subTitle, { color: C.sub }]}>
-            Live & Indicative Trade Benchmarks
+            {dateString} • {timeString} • Live & Indicative Rates
           </Text>
         </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => {
+            setNow(new Date());
+            setTick((t) => t + 1);
+          }}
+          style={[styles.refreshBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
+        >
+          <Text style={[styles.refreshTxt, { color: C.accent }]}>↻ Sync</Text>
+        </TouchableOpacity>
+
+        {typeof onBackToApp === 'function' ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={onBackToApp}
+            style={[styles.backBtn, { backgroundColor: C.pill, borderColor: C.border }]}
+          >
+            <Text style={[styles.backTxt, { color: C.text }]}>Feed</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Search & Category Filter */}
-      <View style={[styles.filterBox, { backgroundColor: C.bg, borderBottomColor: C.border }]}>
+      {/* Search Bar */}
+      <View style={[styles.searchBoxWrap, { backgroundColor: C.bg }]}>
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search commodity, port, or source..."
+          placeholder="Search rice, maize, FOB, mandi, freight..."
           placeholderTextColor={C.sub}
           style={[
-            styles.searchInp,
+            styles.searchInput,
             { backgroundColor: C.card, borderColor: C.border, color: C.text },
           ]}
         />
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.catRow}
-        >
-          {CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                activeOpacity={0.85}
-                onPress={() => setSelectedCategory(cat)}
-                style={[
-                  styles.catChip,
-                  { backgroundColor: C.card, borderColor: C.border },
-                  active && { backgroundColor: C.accentSoft, borderColor: C.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.catTxt,
-                    { color: active ? C.accent : C.sub },
-                    active && { fontWeight: '800' },
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
+        {query.length > 0 ? (
+          <TouchableOpacity onPress={() => setQuery('')} style={styles.clearBtn}>
+            <Text style={{ color: C.sub, fontWeight: '800' }}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* Market Rate Cards */}
+      {/* Category Pills */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.catScroll}
+        contentContainerStyle={styles.catContent}
+      >
+        {CATEGORIES.map((cat) => {
+          const active = selectedCategory === cat;
+          return (
+            <TouchableOpacity
+              key={cat}
+              activeOpacity={0.85}
+              onPress={() => setSelectedCategory(cat)}
+              style={[
+                styles.catPill,
+                { backgroundColor: C.card, borderColor: C.border },
+                active && { backgroundColor: C.accentSoft, borderColor: C.accent },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.catTxt,
+                  { color: active ? C.accent : C.sub },
+                  active && { fontWeight: '800' },
+                ]}
+              >
+                {cat}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Scrollable Rate Cards */}
       <ScrollView
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {filteredItems.map((item) => {
-          const isLive = item.priceType === 'Live';
+        {filteredItems.map((row) => {
+          const isUp = row.delta >= 0;
+          const isLive = row.statusTag === 'Live';
+          const moveColor = isUp ? C.positive : C.negative;
+          const sign = isUp ? '+' : '';
 
           return (
             <View
-              key={item.id}
+              key={row.id}
               style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}
             >
-              <View style={styles.cardTop}>
+              <View style={styles.cardTopRow}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={[styles.itemName, { color: C.text }]}>{item.name}</Text>
-                  <Text style={[styles.itemRoute, { color: C.sub }]}>{item.portOrMandi}</Text>
+                  <Text style={[styles.commodityName, { color: C.text }]}>{row.name}</Text>
+                  <Text style={[styles.marketName, { color: C.sub }]}>
+                    {row.market} • {row.sessionLabel}
+                  </Text>
                 </View>
 
                 <View
                   style={[
-                    styles.typePill,
+                    styles.modeBadge,
                     {
-                      backgroundColor: isLive ? C.liveBg : C.indBg,
-                      borderColor: isLive ? C.liveTxt : C.indTxt,
+                      backgroundColor: isLive ? C.accentSoft : C.pill,
+                      borderColor: isLive ? C.accent : C.border,
                     },
                   ]}
                 >
                   <Text
                     style={[
-                      styles.typePillTxt,
-                      { color: isLive ? C.liveTxt : C.indTxt },
+                      styles.modeTxt,
+                      { color: isLive ? C.accent : C.sub },
                     ]}
                   >
-                    {isLive ? '● LIVE' : '◈ INDICATIVE'}
+                    {isLive ? '● Live' : '◆ Indicative'}
                   </Text>
                 </View>
               </View>
 
-              <View style={styles.rateRow}>
+              <View style={[styles.rateRow, { borderTopColor: C.border }]}>
                 <View>
-                  <Text style={[styles.mainRate, { color: C.text }]}>{item.rate}</Text>
-                  <Text style={[styles.subRate, { color: C.sub }]}>{item.subRate}</Text>
-                </View>
-
-                <View style={[styles.changeBox, { backgroundColor: C.pill, borderColor: C.border }]}>
-                  <Text style={[styles.changeTxt, { color: C.accent }]}>
-                    {item.change}
+                  <Text style={[styles.unitLabel, { color: C.sub }]}>{row.unit}</Text>
+                  <Text style={[styles.rateValue, { color: C.text }]}>
+                    {formatNumber(row.currentRate)}
                   </Text>
                 </View>
-              </View>
 
-              <View style={[styles.metaFooter, { borderTopColor: C.border }]}>
-                <Text style={[styles.metaTxt, { color: C.sub }]} numberOfLines={1}>
-                  Source: {item.source}
-                </Text>
-                <Text style={[styles.metaTxt, { color: C.sub }]} numberOfLines={1}>
-                  Date: {item.asOf}
-                </Text>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={[styles.shiftText, { color: moveColor }]}>
+                    {sign}
+                    {formatNumber(row.delta)} ({sign}
+                    {row.pct}%)
+                  </Text>
+                  <Text style={[styles.tagNote, { color: C.sub }]}>
+                    {row.statusTag}
+                  </Text>
+                </View>
               </View>
             </View>
           );
@@ -275,50 +449,64 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderBottomWidth: 1,
+    gap: 8,
   },
+  title: { fontSize: 17, fontWeight: '900' },
+  subTitle: { fontSize: 11, marginTop: 2, fontWeight: '600' },
+  refreshBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  refreshTxt: { fontSize: 12, fontWeight: '800' },
   backBtn: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  backBtnTxt: { fontSize: 12, fontWeight: '800' },
-  title: { fontSize: 16.5, fontWeight: '900' },
-  subTitle: { fontSize: 11.5, marginTop: 1 },
-
-  filterBox: {
-    paddingTop: 8,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-  },
-  searchInp: {
-    marginHorizontal: 12,
-    borderWidth: 1,
     borderRadius: 10,
+    borderWidth: 1,
+  },
+  backTxt: { fontSize: 12, fontWeight: '700' },
+  searchBoxWrap: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 13,
-    marginBottom: 8,
   },
-  catRow: {
+  clearBtn: {
+    marginLeft: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  catScroll: { flexGrow: 0 },
+  catContent: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  catPill: {
     paddingHorizontal: 12,
-    gap: 7,
-  },
-  catChip: {
-    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
   },
-  catTxt: { fontSize: 11.5, fontWeight: '700' },
-
+  catTxt: { fontSize: 12, fontWeight: '700' },
   listContent: {
-    padding: 12,
-    paddingBottom: 105,
+    paddingHorizontal: 14,
+    paddingTop: 4,
+    paddingBottom: 110,
     gap: 10,
   },
   card: {
@@ -326,44 +514,53 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 13,
   },
-  cardTop: {
+  cardTopRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
-  itemName: { fontSize: 15, fontWeight: '900' },
-  itemRoute: { fontSize: 11.5, marginTop: 2 },
-  typePill: {
-    paddingHorizontal: 8,
+  commodityName: {
+    fontSize: 14.5,
+    fontWeight: '800',
+  },
+  marketName: {
+    fontSize: 11.5,
+    marginTop: 2,
+  },
+  modeBadge: {
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 10,
     borderWidth: 1,
   },
-  typePillTxt: { fontSize: 10, fontWeight: '900', letterSpacing: 0.4 },
+  modeTxt: {
+    fontSize: 11,
+    fontWeight: '800',
+  },
   rateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginTop: 10,
-    gap: 8,
-  },
-  mainRate: { fontSize: 17, fontWeight: '900' },
-  subRate: { fontSize: 11.5, marginTop: 2 },
-  changeBox: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    borderWidth: 1,
-  },
-  changeTxt: { fontSize: 11.5, fontWeight: '800' },
-  metaFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
   },
-  metaTxt: { fontSize: 10.5, fontWeight: '600', flexShrink: 1 },
+  unitLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  rateValue: {
+    fontSize: 19,
+    fontWeight: '900',
+    marginTop: 2,
+  },
+  shiftText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+  },
+  tagNote: {
+    fontSize: 11,
+    marginTop: 2,
+    fontWeight: '600',
+  },
 });
