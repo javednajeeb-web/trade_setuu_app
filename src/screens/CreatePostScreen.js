@@ -1,6 +1,6 @@
 // src/screens/CreatePostScreen.js
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,409 +8,84 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
-  Modal,
+  Switch,
   Alert,
+  BackHandler,
   StyleSheet,
+  Platform,
 } from 'react-native';
+import { DARK_THEME, LIGHT_THEME } from '../src/theme/tradeSetuuTheme';
 
-const POST_TYPES = ['Sell Offer', 'Buy Requirement', 'Available Stock', 'Logistics'];
-
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
-const MAX_OTHER_BYTES = 10 * 1024 * 1024; // 10 MB (Image / PDF)
-
-function getDocumentPicker() {
-  try {
-    // eslint-disable-next-line global-require
-    return require('expo-document-picker');
-  } catch (e) {
-    return null;
-  }
-}
-
-function getImagePicker() {
-  try {
-    // eslint-disable-next-line global-require
-    return require('expo-image-picker');
-  } catch (e) {
-    return null;
-  }
-}
-
-function getSpeechRecognition() {
-  try {
-    // eslint-disable-next-line global-require
-    return require('expo-speech-recognition');
-  } catch (e) {
-    return null;
-  }
-}
-
-function formatBytesToMb(bytes) {
-  const num = Number(bytes || 0);
-  if (!num) return '0.0 MB';
-  return `${(num / (1024 * 1024)).toFixed(1)} MB`;
-}
+const POST_TYPES = ['Sell Offer', 'Buy Requirement', 'Logistics'];
+const STAMP_OPTIONS = ['Verified Trade Stamp', 'Urgent / Priority', 'Direct Mill / Fleet'];
 
 export default function CreatePostScreen({
+  isDark = true,
   onClose,
   onPublishPost,
-  onPickMedia,
-  onStartVoiceInput,
-  onOpenAiCopilot,
-  appliedDraft,
-  onConsumedAppliedDraft,
 }) {
+  const T = isDark ? DARK_THEME : LIGHT_THEME;
+
   const [postType, setPostType] = useState('Sell Offer');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [commodity, setCommodity] = useState('');
-  const [quantity, setQuantity] = useState('');
-  const [portRoute, setPortRoute] = useState('');
+  const [headline, setHeadline] = useState('');
+  const [details, setDetails] = useState('');
+  const [specQty, setSpecQty] = useState('');
+  const [specRouteOrPort, setSpecRouteOrPort] = useState('');
+  const [specRateOrTerms, setSpecRateOrTerms] = useState('');
 
-  const [mediaAttachment, setMediaAttachment] = useState(null);
-  const [pickingMediaType, setPickingMediaType] = useState(null);
-
-  const [isListening, setIsListening] = useState(false);
-  const [voiceModalVisible, setVoiceModalVisible] = useState(false);
-  const [voiceTranscript, setVoiceTranscript] = useState('');
-  const voiceSubRef = useRef(null);
+  const [enableStamp, setEnableStamp] = useState(true);
+  const [selectedStamp, setSelectedStamp] = useState(STAMP_OPTIONS[0]);
+  const [attachedMedia, setAttachedMedia] = useState([]);
 
   useEffect(() => {
-    if (!appliedDraft) return;
-
-    const draftStr =
-      typeof appliedDraft === 'string'
-        ? appliedDraft
-        : appliedDraft.draftText || appliedDraft.body || '';
-
-    if (draftStr.trim()) {
-      setBody((prev) =>
-        prev.trim() ? `${prev.trim()}\n\n${draftStr.trim()}` : draftStr.trim()
-      );
-      if (!title.trim() && appliedDraft.title) {
-        setTitle(appliedDraft.title.trim());
+    const onBack = () => {
+      if (typeof onClose === 'function') {
+        onClose();
+        return true;
       }
-    }
-
-    if (typeof onConsumedAppliedDraft === 'function') {
-      onConsumedAppliedDraft();
-    }
-  }, [appliedDraft, onConsumedAppliedDraft, title]);
-
-  useEffect(() => {
-    return () => {
-      if (voiceSubRef.current && typeof voiceSubRef.current.remove === 'function') {
-        voiceSubRef.current.remove();
-      }
-    };
-  }, []);
-
-  const validateAndAttachMedia = (file) => {
-    if (!file) return false;
-
-    const mediaType = file.type || 'image';
-    const sizeBytes = Number(file.sizeBytes ?? file.size ?? 0);
-    const isVideo = mediaType === 'video';
-    const limit = isVideo ? MAX_VIDEO_BYTES : MAX_OTHER_BYTES;
-
-    if (sizeBytes > limit) {
-      const maxMb = isVideo ? 50 : 10;
-      Alert.alert(
-        'File Size Limit Exceeded',
-        `${isVideo ? 'Video' : mediaType.toUpperCase()} size (${formatBytesToMb(
-          sizeBytes
-        )}) exceeds the ${maxMb} MB limit.`
-      );
       return false;
-    }
-
-    setMediaAttachment({
-      type: mediaType,
-      name:
-        file.name ||
-        (mediaType === 'video'
-          ? 'trade_video.mp4'
-          : mediaType === 'pdf'
-          ? 'trade_document.pdf'
-          : 'trade_photo.jpg'),
-      sizeBytes,
-      uri: file.uri || '',
-      duration: file.duration || (mediaType === 'video' ? 'Video' : undefined),
-    });
-    return true;
-  };
-
-  const pickFromDevice = async (type) => {
-    if (typeof onPickMedia === 'function') {
-      const customResult = await onPickMedia(type);
-      if (customResult) {
-        validateAndAttachMedia(customResult);
-      }
-      return;
-    }
-
-    if (type === 'pdf') {
-      const DocPicker = getDocumentPicker();
-      if (DocPicker && typeof DocPicker.getDocumentAsync === 'function') {
-        const res = await DocPicker.getDocumentAsync({
-          type: 'application/pdf',
-          copyToCacheDirectory: true,
-          multiple: false,
-        });
-
-        if (res?.canceled) return;
-        const asset = Array.isArray(res?.assets) ? res.assets[0] : res;
-        if (asset) {
-          validateAndAttachMedia({
-            type: 'pdf',
-            name: asset.name || 'Trade_Document.pdf',
-            sizeBytes: asset.size || 0,
-            uri: asset.uri || '',
-          });
-        }
-        return;
-      }
-    }
-
-    if (type === 'image' || type === 'video') {
-      const ImagePicker = getImagePicker();
-      if (ImagePicker && typeof ImagePicker.launchImageLibraryAsync === 'function') {
-        if (typeof ImagePicker.requestMediaLibraryPermissionsAsync === 'function') {
-          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (perm && perm.granted === false) {
-            Alert.alert(
-              'Permission Needed',
-              'Please allow gallery/media access in device settings to upload files.'
-            );
-            return;
-          }
-        }
-
-        const mediaTypesOption =
-          ImagePicker.MediaTypeOptions && type === 'video'
-            ? ImagePicker.MediaTypeOptions.Videos
-            : ImagePicker.MediaTypeOptions
-            ? ImagePicker.MediaTypeOptions.Images
-            : type === 'video'
-            ? ['videos']
-            : ['images'];
-
-        const res = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: mediaTypesOption,
-          allowsEditing: false,
-          quality: 0.85,
-        });
-
-        if (res?.canceled) return;
-        const asset = Array.isArray(res?.assets) ? res.assets[0] : res;
-        if (asset) {
-          const durationSec = asset.duration ? Math.round(asset.duration / 1000) : null;
-          const durationLabel =
-            type === 'video' && durationSec
-              ? `${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}`
-              : type === 'video'
-              ? 'Video'
-              : undefined;
-
-          validateAndAttachMedia({
-            type,
-            name:
-              asset.fileName ||
-              (type === 'video' ? 'Shipment_Clip.mp4' : 'Cargo_Photo.jpg'),
-            sizeBytes: asset.fileSize || 0,
-            uri: asset.uri || '',
-            duration: durationLabel,
-          });
-        }
-        return;
-      }
-    }
-
-    Alert.alert(
-      'Device Picker Unavailable',
-      `Attach a sample ${type.toUpperCase()} preview to test post layout?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Attach Sample',
-          onPress: () => {
-            if (type === 'video') {
-              validateAndAttachMedia({
-                type: 'video',
-                name: 'Shipment_Inspection_Clip.mp4',
-                sizeBytes: 18 * 1024 * 1024,
-                duration: '0:35',
-                uri: '',
-              });
-            } else if (type === 'pdf') {
-              validateAndAttachMedia({
-                type: 'pdf',
-                name: 'Trade_Specification_Sheet.pdf',
-                sizeBytes: 1.5 * 1024 * 1024,
-                uri: '',
-              });
-            } else {
-              validateAndAttachMedia({
-                type: 'image',
-                name: 'Cargo_Lot_Photo.jpg',
-                sizeBytes: 2.4 * 1024 * 1024,
-                uri: '',
-              });
-            }
-          },
-        },
-      ]
-    );
-  };
-
-  const handleMediaPress = async (type) => {
-    if (pickingMediaType) return;
-    setPickingMediaType(type);
-    try {
-      await pickFromDevice(type);
-    } catch (err) {
-      Alert.alert('Upload Error', err?.message || 'Could not select media from device.');
-    } finally {
-      setPickingMediaType(null);
-    }
-  };
-
-  const handleVoicePress = async () => {
-    if (typeof onStartVoiceInput === 'function') {
-      setIsListening(true);
-      try {
-        const spoken = await onStartVoiceInput();
-        if (spoken && String(spoken).trim()) {
-          const clean = String(spoken).trim();
-          setBody((prev) => (prev.trim() ? `${prev.trim()} ${clean}` : clean));
-        }
-      } catch (err) {
-        Alert.alert('Voice Error', err?.message || 'Voice input failed.');
-      } finally {
-        setIsListening(false);
-      }
-      return;
-    }
-
-    const SpeechModule = getSpeechRecognition();
-    const ExpoSpeechRecognitionModule = SpeechModule?.ExpoSpeechRecognitionModule;
-
-    if (
-      ExpoSpeechRecognitionModule &&
-      typeof ExpoSpeechRecognitionModule.requestPermissionsAsync === 'function' &&
-      typeof ExpoSpeechRecognitionModule.start === 'function'
-    ) {
-      try {
-        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
-        if (perm && perm.granted === false) {
-          Alert.alert('Microphone Permission', 'Allow microphone access to use voice input.');
-          return;
-        }
-        setVoiceTranscript('');
-        setVoiceModalVisible(true);
-        setIsListening(true);
-        ExpoSpeechRecognitionModule.start({
-          lang: 'hi-IN',
-          interimResults: true,
-        });
-        return;
-      } catch (e) {
-        // Fallback to manual dictation modal
-      }
-    }
-
-    setVoiceTranscript('');
-    setVoiceModalVisible(true);
-  };
-
-  const handleApplyVoiceText = (mode = 'append') => {
-    const clean = (voiceTranscript || '').trim();
-    if (!clean) {
-      setVoiceModalVisible(false);
-      setIsListening(false);
-      return;
-    }
-
-    if (mode === 'replace') {
-      setBody(clean);
-    } else {
-      setBody((prev) => (prev.trim() ? `${prev.trim()} ${clean}` : clean));
-    }
-
-    setVoiceTranscript('');
-    setVoiceModalVisible(false);
-    setIsListening(false);
-  };
-
-  const handleAskSetuAi = () => {
-    const contextPayload = {
-      screenName: 'CreatePostScreen',
-      type: 'post_draft',
-      title: title.trim() || `${commodity.trim() || postType} Draft`,
-      summary: [
-        `Type: ${postType}`,
-        commodity.trim() ? `Commodity: ${commodity.trim()}` : '',
-        quantity.trim() ? `Qty: ${quantity.trim()}` : '',
-        portRoute.trim() ? `Route/Port: ${portRoute.trim()}` : '',
-        body.trim() ? `Current Notes: ${body.trim().slice(0, 140)}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
     };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
+    return () => sub.remove();
+  }, [onClose]);
 
-    if (typeof onOpenAiCopilot === 'function') {
-      onOpenAiCopilot(contextPayload);
-    } else {
-      Alert.alert(
-        'SETU AI Co-Pilot',
-        'Open SETU AI Co-Pilot from the floating trigger to draft or refine your trade post.'
-      );
-    }
+  const handleAttach = (kind) => {
+    const labelMap = {
+      image: 'Image attached (ready)',
+      video: 'Video attached (ready)',
+      pdf: 'PDF document attached (ready)',
+    };
+    const nextItem = {
+      id: `${kind}-${Date.now()}`,
+      type: kind,
+      label: labelMap[kind] || 'Attachment ready',
+    };
+    setAttachedMedia((prev) => [...prev.filter((m) => m.type !== kind), nextItem]);
+    Alert.alert('Attachment Added', nextItem.label);
   };
 
   const handlePublish = () => {
-    if (!title.trim() && !body.trim()) {
-      Alert.alert('Post Required', 'Please enter a headline or trade details before posting.');
+    const cleanTitle = headline.trim();
+    const cleanDetails = details.trim();
+
+    if (!cleanTitle && !cleanDetails) {
+      Alert.alert('Missing Details', 'Please enter a headline or post details.');
       return;
     }
 
-    const metaParts = [];
-    if (quantity.trim()) metaParts.push(`Qty: ${quantity.trim()}`);
-    if (portRoute.trim()) metaParts.push(`Route/Port: ${portRoute.trim()}`);
-    if (commodity.trim()) metaParts.push(`Item: ${commodity.trim()}`);
+    const stampTag = enableStamp ? `\n\n[Stamp: ${selectedStamp}]` : '';
+    const finalDesc = `${cleanDetails}${stampTag}`.trim();
 
     const newPost = {
-      id: `post-${Date.now()}`,
-      company: 'My Trade Desk',
-      badge: 'Verified Member · Just now',
-      type: postType,
-      title: title.trim() || `${commodity.trim() || postType} Update`,
-      body: body.trim(),
-      meta: metaParts.join(' · '),
-      cta: 'Send Inquiry →',
-      media: mediaAttachment
-        ? mediaAttachment.type === 'pdf'
-          ? {
-              type: 'pdf',
-              fileName: mediaAttachment.name,
-              fileSize: `${formatBytesToMb(mediaAttachment.sizeBytes)} · PDF`,
-              url: mediaAttachment.uri || '',
-              uri: mediaAttachment.uri || '',
-            }
-          : mediaAttachment.type === 'video'
-          ? {
-              type: 'video',
-              thumbnail: '',
-              duration: mediaAttachment.duration || 'Video',
-              url: mediaAttachment.uri || '',
-              uri: mediaAttachment.uri || '',
-            }
-          : {
-              type: 'image',
-              url: mediaAttachment.uri || '',
-              uri: mediaAttachment.uri || '',
-            }
-        : null,
+      id: `p-${Date.now()}`,
+      post_type: postType,
+      title: cleanTitle || `${postType} Update`,
+      desc: finalDesc,
+      qty: specQty.trim() || 'As per inquiry',
+      port: specRouteOrPort.trim() || 'EXIM / Domestic Route',
+      price: specRateOrTerms.trim() || 'Negotiable / Best Quote',
+      stamp: enableStamp ? selectedStamp : '',
+      media: attachedMedia[0] || null,
     };
 
     if (typeof onPublishPost === 'function') {
@@ -422,367 +97,330 @@ export default function CreatePostScreen({
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={onClose} style={styles.topBtn}>
-          <Text style={styles.cancelTxt}>✕ Close</Text>
+    <SafeAreaView
+      style={[
+        styles.safe,
+        { backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 6 : 0 },
+      ]}
+    >
+      {/* Header */}
+      <View style={[styles.header, { backgroundColor: T.card, borderBottomColor: T.border }]}>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={onClose}
+          style={[styles.hdrBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+        >
+          <Text style={[styles.hdrBtnTxt, { color: T.text }]}>← Back</Text>
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Create Trade Post</Text>
+        <Text style={[styles.headerTitle, { color: T.text }]}>Create Post</Text>
 
-        <TouchableOpacity onPress={handlePublish} style={styles.publishBtn}>
-          <Text style={styles.publishTxt}>Post</Text>
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={handlePublish}
+          style={[styles.publishBtn, { backgroundColor: T.accent }]}
+        >
+          <Text style={styles.publishBtnTxt}>Publish</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.label}>Post Type</Text>
-        <View style={styles.chipRow}>
-          {POST_TYPES.map((type) => {
-            const active = postType === type;
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Post Type */}
+        <View style={styles.typeRow}>
+          {POST_TYPES.map((tp) => {
+            const active = postType === tp;
             return (
               <TouchableOpacity
-                key={type}
-                style={[styles.typeChip, active && styles.typeChipActive]}
-                onPress={() => setPostType(type)}
+                key={tp}
+                activeOpacity={0.85}
+                onPress={() => setPostType(tp)}
+                style={[
+                  styles.typeChip,
+                  { backgroundColor: T.card, borderColor: T.border },
+                  active && { backgroundColor: T.accentSoft, borderColor: T.accent },
+                ]}
               >
-                <Text style={[styles.typeChipTxt, active && styles.typeChipTxtActive]}>
-                  {type}
+                <Text
+                  style={[
+                    styles.typeChipTxt,
+                    { color: T.text },
+                    active && { color: T.accent, fontWeight: '800' },
+                  ]}
+                >
+                  {tp}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        <Text style={styles.label}>Headline</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g., 500 MT IR64 Rice available for export"
-          placeholderTextColor="#64748B"
-          value={title}
-          onChangeText={setTitle}
-        />
+        {/* Headline */}
+        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+          <Text style={[styles.label, { color: T.text }]}>Headline</Text>
+          <TextInput
+            value={headline}
+            onChangeText={setHeadline}
+            placeholder="Write clear headline (commodity, route, or requirement)..."
+            placeholderTextColor={T.muted}
+            style={[
+              styles.input,
+              { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+            ]}
+          />
 
-        <View style={styles.rowGap}>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Commodity</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Rice / Maize / Spices"
-              placeholderTextColor="#64748B"
-              value={commodity}
-              onChangeText={setCommodity}
-            />
-          </View>
-          <View style={styles.halfCol}>
-            <Text style={styles.label}>Quantity</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="e.g., 500 MT"
-              placeholderTextColor="#64748B"
-              value={quantity}
-              onChangeText={setQuantity}
-            />
-          </View>
+          {/* Single Large Details Box */}
+          <Text style={[styles.label, { color: T.text, marginTop: 12 }]}>Post Details</Text>
+          <TextInput
+            value={details}
+            onChangeText={setDetails}
+            placeholder="Write full details in one place—specs, packing, loading point, schedule, payment terms, or #hashtags..."
+            placeholderTextColor={T.muted}
+            multiline
+            textAlignVertical="top"
+            style={[
+              styles.largeDetailsBox,
+              { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+            ]}
+          />
         </View>
 
-        <Text style={styles.label}>Port / Route / Terms</Text>
-        <TextInput
-          style={styles.input}
-          placeholder="e.g., JNPT to Jebel Ali · CIF / FOB"
-          placeholderTextColor="#64748B"
-          value={portRoute}
-          onChangeText={setPortRoute}
-        />
+        {/* Separate Specification Box */}
+        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+          <Text style={[styles.label, { color: T.text }]}>Specification</Text>
+          <Text style={[styles.subLabel, { color: T.subtext }]}>
+            Key quick figures for trade or logistics
+          </Text>
 
-        <View style={styles.bodyHeaderRow}>
-          <Text style={styles.label}>Post Details</Text>
-          <View style={styles.aiToolsRow}>
-            <TouchableOpacity style={styles.voiceBtn} onPress={handleVoicePress}>
-              <Text style={styles.voiceBtnTxt}>
-                {isListening ? 'Listening...' : '🎙 Voice'}
-              </Text>
-            </TouchableOpacity>
+          <TextInput
+            value={specQty}
+            onChangeText={setSpecQty}
+            placeholder="Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)"
+            placeholderTextColor={T.muted}
+            style={[
+              styles.input,
+              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+            ]}
+          />
 
-            <TouchableOpacity style={styles.copilotBtn} onPress={handleAskSetuAi}>
-              <Text style={styles.copilotBtnTxt}>SETU AI</Text>
-            </TouchableOpacity>
-          </View>
+          <TextInput
+            value={specRouteOrPort}
+            onChangeText={setSpecRouteOrPort}
+            placeholder="Port / Corridor (e.g., FOB JNPT or Raipur -> Vizag)"
+            placeholderTextColor={T.muted}
+            style={[
+              styles.input,
+              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+            ]}
+          />
+
+          <TextInput
+            value={specRateOrTerms}
+            onChangeText={setSpecRateOrTerms}
+            placeholder="Target Rate / Terms (e.g., USD 465/MT or ₹2,150/MT)"
+            placeholderTextColor={T.muted}
+            style={[
+              styles.input,
+              { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+            ]}
+          />
         </View>
 
-        <TextInput
-          style={[styles.input, styles.textArea]}
-          placeholder="Write specs, packing, pricing terms, or use Voice / SETU AI..."
-          placeholderTextColor="#64748B"
-          multiline
-          numberOfLines={5}
-          textAlignVertical="top"
-          value={body}
-          onChangeText={setBody}
-        />
-
-        <Text style={styles.label}>Upload from Device (Video ≤ 50 MB · Image/PDF ≤ 10 MB)</Text>
-        <View style={styles.mediaBtnRow}>
-          <TouchableOpacity
-            style={styles.mediaBtn}
-            disabled={Boolean(pickingMediaType)}
-            onPress={() => handleMediaPress('image')}
-          >
-            <Text style={styles.mediaBtnTxt}>
-              {pickingMediaType === 'image' ? 'Selecting...' : '+ Image'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.mediaBtn}
-            disabled={Boolean(pickingMediaType)}
-            onPress={() => handleMediaPress('video')}
-          >
-            <Text style={styles.mediaBtnTxt}>
-              {pickingMediaType === 'video' ? 'Selecting...' : '+ Video'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.mediaBtn}
-            disabled={Boolean(pickingMediaType)}
-            onPress={() => handleMediaPress('pdf')}
-          >
-            <Text style={styles.mediaBtnTxt}>
-              {pickingMediaType === 'pdf' ? 'Selecting...' : '+ PDF'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {mediaAttachment ? (
-          <View style={styles.attachedBox}>
-            <View style={styles.flexOne}>
-              <Text style={styles.attachedName} numberOfLines={1}>
-                {mediaAttachment.name}
-              </Text>
-              <Text style={styles.attachedMeta}>
-                {mediaAttachment.type.toUpperCase()} · {formatBytesToMb(mediaAttachment.sizeBytes)}
+        {/* Stamp Option */}
+        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+          <View style={styles.stampHeaderRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.label, { color: T.text }]}>Post Stamp</Text>
+              <Text style={[styles.subLabel, { color: T.subtext }]}>
+                Attach a stamp mark to your post
               </Text>
             </View>
-            <TouchableOpacity onPress={() => setMediaAttachment(null)}>
-              <Text style={styles.removeTxt}>Remove</Text>
+            <Switch
+              value={enableStamp}
+              onValueChange={setEnableStamp}
+              trackColor={{ false: T.pill, true: T.accent }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+
+          {enableStamp ? (
+            <View style={styles.stampChipsRow}>
+              {STAMP_OPTIONS.map((st) => {
+                const active = selectedStamp === st;
+                return (
+                  <TouchableOpacity
+                    key={st}
+                    activeOpacity={0.85}
+                    onPress={() => setSelectedStamp(st)}
+                    style={[
+                      styles.stampChip,
+                      { backgroundColor: T.pill, borderColor: T.border },
+                      active && { backgroundColor: T.accentSoft, borderColor: T.accent },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.stampChipTxt,
+                        { color: T.text },
+                        active && { color: T.accent, fontWeight: '800' },
+                      ]}
+                    >
+                      {st}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
+        {/* Upload Image, Video, PDF */}
+        <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
+          <Text style={[styles.label, { color: T.text }]}>Upload Media / Document</Text>
+          <View style={styles.uploadRow}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handleAttach('image')}
+              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+            >
+              <Text style={[styles.uploadTxt, { color: T.text }]}>🖼 Upload Image</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handleAttach('video')}
+              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+            >
+              <Text style={[styles.uploadTxt, { color: T.text }]}>🎥 Upload Video</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handleAttach('pdf')}
+              style={[styles.uploadBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+            >
+              <Text style={[styles.uploadTxt, { color: T.text }]}>📄 Upload PDF</Text>
             </TouchableOpacity>
           </View>
-        ) : null}
+
+          {attachedMedia.map((m) => (
+            <View
+              key={m.id}
+              style={[styles.attachedRow, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
+            >
+              <Text style={[styles.attachedTxt, { color: T.text }]}>{m.label}</Text>
+              <TouchableOpacity
+                onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
+              >
+                <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
       </ScrollView>
-
-      <Modal
-        visible={voiceModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          setVoiceModalVisible(false);
-          setIsListening(false);
-        }}
-      >
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Voice Input · Post Details</Text>
-            <Text style={styles.modalSub}>
-              Tap the keyboard mic to dictate in Hindi/English or paste spoken notes below.
-            </Text>
-
-            <TextInput
-              style={[styles.input, styles.voiceInput]}
-              placeholder="Speak or type your trade post notes here..."
-              placeholderTextColor="#64748B"
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              value={voiceTranscript}
-              onChangeText={setVoiceTranscript}
-              autoFocus
-            />
-
-            <View style={styles.modalBtnRow}>
-              <TouchableOpacity
-                style={styles.modalCancelBtn}
-                onPress={() => {
-                  setVoiceModalVisible(false);
-                  setIsListening(false);
-                }}
-              >
-                <Text style={styles.modalCancelTxt}>Cancel</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalSecondaryBtn}
-                onPress={() => handleApplyVoiceText('replace')}
-              >
-                <Text style={styles.modalSecondaryTxt}>Replace</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.modalPrimaryBtn}
-                onPress={() => handleApplyVoiceText('append')}
-              >
-                <Text style={styles.modalPrimaryTxt}>Add to Post</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#07121E' },
-  flexOne: { flex: 1 },
-  topBar: {
+  safe: { flex: 1 },
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: '#0D1B2A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  topBtn: { paddingVertical: 4, paddingHorizontal: 4 },
-  cancelTxt: { color: '#94A3B8', fontSize: 13, fontWeight: '700' },
-  headerTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  publishBtn: {
-    backgroundColor: '#0D9488',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  publishTxt: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  content: { padding: 14, paddingBottom: 36 },
-  label: {
-    color: '#CBD5E1',
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  typeChip: {
-    backgroundColor: '#0D1B2A',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    paddingHorizontal: 11,
-    paddingVertical: 7,
-    borderRadius: 16,
-  },
-  typeChipActive: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
-  typeChipTxt: { color: '#94A3B8', fontSize: 12, fontWeight: '700' },
-  typeChipTxtActive: { color: '#FFFFFF' },
-  input: {
-    backgroundColor: '#0D1B2A',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    color: '#FFFFFF',
-    fontSize: 13,
+    borderBottomWidth: 1,
   },
-  rowGap: { flexDirection: 'row', gap: 10 },
-  halfCol: { flex: 1 },
-  bodyHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 12,
-    marginBottom: 6,
-  },
-  aiToolsRow: { flexDirection: 'row', gap: 8 },
-  voiceBtn: {
-    backgroundColor: '#16263A',
-    borderWidth: 1,
-    borderColor: '#253952',
+  hdrBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  voiceBtnTxt: { color: '#E2E8F0', fontSize: 11, fontWeight: '700' },
-  copilotBtn: {
-    backgroundColor: 'rgba(20, 184, 166, 0.16)',
-    borderWidth: 1,
-    borderColor: '#14B8A6',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  copilotBtnTxt: { color: '#2DD4BF', fontSize: 11, fontWeight: '800' },
-  textArea: { minHeight: 125 },
-  mediaBtnRow: { flexDirection: 'row', gap: 8 },
-  mediaBtn: {
-    flex: 1,
-    backgroundColor: '#0D1B2A',
-    borderWidth: 1,
-    borderColor: '#1E293B',
-    paddingVertical: 9,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  mediaBtnTxt: { color: '#E2E8F0', fontSize: 12, fontWeight: '700' },
-  attachedBox: {
-    marginTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#091522',
-    borderWidth: 1,
-    borderColor: '#1E324A',
-    borderRadius: 9,
-    padding: 10,
-  },
-  attachedName: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  attachedMeta: { color: '#94A3B8', fontSize: 11, marginTop: 2 },
-  removeTxt: { color: '#F87171', fontSize: 12, fontWeight: '700', marginLeft: 10 },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.68)',
-    justifyContent: 'center',
-    padding: 18,
-  },
-  modalCard: {
-    backgroundColor: '#0D1B2A',
-    borderWidth: 1,
-    borderColor: '#253952',
-    borderRadius: 14,
-    padding: 16,
-  },
-  modalTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  modalSub: { color: '#94A3B8', fontSize: 12, marginTop: 4, marginBottom: 10, lineHeight: 17 },
-  voiceInput: { minHeight: 100 },
-  modalBtnRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 8,
-    marginTop: 12,
-  },
-  modalCancelBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#334155',
   },
-  modalCancelTxt: { color: '#94A3B8', fontSize: 12, fontWeight: '700' },
-  modalSecondaryBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#16263A',
-    borderWidth: 1,
-    borderColor: '#253952',
-  },
-  modalSecondaryTxt: { color: '#E2E8F0', fontSize: 12, fontWeight: '700' },
-  modalPrimaryBtn: {
+  hdrBtnTxt: { fontSize: 12.5, fontWeight: '700' },
+  headerTitle: { fontSize: 16, fontWeight: '900' },
+  publishBtn: {
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: 8,
-    backgroundColor: '#0D9488',
   },
-  modalPrimaryTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  publishBtnTxt: { color: '#FFFFFF', fontSize: 12.5, fontWeight: '900' },
+  scroll: { padding: 12, paddingBottom: 32, gap: 12 },
+  typeRow: { flexDirection: 'row', gap: 8 },
+  typeChip: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  typeChipTxt: { fontSize: 12, fontWeight: '700' },
+  card: { borderRadius: 14, borderWidth: 1, padding: 14 },
+  label: { fontSize: 14, fontWeight: '800' },
+  subLabel: { fontSize: 11.5, marginTop: 2 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 13.5,
+    marginTop: 6,
+  },
+  largeDetailsBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 13.5,
+    lineHeight: 20,
+    minHeight: 155,
+    marginTop: 6,
+  },
+  stampHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stampChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 10,
+  },
+  stampChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  stampChipTxt: { fontSize: 11.5, fontWeight: '700' },
+  uploadRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  uploadBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  uploadTxt: { fontSize: 11.5, fontWeight: '800', textAlign: 'center' },
+  attachedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  attachedTxt: { fontSize: 12, fontWeight: '700' },
 });
