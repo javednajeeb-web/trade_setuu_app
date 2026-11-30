@@ -12,20 +12,44 @@ import {
   StyleSheet,
   Platform,
   Alert,
-  Share,
 } from 'react-native';
 import { fetchAgmarknetMandis } from '../services/mandiRateService';
 
-let ThemeMod = null;
-try {
-  ThemeMod = require('../src/theme/tradeSetuuTheme');
-} catch (e1) {
-  try {
-    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
-  } catch (e2) {
-    ThemeMod = null;
+function safeRequire(paths) {
+  for (let i = 0; i < paths.length; i += 1) {
+    try {
+      // eslint-disable-next-line import/no-dynamic-require, global-require
+      const mod = require(paths[i]);
+      if (mod) return mod?.default || mod;
+    } catch (e) {
+      // try next path
+    }
   }
+  return null;
 }
+
+const TradeSetuuHeader = safeRequire([
+  '../src/components/TradeSetuuHeader',
+  '../../src/src/components/TradeSetuuHeader',
+  '../components/TradeSetuuHeader',
+]);
+
+const MarketShareCardModal = safeRequire([
+  '../src/components/MarketShareCardModal',
+  '../../src/src/components/MarketShareCardModal',
+  '../components/MarketShareCardModal',
+]);
+
+const MarketAnalysisScreen = safeRequire([
+  './MarketAnalysisScreen',
+  '../screens/MarketAnalysisScreen',
+  '../../src/screens/MarketAnalysisScreen',
+]);
+
+const ThemeMod = safeRequire([
+  '../src/theme/tradeSetuuTheme',
+  '../../src/src/theme/tradeSetuuTheme',
+]);
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -343,26 +367,6 @@ function computeDynamicRate(item, nowDate, tick) {
   };
 }
 
-function buildSeries(item, nowDate, tick) {
-  const labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Today'];
-  const points = labels.map((lbl, idx) => {
-    const offsetTick = tick - (6 - idx);
-    const calc = computeDynamicRate(item, nowDate, offsetTick);
-    return {
-      label: lbl,
-      rate: calc.currentRate,
-    };
-  });
-
-  const rates = points.map((p) => p.rate);
-  const openRate = rates[0];
-  const closeRate = rates[rates.length - 1];
-  const highRate = Math.max(...rates);
-  const lowRate = Math.min(...rates);
-
-  return { points, openRate, closeRate, highRate, lowRate };
-}
-
 function formatNumber(num) {
   return Number(num || 0).toLocaleString('en-IN');
 }
@@ -508,29 +512,6 @@ export default function MarketPulseScreen({
     setAlertPriceInput('');
   };
 
-  const executeShare = (row, mode) => {
-    if (!row) return;
-    const sign = row.delta >= 0 ? '+' : '';
-    const series = buildSeries(row, now, tick);
-
-    const message =
-      mode === 'full'
-        ? [
-            `📊 Trade SETUU — Full Market Analysis`,
-            `Commodity: ${row.name}`,
-            `Market: ${row.market}`,
-            `Category: ${row.category} | Status: ${row.statusTag}`,
-            `Current Rate: ${formatNumber(row.currentRate)} ${row.unit} (${sign}${formatNumber(row.delta)} / ${sign}${row.pct}%)`,
-            `Open: ${formatNumber(series.openRate)} | Close: ${formatNumber(series.closeRate)}`,
-            `High: ${formatNumber(series.highRate)} | Low: ${formatNumber(series.lowRate)}`,
-            `Session: ${row.sessionLabel} • ${row.sourceNote}`,
-          ].join('\n')
-        : `${row.name} (${row.market}) — ${formatNumber(row.currentRate)} ${row.unit} [${sign}${formatNumber(row.delta)}, ${sign}${row.pct}%] • ${row.statusTag} — Trade SETUU`;
-
-    setShareTarget(null);
-    Share.share({ message }).catch(() => {});
-  };
-
   const timeString = now.toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -543,16 +524,6 @@ export default function MarketPulseScreen({
     year: 'numeric',
   });
 
-  const detailSeries = useMemo(() => {
-    if (!detailItem) return null;
-    return buildSeries(detailItem, now, tick);
-  }, [detailItem, now, tick]);
-
-  const maxChartRate = useMemo(() => {
-    if (!detailSeries?.points?.length) return 1;
-    return Math.max(...detailSeries.points.map((p) => p.rate), 1);
-  }, [detailSeries]);
-
   return (
     <SafeAreaView
       style={[
@@ -560,25 +531,38 @@ export default function MarketPulseScreen({
         { backgroundColor: C.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 },
       ]}
     >
-      <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.border }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: C.text }]}>Market Pulse</Text>
-          <Text style={[styles.subTitle, { color: C.sub }]}>
-            {dateString} • {timeString} • {filteredItems.length} items
-            {triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''}
-          </Text>
-        </View>
+      {TradeSetuuHeader ? (
+        <TradeSetuuHeader
+          title="Market Pulse"
+          subtitle={`${dateString} • ${timeString} • ${filteredItems.length} items${
+            triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''
+          }`}
+          theme={theme}
+          isDark={isDark}
+          onRefresh={runSync}
+          syncing={syncing}
+        />
+      ) : (
+        <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.border }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: C.text }]}>Market Pulse</Text>
+            <Text style={[styles.subTitle, { color: C.sub }]}>
+              {dateString} • {timeString} • {filteredItems.length} items
+              {triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''}
+            </Text>
+          </View>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={runSync}
-          style={[styles.refreshBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
-        >
-          <Text style={[styles.refreshTxt, { color: C.accent }]}>
-            {syncing ? '↻ Syncing...' : '↻ Sync'}
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={runSync}
+            style={[styles.refreshBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
+          >
+            <Text style={[styles.refreshTxt, { color: C.accent }]}>
+              {syncing ? '↻ Syncing...' : '↻ Sync'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <View style={[styles.searchBoxWrap, { backgroundColor: C.bg }]}>
         <TextInput
@@ -859,151 +843,35 @@ export default function MarketPulseScreen({
         ) : null}
       </ScrollView>
 
-      {/* Details + Open/Close/High/Low + Weekly Bar Graph Modal */}
-      <Modal visible={!!detailItem} transparent animationType="slide">
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: C.card, borderColor: C.border }]}>
-            <View style={styles.modalHeader}>
-              <View style={{ flex: 1, paddingRight: 8 }}>
-                <Text style={[styles.catMeta, { color: C.accent }]}>
-                  {detailItem?.category?.toUpperCase()} • {detailItem?.statusTag}
-                </Text>
-                <Text style={[styles.modalTitle, { color: C.text }]}>{detailItem?.name}</Text>
-                <Text style={[styles.marketName, { color: C.sub }]}>{detailItem?.market}</Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setDetailItem(null)}
-                style={[styles.closeChip, { backgroundColor: C.pill }]}
-              >
-                <Text style={{ color: C.text, fontWeight: '800', fontSize: 12 }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            {detailSeries ? (
-              <>
-                <View style={[styles.ohlcGrid, { backgroundColor: C.pill, borderColor: C.border }]}>
-                  <View style={styles.ohlcCell}>
-                    <Text style={[styles.ohlcLbl, { color: C.sub }]}>OPEN</Text>
-                    <Text style={[styles.ohlcVal, { color: C.text }]}>
-                      {formatNumber(detailSeries.openRate)}
-                    </Text>
-                  </View>
-                  <View style={styles.ohlcCell}>
-                    <Text style={[styles.ohlcLbl, { color: C.sub }]}>CLOSE / NOW</Text>
-                    <Text style={[styles.ohlcVal, { color: C.accent }]}>
-                      {formatNumber(detailSeries.closeRate)}
-                    </Text>
-                  </View>
-                  <View style={styles.ohlcCell}>
-                    <Text style={[styles.ohlcLbl, { color: C.sub }]}>HIGH</Text>
-                    <Text style={[styles.ohlcVal, { color: C.positive }]}>
-                      {formatNumber(detailSeries.highRate)}
-                    </Text>
-                  </View>
-                  <View style={styles.ohlcCell}>
-                    <Text style={[styles.ohlcLbl, { color: C.sub }]}>LOW</Text>
-                    <Text style={[styles.ohlcVal, { color: C.negative }]}>
-                      {formatNumber(detailSeries.lowRate)}
-                    </Text>
-                  </View>
-                </View>
-
-                <Text style={[styles.chartHeading, { color: C.sub }]}>
-                  7-Day Trend ({detailItem.unit})
-                </Text>
-
-                <View style={[styles.chartBox, { backgroundColor: C.surface, borderColor: C.border }]}>
-                  {detailSeries.points.map((pt) => {
-                    const heightPct = Math.max(18, Math.round((pt.rate / maxChartRate) * 100));
-                    return (
-                      <View key={pt.label} style={styles.barCol}>
-                        <Text style={[styles.barVal, { color: C.sub }]} numberOfLines={1}>
-                          {formatNumber(pt.rate)}
-                        </Text>
-                        <View style={styles.barTrack}>
-                          <View
-                            style={[
-                              styles.barFill,
-                              { height: `${heightPct}%`, backgroundColor: C.accent },
-                            ]}
-                          />
-                        </View>
-                        <Text style={[styles.barLbl, { color: C.text }]}>{pt.label}</Text>
-                      </View>
-                    );
-                  })}
-                </View>
-
-                <View style={styles.modalBtnRow}>
-                  <TouchableOpacity
-                    style={[styles.secondaryBtn, { backgroundColor: C.pill, borderColor: C.border }]}
-                    onPress={() => {
-                      const target = detailItem;
-                      setDetailItem(null);
-                      if (target) openAlertModal(target);
-                    }}
-                  >
-                    <Text style={{ color: C.text, fontWeight: '800', fontSize: 12.5 }}>
-                      Set Alert
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.primaryBtn, { backgroundColor: C.accent }]}
-                    onPress={() => {
-                      const target = detailItem;
-                      setDetailItem(null);
-                      if (target) setShareTarget(target);
-                    }}
-                  >
-                    <Text style={{ color: '#F2F4F7', fontWeight: '800', fontSize: 12.5 }}>
-                      Share Report
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : null}
-          </View>
-        </View>
+      {/* Details / Full Analysis Modal */}
+      <Modal visible={!!detailItem} animationType="slide">
+        {MarketAnalysisScreen ? (
+          <MarketAnalysisScreen
+            item={detailItem}
+            theme={theme}
+            isDark={isDark}
+            onClose={() => setDetailItem(null)}
+            onOpenShare={(target) => {
+              setDetailItem(null);
+              setShareTarget(target);
+            }}
+            onOpenAlert={(target) => {
+              setDetailItem(null);
+              openAlertModal(target);
+            }}
+          />
+        ) : null}
       </Modal>
 
-      {/* Share Options Modal: Quick Card vs Full Report */}
-      <Modal visible={!!shareTarget} transparent animationType="fade">
-        <View style={styles.modalBackdrop}>
-          <View style={[styles.modalCard, { backgroundColor: C.card, borderColor: C.border }]}>
-            <Text style={[styles.modalTitle, { color: C.text }]}>Share Market Update</Text>
-            <Text style={[styles.marketName, { color: C.sub, marginBottom: 14 }]}>
-              {shareTarget?.name} • {shareTarget?.market}
-            </Text>
-
-            <TouchableOpacity
-              style={[styles.shareOptionBtn, { backgroundColor: C.pill, borderColor: C.border }]}
-              onPress={() => executeShare(shareTarget, 'quick')}
-            >
-              <Text style={[styles.shareOptionTitle, { color: C.text }]}>⚡ Quick Card</Text>
-              <Text style={[styles.shareOptionSub, { color: C.sub }]}>
-                Short rate, change % and market summary
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.shareOptionBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
-              onPress={() => executeShare(shareTarget, 'full')}
-            >
-              <Text style={[styles.shareOptionTitle, { color: C.accent }]}>📊 Full Report</Text>
-              <Text style={[styles.shareOptionSub, { color: C.sub }]}>
-                Includes Open, Close, High, Low, session & source note
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={{ marginTop: 12, alignItems: 'center' }}
-              onPress={() => setShareTarget(null)}
-            >
-              <Text style={{ color: C.sub, fontWeight: '700', fontSize: 12.5 }}>Cancel</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
+      {/* Market Watch Share Card Modal */}
+      {MarketShareCardModal ? (
+        <MarketShareCardModal
+          visible={!!shareTarget}
+          item={shareTarget}
+          onClose={() => setShareTarget(null)}
+          onOpenFullReport={(target) => setDetailItem(target)}
+        />
+      ) : null}
 
       {/* Alert Modal */}
       <Modal visible={!!alertTarget} transparent animationType="fade">
@@ -1279,61 +1147,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
   },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
   modalTitle: { fontSize: 16, fontWeight: '900' },
-  closeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  ohlcGrid: {
-    flexDirection: 'row',
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 10,
-    marginBottom: 12,
-  },
-  ohlcCell: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  ohlcLbl: { fontSize: 9.5, fontWeight: '800' },
-  ohlcVal: { fontSize: 12.5, fontWeight: '900', marginTop: 3 },
-  chartHeading: { fontSize: 11.5, fontWeight: '800', marginBottom: 6 },
-  chartBox: {
-    height: 155,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingTop: 12,
-    paddingBottom: 8,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  barCol: {
-    flex: 1,
-    alignItems: 'center',
-    height: '100%',
-    justifyContent: 'flex-end',
-  },
-  barVal: { fontSize: 8.5, fontWeight: '700', marginBottom: 3 },
-  barTrack: {
-    width: '72%',
-    height: 82,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-  },
-  barFill: {
-    width: '100%',
-    borderRadius: 4,
-  },
-  barLbl: { fontSize: 9.5, fontWeight: '700', marginTop: 4 },
   modalBtnRow: {
     flexDirection: 'row',
     gap: 10,
@@ -1352,14 +1166,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: 'center',
   },
-  shareOptionBtn: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    marginBottom: 10,
-  },
-  shareOptionTitle: { fontSize: 13.5, fontWeight: '800' },
-  shareOptionSub: { fontSize: 11.5, marginTop: 2 },
   dirBtn: {
     flex: 1,
     paddingVertical: 8,
