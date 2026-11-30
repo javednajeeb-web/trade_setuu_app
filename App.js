@@ -29,21 +29,6 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
-let TradeSetuuHeader = null;
-try {
-  // eslint-disable-next-line global-require
-  const mod = require('./src/src/components/TradeSetuuHeader');
-  TradeSetuuHeader = mod?.default || mod;
-} catch (e1) {
-  try {
-    // eslint-disable-next-line global-require
-    const mod = require('./src/components/TradeSetuuHeader');
-    TradeSetuuHeader = mod?.default || mod;
-  } catch (e2) {
-    TradeSetuuHeader = null;
-  }
-}
-
 const TS_LOGO = require('./1795099375380.png');
 
 const FALLBACK_DARK = {
@@ -87,36 +72,53 @@ function stripHtmlTags(str = '') {
 }
 
 function resolveThemeTokens(themeMode, systemScheme) {
-  const isDark =
-    themeMode === 'System' ? systemScheme !== 'light' : themeMode === 'Dark';
+  try {
+    const isDark =
+      themeMode === 'System' ? systemScheme !== 'light' : themeMode === 'Dark';
 
-  let raw = isDark
-    ? ThemeModule?.DARK_THEME || ThemeModule?.darkTheme || FALLBACK_DARK
-    : ThemeModule?.LIGHT_THEME || ThemeModule?.lightTheme || FALLBACK_LIGHT;
+    let raw = isDark
+      ? ThemeModule?.DARK_THEME || ThemeModule?.darkTheme || FALLBACK_DARK
+      : ThemeModule?.LIGHT_THEME || ThemeModule?.lightTheme || FALLBACK_LIGHT;
 
-  if (typeof ThemeModule?.getTradeSetuuTheme === 'function') {
-    raw = ThemeModule.getTradeSetuuTheme(themeMode, systemScheme) || raw;
+    if (typeof ThemeModule?.getTradeSetuuTheme === 'function') {
+      raw = ThemeModule.getTradeSetuuTheme(themeMode, systemScheme) || raw;
+    }
+
+    if (!raw || typeof raw !== 'object') {
+      raw = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+    }
+
+    const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+    return {
+      isDark,
+      themeString: isDark ? 'dark' : 'light',
+      bg: raw.bg || base.bg,
+      card: raw.card || raw.surface || base.card,
+      pill: raw.pill || raw.pillBg || base.pill,
+      border: raw.border || base.border,
+      text: raw.text || base.text,
+      sub: raw.sub || raw.subtext || raw.muted || base.subtext,
+      accent: raw.accent || base.accent,
+      accentSoft: raw.accentSoft || base.accentSoft,
+      gold: raw.gold || base.gold,
+      dockBg: raw.dockBg || base.dockBg,
+    };
+  } catch (e) {
+    return {
+      isDark: true,
+      themeString: 'dark',
+      bg: FALLBACK_DARK.bg,
+      card: FALLBACK_DARK.card,
+      pill: FALLBACK_DARK.pill,
+      border: FALLBACK_DARK.border,
+      text: FALLBACK_DARK.text,
+      sub: FALLBACK_DARK.subtext,
+      accent: FALLBACK_DARK.accent,
+      accentSoft: FALLBACK_DARK.accentSoft,
+      gold: FALLBACK_DARK.gold,
+      dockBg: FALLBACK_DARK.dockBg,
+    };
   }
-
-  if (!raw || typeof raw !== 'object') {
-    raw = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-  }
-
-  const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-  return {
-    isDark,
-    themeString: isDark ? 'dark' : 'light',
-    bg: raw.bg || base.bg,
-    card: raw.card || raw.surface || base.card,
-    pill: raw.pill || raw.pillBg || base.pill,
-    border: raw.border || base.border,
-    text: raw.text || base.text,
-    sub: raw.sub || raw.subtext || raw.muted || base.subtext,
-    accent: raw.accent || base.accent,
-    accentSoft: raw.accentSoft || base.accentSoft,
-    gold: raw.gold || base.gold,
-    dockBg: raw.dockBg || base.dockBg,
-  };
 }
 
 export function smartSearchMatch(rawQuery = '', targetText = '') {
@@ -441,32 +443,38 @@ export default function App() {
 
   useEffect(() => {
     let mounted = true;
-    fetch('https://open.er-api.com/v6/latest/USD')
-      .then((r) => r.json())
-      .then((d) => {
-        if (mounted && d?.rates?.INR) setUsdInr(Number(d.rates.INR.toFixed(2)));
-      })
-      .catch(() => {});
+    try {
+      fetch('https://open.er-api.com/v6/latest/USD')
+        .then((r) => r.json())
+        .then((d) => {
+          if (mounted && d?.rates?.INR) setUsdInr(Number(d.rates.INR.toFixed(2)));
+        })
+        .catch(() => {});
+    } catch (e) {}
 
-    fetchEximNews()
-      .then((res) => {
-        if (!mounted || !Array.isArray(res?.articles)) return;
-        const cleanArticles = res.articles
-          .filter(isRelevantEximArticle)
-          .slice(0, 15)
-          .map((it, idx) => ({
-            id: it.id || 'nw-' + idx,
-            title: stripHtmlTags(it.title || 'EXIM Trade Update'),
-            source: stripHtmlTags(it.source || 'EXIM Desk'),
-            date: stripHtmlTags(it.publishedAt || 'Latest'),
-            summary: stripHtmlTags(it.summary || it.title || ''),
-            url: it.url || '',
-          }));
-        if (cleanArticles.length > 0) {
-          setNewsList(cleanArticles);
-        }
-      })
-      .catch(() => {});
+    try {
+      if (typeof fetchEximNews === 'function') {
+        Promise.resolve(fetchEximNews())
+          .then((res) => {
+            if (!mounted || !Array.isArray(res?.articles)) return;
+            const cleanArticles = res.articles
+              .filter(isRelevantEximArticle)
+              .slice(0, 15)
+              .map((it, idx) => ({
+                id: it.id || 'nw-' + idx,
+                title: stripHtmlTags(it.title || 'EXIM Trade Update'),
+                source: stripHtmlTags(it.source || 'EXIM Desk'),
+                date: stripHtmlTags(it.publishedAt || 'Latest'),
+                summary: stripHtmlTags(it.summary || it.title || ''),
+                url: it.url || '',
+              }));
+            if (cleanArticles.length > 0) {
+              setNewsList(cleanArticles);
+            }
+          })
+          .catch(() => {});
+      }
+    } catch (e) {}
 
     return () => {
       mounted = false;
@@ -541,7 +549,7 @@ export default function App() {
   const openWA = (phone, msg) =>
     Linking.openURL(
       `https://wa.me/${(phone || '+919826100000').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(msg)}`
-    );
+    ).catch(() => {});
 
   const handleToggleTranslation = async (id, title, body, preferredLang) => {
     const current = translations[id];
@@ -565,10 +573,13 @@ export default function App() {
       },
     }));
 
-    const translated = await translateText(
-      `${stripHtmlTags(title || '')}\n${stripHtmlTags(body || '')}`.trim(),
-      targetLang
-    );
+    const translated =
+      typeof translateText === 'function'
+        ? await translateText(
+            `${stripHtmlTags(title || '')}\n${stripHtmlTags(body || '')}`.trim(),
+            targetLang
+          ).catch(() => `${stripHtmlTags(title || '')}\n${stripHtmlTags(body || '')}`)
+        : `${stripHtmlTags(title || '')}\n${stripHtmlTags(body || '')}`;
 
     setTranslations((prev) => ({
       ...prev,
@@ -672,117 +683,98 @@ export default function App() {
     return null;
   };
 
-  const renderUnifiedTopHeader = () => {
-    if (TradeSetuuHeader) {
-      return (
-        <TradeSetuuHeader
-          searchQuery={searchQuery}
-          onChangeSearch={setSearchQuery}
-          onOpenMenu={() => setDrawerOpen(true)}
-          onOpenChat={() => setModal('chat')}
-          unreadChats={2}
-          onOpenNotifications={() => setModal('bell')}
-          unreadNotifs={3}
-          onOpenSettings={() => setShowSettingsScreen(true)}
-          isDark={isDark}
-          theme={themeString}
-        />
-      );
-    }
-
-    return (
-      <View
-        style={[
-          hdr.bar,
-          { backgroundColor: T.bg, borderBottomColor: T.border },
-        ]}
+  const renderTopHeader = () => (
+    <View
+      style={[
+        hdr.bar,
+        { backgroundColor: T.bg, borderBottomColor: T.border },
+      ]}
+    >
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => setDrawerOpen(true)}
+        style={hdr.brandBtn}
       >
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={() => setDrawerOpen(true)}
-          style={hdr.brandBtn}
-        >
-          <View
-            style={[
-              hdr.logoRing,
-              { backgroundColor: T.card, borderColor: T.accent },
-            ]}
-          >
-            <Image
-              source={TS_LOGO}
-              style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-            />
-          </View>
-          <View style={hdr.brandTextCol}>
-            <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
-              Trade <Text style={{ color: T.accent }}>SETUU</Text>
-            </Text>
-            <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
-              EXIM & Logistics
-            </Text>
-          </View>
-        </TouchableOpacity>
-
         <View
           style={[
-            hdr.searchWrap,
-            { backgroundColor: T.card, borderColor: T.border },
+            hdr.logoRing,
+            { backgroundColor: T.card, borderColor: T.accent },
           ]}
         >
-          <Text style={hdr.searchIcon}>🔍</Text>
-          <TextInput
-            style={[hdr.searchInput, { color: T.text }]}
-            placeholder="Search rice, maize, ports, FOB..."
-            placeholderTextColor={T.sub}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            returnKeyType="search"
+          <Image
+            source={TS_LOGO}
+            style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
           />
-          {searchQuery.length > 0 ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
-              <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
+        <View style={hdr.brandTextCol}>
+          <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
+            Trade <Text style={{ color: T.accent }}>SETUU</Text>
+          </Text>
+          <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
+            EXIM & Logistics
+          </Text>
+        </View>
+      </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-          onPress={() => setModal('chat')}
-        >
-          <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
-          <View style={hdr.badge}>
-            <Text style={hdr.badgeTxt}>2</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-          onPress={() => setModal('bell')}
-        >
-          <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
-          <View style={hdr.badge}>
-            <Text style={hdr.badgeTxt}>3</Text>
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          activeOpacity={0.85}
-          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-          onPress={() => setShowSettingsScreen(true)}
-        >
-          <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
-        </TouchableOpacity>
+      <View
+        style={[
+          hdr.searchWrap,
+          { backgroundColor: T.card, borderColor: T.border },
+        ]}
+      >
+        <Text style={hdr.searchIcon}>🔍</Text>
+        <TextInput
+          style={[hdr.searchInput, { color: T.text }]}
+          placeholder="Search rice, maize, ports, FOB..."
+          placeholderTextColor={T.sub}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          returnKeyType="search"
+        />
+        {searchQuery.length > 0 ? (
+          <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
+            <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
-    );
-  };
 
-  if (showSplash) {
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+        onPress={() => setModal('chat')}
+      >
+        <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
+        <View style={hdr.badge}>
+          <Text style={hdr.badgeTxt}>2</Text>
+        </View>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+        onPress={() => setModal('bell')}
+      >
+        <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
+        <View style={hdr.badge}>
+          <Text style={hdr.badgeTxt}>3</Text>
+        </View>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+        onPress={() => setShowSettingsScreen(true)}
+      >
+        <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  if (showSplash && SplashScreen) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
 
-  if (showSettingsScreen) {
+  if (showSettingsScreen && SettingsScreen) {
     return (
       <View style={{ flex: 1, backgroundColor: T.bg }}>
         <SettingsScreen
@@ -800,7 +792,7 @@ export default function App() {
     );
   }
 
-  if (showCreatePostScreen) {
+  if (showCreatePostScreen && CreatePostScreen) {
     return (
       <View style={{ flex: 1, backgroundColor: T.bg }}>
         <CreatePostScreen
@@ -878,9 +870,9 @@ export default function App() {
         backgroundColor={T.bg}
       />
 
-      {renderUnifiedTopHeader()}
+      {renderTopHeader()}
 
-      {activeTab === 'feed' && (
+      {activeTab === 'feed' && HomeScreen && (
         <HomeScreen
           theme={themeString}
           isDark={isDark}
@@ -915,7 +907,7 @@ export default function App() {
         />
       )}
 
-      {activeTab === 'mandi' && (
+      {activeTab === 'mandi' && MarketPulseScreen && (
         <View style={{ flex: 1, backgroundColor: T.bg }}>
           <MarketPulseScreen
             theme={themeString}
@@ -925,7 +917,7 @@ export default function App() {
         </View>
       )}
 
-      {activeTab === 'logistics' && (
+      {activeTab === 'logistics' && GlobalLogisticsHubScreen && (
         <View style={{ flex: 1, backgroundColor: T.bg }}>
           <GlobalLogisticsHubScreen
             theme={themeString}
@@ -935,7 +927,7 @@ export default function App() {
         </View>
       )}
 
-      {activeTab === 'services' && (
+      {activeTab === 'services' && ServiceHubScreen && (
         <View style={{ flex: 1, backgroundColor: T.bg }}>
           <ServiceHubScreen
             theme={themeString}
@@ -949,11 +941,13 @@ export default function App() {
         </View>
       )}
 
-      <TradeBottomNav
-        activeTab={activeTab}
-        isDark={isDark}
-        onSelectTab={switchTab}
-      />
+      {TradeBottomNav && (
+        <TradeBottomNav
+          activeTab={activeTab}
+          isDark={isDark}
+          onSelectTab={switchTab}
+        />
+      )}
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
