@@ -8,18 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
-let logoSource = null;
-try {
-  // eslint-disable-next-line global-require
-  logoSource = require('../../../1795099375380.png');
-} catch (e1) {
-  try {
-    // eslint-disable-next-line global-require
-    logoSource = require('../../../../1795099375380.png');
-  } catch (e2) {
-    logoSource = null;
-  }
-}
+const logoSource = require('../../../1795099375380.png');
 
 export default function TradeSetuuHeader({
   searchQuery = '',
@@ -75,17 +64,11 @@ export default function TradeSetuuHeader({
         },
       ]}
     >
-      {logoSource ? (
-        <Image
-          source={logoSource}
-          style={styles.logoImage}
-          resizeMode="contain"
-        />
-      ) : (
-        <Text style={[styles.logoFallbackTxt, { color: palette.text }]}>
-          TS
-        </Text>
-      )}
+      <Image
+        source={logoSource}
+        style={styles.logoImage}
+        resizeMode="contain"
+      />
     </View>
   );
 
@@ -227,10 +210,6 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 38,
     height: 38,
-  },
-  logoFallbackTxt: {
-    fontSize: 12,
-    fontWeight: '900',
   },
   searchBox: {
     flex: 1,
