@@ -14,42 +14,8 @@ import {
   Alert,
 } from 'react-native';
 import { fetchAgmarknetMandis } from '../services/mandiRateService';
-
-function safeRequire(paths) {
-  for (let i = 0; i < paths.length; i += 1) {
-    try {
-      // eslint-disable-next-line import/no-dynamic-require, global-require
-      const mod = require(paths[i]);
-      if (mod) return mod?.default || mod;
-    } catch (e) {
-      // try next path
-    }
-  }
-  return null;
-}
-
-const TradeSetuuHeader = safeRequire([
-  '../src/components/TradeSetuuHeader',
-  '../../src/src/components/TradeSetuuHeader',
-  '../components/TradeSetuuHeader',
-]);
-
-const MarketShareCardModal = safeRequire([
-  '../src/components/MarketShareCardModal',
-  '../../src/src/components/MarketShareCardModal',
-  '../components/MarketShareCardModal',
-]);
-
-const MarketAnalysisScreen = safeRequire([
-  './MarketAnalysisScreen',
-  '../screens/MarketAnalysisScreen',
-  '../../src/screens/MarketAnalysisScreen',
-]);
-
-const ThemeMod = safeRequire([
-  '../src/theme/tradeSetuuTheme',
-  '../../src/src/theme/tradeSetuuTheme',
-]);
+import MarketAnalysisScreen from './MarketAnalysisScreen';
+import MarketShareCardModal from '../components/MarketShareCardModal';
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -82,28 +48,7 @@ const FALLBACK_LIGHT = {
 };
 
 function resolvePulseTheme(isDark) {
-  const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-  const raw = isDark
-    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
-    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
-
-  if (!raw || typeof raw !== 'object') return base;
-  return {
-    ...base,
-    ...raw,
-    bg: raw.bg || base.bg,
-    surface: raw.surface || raw.card || base.surface,
-    card: raw.card || base.card,
-    pill: raw.pill || raw.pillBg || base.pill,
-    border: raw.border || base.border,
-    text: raw.text || base.text,
-    sub: raw.sub || raw.subtext || raw.muted || base.sub,
-    accent: raw.accent || base.accent,
-    accentSoft: raw.accentSoft || base.accentSoft,
-    gold: raw.gold || base.gold,
-    positive: raw.positive || base.positive,
-    negative: raw.negative || base.negative,
-  };
+  return isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
 }
 
 const SEED_COMMODITIES = [
@@ -313,17 +258,6 @@ const SEED_COMMODITIES = [
   },
 ];
 
-const CATEGORIES = [
-  'All',
-  'Grains',
-  'Pulses',
-  'Oilseeds',
-  'Spices',
-  'Fruits',
-  'Vegetables',
-  'Metals',
-];
-
 function getSessionSlot(hour) {
   if (hour < 8) return { idx: 0, label: 'Early Morning' };
   if (hour < 10) return { idx: 1, label: '8:00–10:00 AM Window' };
@@ -379,7 +313,6 @@ export default function MarketPulseScreen({
   const C = resolvePulseTheme(isDark);
 
   const [marketScope, setMarketScope] = useState('local');
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [query, setQuery] = useState('');
   const [watchlist, setWatchlist] = useState([]);
   const [alerts, setAlerts] = useState([]);
@@ -398,9 +331,13 @@ export default function MarketPulseScreen({
     setSyncing(true);
     setNow(new Date());
     setTick((t) => t + 1);
-    const res = await fetchAgmarknetMandis({ limit: 150 });
-    if (res?.isLiveApi && Array.isArray(res.records) && res.records.length > 0) {
-      setApiLocalRecords(res.records);
+    try {
+      const res = await fetchAgmarknetMandis({ limit: 150 });
+      if (res?.isLiveApi && Array.isArray(res.records) && res.records.length > 0) {
+        setApiLocalRecords(res.records);
+      }
+    } catch (e) {
+      // keep existing records on network error
     }
     setSyncing(false);
   }, []);
@@ -450,6 +387,9 @@ export default function MarketPulseScreen({
     return [...localCombined, ...globalItems];
   }, [apiLocalRecords, now, tick]);
 
+  const trimmedQuery = query.trim().toLowerCase();
+  const isSearchActive = trimmedQuery.length >= 3;
+
   const triggeredAlerts = useMemo(() => {
     return alerts.filter((al) => {
       const liveItem = items.find((it) => it.id === al.itemId);
@@ -461,24 +401,25 @@ export default function MarketPulseScreen({
   }, [alerts, items]);
 
   const filteredItems = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return items.filter((it) => {
-      const okScope =
-        marketScope === 'watch'
+      const okScope = isSearchActive
+        ? true
+        : marketScope === 'watch'
           ? watchlist.includes(it.id)
           : marketScope === 'alerts'
             ? alerts.some((a) => a.itemId === it.id)
             : it.scope === marketScope;
-      const okCat = selectedCategory === 'All' || it.category === selectedCategory;
+
       const okQ =
-        !q ||
-        it.name.toLowerCase().includes(q) ||
-        it.market.toLowerCase().includes(q) ||
-        it.category.toLowerCase().includes(q) ||
-        it.statusTag.toLowerCase().includes(q);
-      return okScope && okCat && okQ;
+        !isSearchActive ||
+        it.name.toLowerCase().includes(trimmedQuery) ||
+        it.market.toLowerCase().includes(trimmedQuery) ||
+        String(it.category || '').toLowerCase().includes(trimmedQuery) ||
+        it.statusTag.toLowerCase().includes(trimmedQuery);
+
+      return okScope && okQ;
     });
-  }, [items, marketScope, watchlist, alerts, selectedCategory, query]);
+  }, [items, marketScope, watchlist, alerts, isSearchActive, trimmedQuery]);
 
   const openAlertModal = (row) => {
     setAlertTarget(row);
@@ -531,44 +472,31 @@ export default function MarketPulseScreen({
         { backgroundColor: C.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 },
       ]}
     >
-      {TradeSetuuHeader ? (
-        <TradeSetuuHeader
-          title="Market Pulse"
-          subtitle={`${dateString} • ${timeString} • ${filteredItems.length} items${
-            triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''
-          }`}
-          theme={theme}
-          isDark={isDark}
-          onRefresh={runSync}
-          syncing={syncing}
-        />
-      ) : (
-        <View style={[styles.topBar, { backgroundColor: C.card, borderBottomColor: C.border }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: C.text }]}>Market Pulse</Text>
-            <Text style={[styles.subTitle, { color: C.sub }]}>
-              {dateString} • {timeString} • {filteredItems.length} items
-              {triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''}
-            </Text>
-          </View>
+      <View style={[styles.statusStrip, { backgroundColor: C.card, borderBottomColor: C.border }]}>
+        <Text style={[styles.subTitle, { color: C.sub, flex: 1 }]} numberOfLines={1}>
+          {dateString} • {timeString} • {filteredItems.length} items
+          {trimmedQuery.length > 0 && trimmedQuery.length < 3
+            ? ' • Type 3+ letters to search'
+            : ''}
+          {triggeredAlerts.length > 0 ? ` • ${triggeredAlerts.length} Alert Hit` : ''}
+        </Text>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={runSync}
-            style={[styles.refreshBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
-          >
-            <Text style={[styles.refreshTxt, { color: C.accent }]}>
-              {syncing ? '↻ Syncing...' : '↻ Sync'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={runSync}
+          style={[styles.refreshBtn, { backgroundColor: C.accentSoft, borderColor: C.accent }]}
+        >
+          <Text style={[styles.refreshTxt, { color: C.accent }]}>
+            {syncing ? '↻ Syncing...' : '↻ Sync'}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
       <View style={[styles.searchBoxWrap, { backgroundColor: C.bg }]}>
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search commodity, mandi, FOB, LME, or category..."
+          placeholder="Type 3+ letters to search commodity, mandi, or port..."
           placeholderTextColor={C.sub}
           style={[
             styles.searchInput,
@@ -660,40 +588,6 @@ export default function MarketPulseScreen({
         </TouchableOpacity>
       </View>
 
-      <View style={styles.catBar}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.catContent}
-        >
-          {CATEGORIES.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <TouchableOpacity
-                key={cat}
-                activeOpacity={0.85}
-                onPress={() => setSelectedCategory(cat)}
-                style={[
-                  styles.catPill,
-                  { backgroundColor: C.card, borderColor: C.border },
-                  active && { backgroundColor: C.accentSoft, borderColor: C.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.catTxt,
-                    { color: active ? C.accent : C.sub },
-                    active && { fontWeight: '800' },
-                  ]}
-                >
-                  {cat}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-      </View>
-
       <ScrollView
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
@@ -746,7 +640,7 @@ export default function MarketPulseScreen({
               <View style={styles.cardTopRow}>
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={[styles.catMeta, { color: C.accent }]}>
-                    {row.category.toUpperCase()} • {row.statusTag}
+                    {String(row.category || 'COMMODITY').toUpperCase()} • {row.statusTag}
                   </Text>
                   <Text style={[styles.commodityName, { color: C.text }]}>{row.name}</Text>
                   <Text style={[styles.marketName, { color: C.sub }]}>
@@ -798,7 +692,7 @@ export default function MarketPulseScreen({
                   activeOpacity={0.8}
                   onPress={() => setDetailItem(row)}
                 >
-                  <Text style={[styles.linkAction, { color: C.accent }]}>Details & Chart ›</Text>
+                  <Text style={[styles.linkAction, { color: C.accent }]}>Analysis ›</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -833,47 +727,42 @@ export default function MarketPulseScreen({
         {filteredItems.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: C.card, borderColor: C.border }]}>
             <Text style={[styles.emptyTxt, { color: C.sub }]}>
-              {marketScope === 'watch'
-                ? 'Watchlist is empty. Tap ☆ Watch on any commodity card.'
-                : marketScope === 'alerts'
-                  ? 'No active alerts yet. Tap 🔔 Alert on any commodity card.'
-                  : 'No commodities match the current filter.'}
+              {isSearchActive
+                ? `No matching commodities found for "${query.trim()}".`
+                : marketScope === 'watch'
+                  ? 'Watchlist is empty. Tap ☆ Watch on any commodity card.'
+                  : marketScope === 'alerts'
+                    ? 'No active alerts yet. Tap 🔔 Alert on any commodity card.'
+                    : 'No commodities available.'}
             </Text>
           </View>
         ) : null}
       </ScrollView>
 
-      {/* Details / Full Analysis Modal */}
       <Modal visible={!!detailItem} animationType="slide">
-        {MarketAnalysisScreen ? (
-          <MarketAnalysisScreen
-            item={detailItem}
-            theme={theme}
-            isDark={isDark}
-            onClose={() => setDetailItem(null)}
-            onOpenShare={(target) => {
-              setDetailItem(null);
-              setShareTarget(target);
-            }}
-            onOpenAlert={(target) => {
-              setDetailItem(null);
-              openAlertModal(target);
-            }}
-          />
-        ) : null}
+        <MarketAnalysisScreen
+          item={detailItem}
+          theme={theme}
+          isDark={isDark}
+          onClose={() => setDetailItem(null)}
+          onOpenShare={(target) => {
+            setDetailItem(null);
+            setShareTarget(target);
+          }}
+          onOpenAlert={(target) => {
+            setDetailItem(null);
+            openAlertModal(target);
+          }}
+        />
       </Modal>
 
-      {/* Market Watch Share Card Modal */}
-      {MarketShareCardModal ? (
-        <MarketShareCardModal
-          visible={!!shareTarget}
-          item={shareTarget}
-          onClose={() => setShareTarget(null)}
-          onOpenFullReport={(target) => setDetailItem(target)}
-        />
-      ) : null}
+      <MarketShareCardModal
+        visible={!!shareTarget}
+        item={shareTarget}
+        onClose={() => setShareTarget(null)}
+        onOpenFullReport={(target) => setDetailItem(target)}
+      />
 
-      {/* Alert Modal */}
       <Modal visible={!!alertTarget} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { backgroundColor: C.card, borderColor: C.border }]}>
@@ -947,23 +836,22 @@ export default function MarketPulseScreen({
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  topBar: {
+  statusStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     gap: 8,
   },
-  title: { fontSize: 17, fontWeight: '900' },
-  subTitle: { fontSize: 11, marginTop: 2, fontWeight: '600' },
+  subTitle: { fontSize: 11, fontWeight: '600' },
   refreshBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 10,
     borderWidth: 1,
   },
-  refreshTxt: { fontSize: 12, fontWeight: '800' },
+  refreshTxt: { fontSize: 11.5, fontWeight: '800' },
   searchBoxWrap: {
     paddingHorizontal: 14,
     paddingTop: 10,
@@ -988,6 +876,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 14,
     paddingTop: 8,
+    paddingBottom: 6,
     gap: 6,
   },
   scopeBtn: {
@@ -1008,23 +897,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '800',
   },
-  catBar: {
-    minHeight: 46,
-    justifyContent: 'center',
-  },
-  catContent: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    gap: 8,
-    alignItems: 'center',
-  },
-  catPill: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    borderWidth: 1,
-  },
-  catTxt: { fontSize: 12, fontWeight: '700' },
   listContent: {
     paddingHorizontal: 14,
     paddingTop: 4,
@@ -1119,7 +991,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   linkAction: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '800',
   },
   actionTxt: {
