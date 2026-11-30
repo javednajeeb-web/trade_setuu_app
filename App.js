@@ -29,6 +29,21 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
+let TradeSetuuHeader = null;
+try {
+  // eslint-disable-next-line global-require
+  const mod = require('./src/src/components/TradeSetuuHeader');
+  TradeSetuuHeader = mod?.default || mod;
+} catch (e1) {
+  try {
+    // eslint-disable-next-line global-require
+    const mod = require('./src/components/TradeSetuuHeader');
+    TradeSetuuHeader = mod?.default || mod;
+  } catch (e2) {
+    TradeSetuuHeader = null;
+  }
+}
+
 const TS_LOGO = require('./1795099375380.png');
 
 const FALLBACK_DARK = {
@@ -285,7 +300,11 @@ function isRelevantEximArticle(item) {
       hay
     );
 
-  return hasCoreExim || (hasCommodityTrade && hasTradeAction) || (hasTradeAction && /\b(india|global|trade|supply chain|container)\b/i.test(hay));
+  return (
+    hasCoreExim ||
+    (hasCommodityTrade && hasTradeAction) ||
+    (hasTradeAction && /\b(india|global|trade|supply chain|container)\b/i.test(hay))
+  );
 }
 
 const FALLBACK_NEWS = [
@@ -515,7 +534,9 @@ export default function App() {
   };
 
   const shareText = (title, body) =>
-    Share.share({ message: `${stripHtmlTags(title)}\n${stripHtmlTags(body)}\n— Trade SETUU` }).catch(() => {});
+    Share.share({
+      message: `${stripHtmlTags(title)}\n${stripHtmlTags(body)}\n— Trade SETUU`,
+    }).catch(() => {});
 
   const openWA = (phone, msg) =>
     Linking.openURL(
@@ -651,6 +672,112 @@ export default function App() {
     return null;
   };
 
+  const renderUnifiedTopHeader = () => {
+    if (TradeSetuuHeader) {
+      return (
+        <TradeSetuuHeader
+          searchQuery={searchQuery}
+          onChangeSearch={setSearchQuery}
+          onOpenMenu={() => setDrawerOpen(true)}
+          onOpenChat={() => setModal('chat')}
+          unreadChats={2}
+          onOpenNotifications={() => setModal('bell')}
+          unreadNotifs={3}
+          onOpenSettings={() => setShowSettingsScreen(true)}
+          isDark={isDark}
+          theme={themeString}
+        />
+      );
+    }
+
+    return (
+      <View
+        style={[
+          hdr.bar,
+          { backgroundColor: T.bg, borderBottomColor: T.border },
+        ]}
+      >
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setDrawerOpen(true)}
+          style={hdr.brandBtn}
+        >
+          <View
+            style={[
+              hdr.logoRing,
+              { backgroundColor: T.card, borderColor: T.accent },
+            ]}
+          >
+            <Image
+              source={TS_LOGO}
+              style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+            />
+          </View>
+          <View style={hdr.brandTextCol}>
+            <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
+              Trade <Text style={{ color: T.accent }}>SETUU</Text>
+            </Text>
+            <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
+              EXIM & Logistics
+            </Text>
+          </View>
+        </TouchableOpacity>
+
+        <View
+          style={[
+            hdr.searchWrap,
+            { backgroundColor: T.card, borderColor: T.border },
+          ]}
+        >
+          <Text style={hdr.searchIcon}>🔍</Text>
+          <TextInput
+            style={[hdr.searchInput, { color: T.text }]}
+            placeholder="Search rice, maize, ports, FOB..."
+            placeholderTextColor={T.sub}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
+              <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          onPress={() => setModal('chat')}
+        >
+          <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
+          <View style={hdr.badge}>
+            <Text style={hdr.badgeTxt}>2</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          onPress={() => setModal('bell')}
+        >
+          <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
+          <View style={hdr.badge}>
+            <Text style={hdr.badgeTxt}>3</Text>
+          </View>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
+          onPress={() => setShowSettingsScreen(true)}
+        >
+          <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   if (showSplash) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
   }
@@ -744,8 +871,6 @@ export default function App() {
     );
   }
 
-  const showTopGlobalHeader = activeTab !== 'mandi' && activeTab !== 'logistics';
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 }}>
       <StatusBar
@@ -753,113 +878,7 @@ export default function App() {
         backgroundColor={T.bg}
       />
 
-      {showTopGlobalHeader ? (
-        <View
-          style={[
-            hdr.bar,
-            { backgroundColor: T.bg, borderBottomColor: T.border },
-          ]}
-        >
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setDrawerOpen(true)}
-            style={hdr.brandBtn}
-          >
-            <View
-              style={[
-                hdr.logoRing,
-                { backgroundColor: T.card, borderColor: T.accent },
-              ]}
-            >
-              <Image
-                source={TS_LOGO}
-                style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-              />
-            </View>
-            <View style={hdr.brandTextCol}>
-              <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
-                Trade <Text style={{ color: T.accent }}>SETUU</Text>
-              </Text>
-              <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
-                EXIM & Logistics
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <View
-            style={[
-              hdr.searchWrap,
-              { backgroundColor: T.card, borderColor: T.border },
-            ]}
-          >
-            <Text style={hdr.searchIcon}>🔍</Text>
-            <TextInput
-              style={[hdr.searchInput, { color: T.text }]}
-              placeholder="Search rice, maize, ports, FOB..."
-              placeholderTextColor={T.sub}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 ? (
-              <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
-                <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-            onPress={() => setModal('chat')}
-          >
-            <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
-            <View style={hdr.badge}>
-              <Text style={hdr.badgeTxt}>2</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-            onPress={() => setModal('bell')}
-          >
-            <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
-            <View style={hdr.badge}>
-              <Text style={hdr.badgeTxt}>3</Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-            onPress={() => setShowSettingsScreen(true)}
-          >
-            <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <View
-          style={[
-            styles.subScreenTopBar,
-            { backgroundColor: T.card, borderBottomColor: T.border },
-          ]}
-        >
-          <Text style={[styles.subScreenTopTitle, { color: T.text }]}>
-            {activeTab === 'mandi' ? 'Market Pulse' : 'Global Logistics Hub'}
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setShowSettingsScreen(true)}
-            style={[
-              styles.subScreenSettingsBtn,
-              { backgroundColor: T.pill, borderColor: T.border },
-            ]}
-          >
-            <Text style={[styles.subScreenSettingsTxt, { color: T.text }]}>⚙️ Settings</Text>
-          </TouchableOpacity>
-        </View>
-      )}
+      {renderUnifiedTopHeader()}
 
       {activeTab === 'feed' && (
         <HomeScreen
@@ -1372,28 +1391,6 @@ const hdr = StyleSheet.create({
 
 const styles = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  subScreenTopBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-  },
-  subScreenTopTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  subScreenSettingsBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  subScreenSettingsTxt: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
   transWrap: { marginTop: 10 },
   transToggleTxt: { fontSize: 11.5, fontWeight: '800' },
   langChip: {
