@@ -1,5 +1,25 @@
 import React from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+} from 'react-native';
+
+let logoSource = null;
+try {
+  // eslint-disable-next-line global-require
+  logoSource = require('../../../1795099375380.png');
+} catch (e1) {
+  try {
+    // eslint-disable-next-line global-require
+    logoSource = require('../../../../1795099375380.png');
+  } catch (e2) {
+    logoSource = null;
+  }
+}
 
 export default function TradeSetuuHeader({
   searchQuery = '',
@@ -12,31 +32,99 @@ export default function TradeSetuuHeader({
   onOpenNotifications,
   unreadNotifs = 3,
   onOpenSettings,
+  isDark = true,
+  theme,
 }) {
-  const renderLogo = () => (
-    <View style={styles.logoCircle}>
-<Image
-  source={require('../../../1795099375380.png')}
-  style={styles.logoImage}
-  resizeMode="contain"
-/>
+  const darkMode = typeof isDark === 'boolean' ? isDark : theme !== 'light';
 
+  const palette = darkMode
+    ? {
+        headerBg: '#0D1B2A',
+        border: '#1E293B',
+        logoBg: '#09131E',
+        logoBorder: 'rgba(20, 184, 166, 0.35)',
+        searchBg: '#16263A',
+        searchBorder: '#253952',
+        text: '#FFFFFF',
+        placeholder: '#94A3B8',
+        btnBg: 'rgba(255,255,255,0.07)',
+        backTxt: '#C9B89A',
+        badgeBg: '#0D9488',
+      }
+    : {
+        headerBg: '#F2F4F7',
+        border: '#C3CCD5',
+        logoBg: '#E4E8EC',
+        logoBorder: 'rgba(15, 138, 128, 0.45)',
+        searchBg: '#FFFFFF',
+        searchBorder: '#C3CCD5',
+        text: '#1F2933',
+        placeholder: '#52606D',
+        btnBg: 'rgba(15, 23, 42, 0.06)',
+        backTxt: '#0F8A80',
+        badgeBg: '#0F8A80',
+      };
+
+  const renderLogo = () => (
+    <View
+      style={[
+        styles.logoCircle,
+        {
+          backgroundColor: palette.logoBg,
+          borderColor: palette.logoBorder,
+        },
+      ]}
+    >
+      {logoSource ? (
+        <Image
+          source={logoSource}
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
+      ) : (
+        <Text style={[styles.logoFallbackTxt, { color: palette.text }]}>
+          TS
+        </Text>
+      )}
     </View>
   );
 
   if (onBack) {
     return (
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={onBack}>
-          <Text style={styles.backTxt}>← Back</Text>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: palette.headerBg,
+            borderBottomColor: palette.border,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.backBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onBack}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.backTxt, { color: palette.backTxt }]}>
+            ← Back
+          </Text>
         </TouchableOpacity>
+
         <View style={styles.subCenter}>
           {renderLogo()}
-          <Text style={styles.subTitle} numberOfLines={1}>
+          <Text
+            style={[styles.subTitle, { color: palette.text }]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={onOpenSettings}>
+
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenSettings}
+          activeOpacity={0.8}
+        >
           <Text style={styles.iconTxt}>⚙️</Text>
         </TouchableOpacity>
       </View>
@@ -44,42 +132,70 @@ export default function TradeSetuuHeader({
   }
 
   return (
-    <View style={styles.header}>
+    <View
+      style={[
+        styles.header,
+        {
+          backgroundColor: palette.headerBg,
+          borderBottomColor: palette.border,
+        },
+      ]}
+    >
       <TouchableOpacity onPress={onOpenMenu} activeOpacity={0.8}>
         {renderLogo()}
       </TouchableOpacity>
 
-      <View style={styles.searchBox}>
+      <View
+        style={[
+          styles.searchBox,
+          {
+            backgroundColor: palette.searchBg,
+            borderColor: palette.searchBorder,
+          },
+        ]}
+      >
         <Text style={styles.searchIcon}>🔍</Text>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { color: palette.text }]}
           placeholder="Search products, ports, RFQs..."
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor={palette.placeholder}
           value={searchQuery}
           onChangeText={onChangeSearch}
         />
       </View>
 
       <View style={styles.rightActions}>
-        <TouchableOpacity style={styles.iconBtn} onPress={onOpenChat}>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenChat}
+          activeOpacity={0.8}
+        >
           <Text style={styles.iconTxt}>💬</Text>
           {unreadChats > 0 && (
-            <View style={styles.badge}>
+            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
               <Text style={styles.badgeTxt}>{unreadChats}</Text>
             </View>
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.iconBtn} onPress={onOpenNotifications}>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenNotifications}
+          activeOpacity={0.8}
+        >
           <Text style={styles.iconTxt}>🔔</Text>
           {unreadNotifs > 0 && (
-            <View style={styles.badge}>
+            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
               <Text style={styles.badgeTxt}>{unreadNotifs}</Text>
             </View>
           )}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.iconBtn} onPress={onOpenSettings}>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenSettings}
+          activeOpacity={0.8}
+        >
           <Text style={styles.iconTxt}>⚙️</Text>
         </TouchableOpacity>
       </View>
@@ -111,6 +227,10 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 38,
     height: 38,
+  },
+  logoFallbackTxt: {
+    fontSize: 12,
+    fontWeight: '900',
   },
   searchBox: {
     flex: 1,
