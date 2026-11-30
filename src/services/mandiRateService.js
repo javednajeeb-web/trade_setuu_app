@@ -1,4 +1,4 @@
-// src/services/mandi/rate.service.js
+// src/services/mandiRatesService.js
 
 export const DATA_GOV_API_KEY =
   '579b464db66ec23bdd00000126e3ad53d0e049c374bb6bbccfee0b03';
@@ -157,8 +157,13 @@ export async function fetchAgmarknetMandis({
         if (!commodity || !modalPrice) return null;
 
         const ratePerQtl = Math.round(modalPrice);
-        const minPrice = parsePriceNumber(rec.min_price ?? rec.Min_Price);
-        const baseForDelta = minPrice ? Math.round(minPrice) : ratePerQtl;
+        const minNum = parsePriceNumber(rec.min_price ?? rec.Min_Price);
+        const maxNum = parsePriceNumber(rec.max_price ?? rec.Max_Price);
+        const minRate = minNum ? Math.round(minNum) : Math.round(ratePerQtl * 0.97);
+        const maxRate = maxNum ? Math.round(maxNum) : Math.round(ratePerQtl * 1.02);
+        const avgRate = Math.round((minRate + maxRate) / 2);
+
+        const baseForDelta = minNum ? Math.round(minNum) : ratePerQtl;
         const delta = ratePerQtl - baseForDelta;
         const pct =
           baseForDelta > 0
@@ -178,6 +183,10 @@ export async function fetchAgmarknetMandis({
           category,
           unit: '₹ / Qtl',
           currentRate: ratePerQtl,
+          minRate,
+          maxRate,
+          avgRate,
+          arrivalDate,
           delta,
           pct,
           mode: 'Live',
