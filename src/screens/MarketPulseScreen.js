@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { fetchAgmarknetMandis } from '../services/mandiRateService';
 import MarketAnalysisScreen from './MarketAnalysisScreen';
-import MarketShareCardModal from '../components/MarketShareCardModal';
+import MarketShareCardModal from '../../src/src/components/MarketShareCardModal';
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
