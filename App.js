@@ -64,17 +64,9 @@ try {
 }
 
 let ConnectHomeScreen = null;
-try {
-  const m = require('./src/features/connect/screens/ConnectHomeScreen');
-  ConnectHomeScreen = m?.default || m || null;
-} catch (e) {
-  try {
-    const m2 = require('./src/src/features/connect/screens/ConnectHomeScreen');
-    ConnectHomeScreen = m2?.default || m2 || null;
-  } catch (e2) {
-    logDiagnostic('error', 'ConnectHomeScreen', 'Failed to load ConnectHomeScreen', e2);
-  }
-}
+const mConnect = require('./src/src/features/connect/screens/ConnectHomeScreen');
+ConnectHomeScreen = mConnect?.default || mConnect || null;
+
 
 let NotificationsScreen = null;
 try {
