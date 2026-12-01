@@ -1,6 +1,17 @@
 // src/features/notifications/services/notificationService.js
 
-import { supabase } from '../../../lib/supabase';
+let supabase = null;
+try {
+  const sbMod = require('../../../lib/supabase');
+  supabase = sbMod?.supabase || null;
+} catch (e) {
+  try {
+    const sbModAlt = require('../../../../lib/supabase');
+    supabase = sbModAlt?.supabase || null;
+  } catch (e2) {
+    supabase = null;
+  }
+}
 
 export const NOTIFICATION_TYPES = {
   MESSAGES: 'messages',
@@ -57,12 +68,12 @@ export const DEFAULT_NOTIFICATION_PREFS = {
   trade_updates: true,
   market_alerts: true,
   network: true,
-  pushEnabled: false, // Ready for next phase without UI rebuild
+  pushEnabled: false,
 };
 
 export async function fetchNotificationsSafe() {
   try {
-    if (!supabase) {
+    if (!supabase || typeof supabase.from !== 'function') {
       return { items: DEMO_NOTIFICATIONS, source: 'demo' };
     }
 
@@ -78,7 +89,6 @@ export async function fetchNotificationsSafe() {
 
     return { items: data, source: 'supabase' };
   } catch (e) {
-    return { items: DEMO_NOTIFICATIONS, source: 'demo' }
-      ;
+    return { items: DEMO_NOTIFICATIONS, source: 'demo' };
   }
 }
