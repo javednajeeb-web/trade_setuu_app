@@ -1,16 +1,3 @@
-let supabase = null;
-try {
-  const sbMod = require('../../../../lib/supabase');
-  supabase = sbMod?.supabase || null;
-} catch (e) {
-  try {
-    const sbModAlt = require('../../../lib/supabase');
-    supabase = sbModAlt?.supabase || null;
-  } catch (e2) {
-    supabase = null;
-  }
-}
-
 export const DELIVERY_STATUS = {
   PENDING: 'pending',
   SENT: 'sent',
@@ -66,7 +53,8 @@ export const INITIAL_DEMO_MESSAGES = {
       id: 'm-101',
       sender: 'them',
       text: 'Hello, we need 500 MT Yellow Maize (Moisture <14%, Aflatoxin <20ppb) for Port Klang.',
-      translatedText: 'Hello, we need 500 MT Yellow Maize (Moisture <14%, Aflatoxin <20ppb) for Port Klang.',
+      translatedText:
+        'Hello, we need 500 MT Yellow Maize (Moisture <14%, Aflatoxin <20ppb) for Port Klang.',
       timeLabel: '10:15 AM',
       status: DELIVERY_STATUS.SEEN,
     },
@@ -102,48 +90,13 @@ export const INITIAL_DEMO_MESSAGES = {
 };
 
 export async function fetchConversationsSafe() {
-  try {
-    if (!supabase || typeof supabase.from !== 'function') {
-      return { conversations: DEMO_CONVERSATIONS, source: 'demo' };
-    }
-
-    const { data, error } = await supabase
-      .from('conversations')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(50);
-
-    if (error || !Array.isArray(data) || data.length === 0) {
-      return { conversations: DEMO_CONVERSATIONS, source: 'demo' };
-    }
-
-    return { conversations: data, source: 'supabase' };
-  } catch (e) {
-    return { conversations: DEMO_CONVERSATIONS, source: 'demo' };
-  }
+  return { conversations: DEMO_CONVERSATIONS, source: 'demo' };
 }
 
-export async function sendMessageSafe({ conversationId, text, isDemo = false }) {
+export async function sendMessageSafe({ conversationId, text }) {
   const cleanText = String(text || '').trim();
   if (!conversationId || !cleanText) {
     return { ok: false, error: 'EMPTY_MESSAGE' };
   }
-
-  if (isDemo || !supabase || typeof supabase.from !== 'function') {
-    return { ok: true, mode: 'demo_local' };
-  }
-
-  try {
-    const { error } = await supabase.from('messages').insert({
-      conversation_id: conversationId,
-      body: cleanText,
-      created_at: new Date().toISOString(),
-    });
-    if (error) {
-      return { ok: false, error: error.message || 'INSERT_FAILED' };
-    }
-    return { ok: true, mode: 'supabase' };
-  } catch (e) {
-    return { ok: false, error: 'NETWORK_ERROR' };
-  }
+  return { ok: true, mode: 'local' };
 }
