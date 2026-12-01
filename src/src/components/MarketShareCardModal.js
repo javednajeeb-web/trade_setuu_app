@@ -14,6 +14,9 @@ import {
   Alert,
   Image,
 } from 'react-native';
+import * as FileSystem from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
+import * as Clipboard from 'expo-clipboard';
 
 const WHATSAPP_NUMBER = '+91 9340532672';
 
@@ -42,6 +45,31 @@ function getFormattedDate(lang = 'hi') {
   }
 }
 
+async function prepareShareableImageUri(modeKey) {
+  const sourceModule = CARD_IMAGES[modeKey] || CARD_IMAGES.quick;
+  const resolved = Image.resolveAssetSource(sourceModule);
+  const remoteOrAssetUri = resolved?.uri;
+  if (!remoteOrAssetUri) {
+    throw new Error('ASSET_URI_NOT_FOUND');
+  }
+
+  if (remoteOrAssetUri.startsWith('file://')) {
+    return remoteOrAssetUri;
+  }
+
+  const baseDir = FileSystem.cacheDirectory;
+  if (!baseDir) {
+    throw new Error('NO_CACHE_DIRECTORY');
+  }
+
+  const targetUri = `${baseDir}tradesetuu_${modeKey}.png`;
+  const downloadRes = await FileSystem.downloadAsync(remoteOrAssetUri, targetUri);
+  if (!downloadRes?.uri) {
+    throw new Error('DOWNLOAD_FAILED');
+  }
+  return downloadRes.uri;
+}
+
 export default function MarketShareCardModal({
   visible,
   item,
@@ -50,6 +78,7 @@ export default function MarketShareCardModal({
 }) {
   const [shareMode, setShareMode] = useState('quick'); // 'quick' | 'bulletin' | 'full'
   const [lang, setLang] = useState('hi'); // 'hi' | 'en'
+  const [sharingImage, setSharingImage] = useState(false);
 
   const reportData = useMemo(() => {
     if (!item) return null;
@@ -274,20 +303,7 @@ export default function MarketShareCardModal({
     ].join('\n');
 
     return {
-      rate,
-      delta,
-      pct,
-      isUp,
-      sign,
-      unit,
-      minRate,
-      maxRate,
-      avgRate,
-      arrival: lang === 'hi' ? arrival : arrivalEn,
-      market,
-      name,
       category,
-      outlook: lang === 'hi' ? outlookHi : outlookEn,
       drafts: {
         quick: lang === 'hi' ? quickHi : quickEn,
         bulletin: lang === 'hi' ? bulletinHi : bulletinEn,
@@ -301,27 +317,51 @@ export default function MarketShareCardModal({
   const activeDraft = reportData.drafts[shareMode] || reportData.drafts.quick;
   const activeInfographic = CARD_IMAGES[shareMode] || CARD_IMAGES.quick;
 
-  const handleSystemShare = () => {
-    Share.share({ message: activeDraft }).catch(() => {});
+  const handleCopyDraft = async () => {
+    try {
+      await Clipboard.setStringAsync(activeDraft);
+      Alert.alert(
+        lang === 'hi' ? 'ड्राफ्ट कॉपी हो गया' : 'Draft Copied',
+        lang === 'hi'
+          ? 'टेक्स्ट ड्राफ्ट क्लिपबोर्ड में कॉपी हो गया है। अब आप इमेज शेयर करके इसे WhatsApp में पेस्ट कर सकते हैं।'
+          : 'Text draft copied to clipboard. You can share the image and paste the draft in WhatsApp.'
+      );
+    } catch (e) {
+      Share.share({ message: activeDraft }).catch(() => {});
+    }
   };
 
-  const handleChannelShare = async (channel) => {
-    const encoded = encodeURIComponent(activeDraft);
-    const urlMap = {
-      whatsapp: `https://wa.me/?text=${encoded}`,
-      x: `https://twitter.com/intent/tweet?text=${encoded}`,
-    };
-    const targetUrl = urlMap[channel];
-    if (!targetUrl) {
-      handleSystemShare();
-      return;
-    }
+  const handleShareImageFile = async () => {
+    if (sharingImage) return;
+    setSharingImage(true);
     try {
-      await Linking.openURL(targetUrl);
-    } catch (e) {
-      Alert.alert('Share', 'Opening share menu...');
-      handleSystemShare();
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        await Share.share({ message: activeDraft });
+        return;
+      }
+
+      try {
+        await Clipboard.setStringAsync(activeDraft);
+      } catch (e) {}
+
+      const localUri = await prepareShareableImageUri(shareMode);
+      await Sharing.shareAsync(localUri, {
+        mimeType: 'image/png',
+        dialogTitle:
+          lang === 'hi'
+            ? 'Trade SETUU इन्फोग्राफिक शेयर करें'
+            : 'Share Trade SETUU Infographic',
+      });
+    } catch (err) {
+      Share.share({ message: activeDraft }).catch(() => {});
+    } finally {
+      setSharingImage(false);
     }
+  };
+
+  const handleShareTextOnly = () => {
+    Share.share({ message: activeDraft }).catch(() => {});
   };
 
   const handleEarlyAccessWhatsApp = () => {
@@ -337,7 +377,6 @@ export default function MarketShareCardModal({
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <SafeAreaView style={styles.backdrop}>
-        {/* Top Bar */}
         <View style={styles.topBar}>
           <View>
             <Text style={styles.brandTitle}>
@@ -367,7 +406,6 @@ export default function MarketShareCardModal({
           </View>
         </View>
 
-        {/* 3 Share Format Tabs: Quick Card | Daily Bulletin | Full Report */}
         <View style={styles.modeTabsRow}>
           {[
             { id: 'quick', label: 'Quick Card' },
@@ -390,7 +428,6 @@ export default function MarketShareCardModal({
         </View>
 
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {/* Infographic Image Preview */}
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>
               {lang === 'hi' ? 'इन्फोग्राफिक कार्ड प्रीव्यू' : 'Infographic Card Preview'}
@@ -401,7 +438,6 @@ export default function MarketShareCardModal({
               resizeMode="contain"
             />
 
-            {/* Unified Branded Footer */}
             <View style={styles.unifiedFooter}>
               <Text style={styles.footerBrandTitle}>
                 TRADE <Text style={{ color: '#14C8B8' }}>SETUU</Text> • Global Trade & Logistics Ecosystem
@@ -431,33 +467,45 @@ export default function MarketShareCardModal({
             </View>
           </View>
 
-          {/* Draft Preview Box */}
           <View style={styles.draftPreviewBox}>
-            <Text style={styles.draftHeaderTxt}>
-              {lang === 'hi'
-                ? 'WhatsApp / Share ड्राफ्ट (इमेज के साथ भेजने के लिए)'
-                : 'WhatsApp / Share Draft'}
-            </Text>
+            <View style={styles.draftTopRow}>
+              <Text style={styles.draftHeaderTxt}>
+                {lang === 'hi'
+                  ? 'WhatsApp / Share ड्राफ्ट'
+                  : 'WhatsApp / Share Draft'}
+              </Text>
+              <TouchableOpacity onPress={handleCopyDraft} style={styles.copyChip}>
+                <Text style={styles.copyChipTxt}>
+                  {lang === 'hi' ? 'ड्राफ्ट कॉपी करें' : 'Copy Draft'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             <Text style={styles.draftBodyTxt}>{activeDraft}</Text>
           </View>
 
-          {/* Action Buttons */}
           <View style={styles.actionRow}>
             <TouchableOpacity
-              onPress={() => handleChannelShare('whatsapp')}
+              onPress={handleShareImageFile}
+              disabled={sharingImage}
               style={[styles.primaryShareBtn, { backgroundColor: '#16A34A' }]}
             >
               <Text style={styles.primaryShareTxt}>
-                {lang === 'hi' ? 'WhatsApp पर शेयर करें' : 'Share on WhatsApp'}
+                {sharingImage
+                  ? lang === 'hi'
+                    ? 'तैयार हो रहा है...'
+                    : 'Preparing...'
+                  : lang === 'hi'
+                    ? 'इमेज शेयर करें'
+                    : 'Share Image'}
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              onPress={handleSystemShare}
+              onPress={handleShareTextOnly}
               style={[styles.primaryShareBtn, { backgroundColor: '#14C8B8' }]}
             >
               <Text style={[styles.primaryShareTxt, { color: '#061318' }]}>
-                {lang === 'hi' ? 'अन्य ऐप्स / कॉपी ↗' : 'More / Copy ↗'}
+                {lang === 'hi' ? 'टेक्स्ट शेयर करें ↗' : 'Share Text ↗'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -588,7 +636,22 @@ const styles = StyleSheet.create({
     padding: 12,
     marginTop: 14,
   },
-  draftHeaderTxt: { color: '#14C8B8', fontSize: 11.5, fontWeight: '900', marginBottom: 6 },
+  draftTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  draftHeaderTxt: { color: '#14C8B8', fontSize: 11.5, fontWeight: '900' },
+  copyChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 7,
+    backgroundColor: '#142836',
+    borderWidth: 1,
+    borderColor: '#234257',
+  },
+  copyChipTxt: { color: '#EBF3F7', fontSize: 10.5, fontWeight: '800' },
   draftBodyTxt: { color: '#C2D3DE', fontSize: 11.5, lineHeight: 17 },
 
   actionRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
