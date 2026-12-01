@@ -81,15 +81,10 @@ try {
   }
 }
 
-let SetuAiCopilotScreen = null;
-let SetuAiFloatingTrigger = null;
-try {
-  const aiMod = require('./src/screens/SetuAiCopilotScreen');
-  SetuAiCopilotScreen = aiMod?.default || null;
-  SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
-} catch (e) {
-  logDiagnostic('error', 'SetuAiCopilotScreen', 'Failed to load SetuAiCopilotScreen', e);
-}
+const aiMod = require('./src/screens/SetuAiCopilotScreen');
+const SetuAiCopilotScreen = aiMod?.default || null;
+const SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
+
 
 let MemoryEngineModule = null;
 try {
