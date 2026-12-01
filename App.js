@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -29,25 +29,85 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
-let ConnectHomeScreen = null;
-try {
-  const m = require('./src/features/connect/screens/ConnectHomeScreen');
-  ConnectHomeScreen = m?.default || m || null;
-} catch (e) {}
+const DIAGNOSTIC_LOGS = [];
+function logDiagnostic(level, source, detail, err = null) {
+  const entry = {
+    ts: new Date().toISOString(),
+    level,
+    source,
+    detail,
+    error: err ? String(err?.message || err) : null,
+  };
+  DIAGNOSTIC_LOGS.push(entry);
+  if (DIAGNOSTIC_LOGS.length > 100) DIAGNOSTIC_LOGS.shift();
+  try {
+    if (level === 'error') {
+      console.error(`[TradeSETUU:${source}] ${detail}`, err || '');
+    } else {
+      console.warn(`[TradeSETUU:${source}] ${detail}`, err || '');
+    }
+  } catch (e) {}
+}
 
-let NotificationsScreen = null;
-try {
-  const m = require('./src/features/notifications/screens/NotificationsScreen');
-  NotificationsScreen = m?.default || m || null;
-} catch (e) {}
+function safeDefaultRequire(paths = [], label = 'Module') {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod?.default) return mod.default;
+      if (mod) return mod;
+    } catch (e) {
+      logDiagnostic('warn', label, `Import attempt failed for ${p}`, e);
+    }
+  }
+  logDiagnostic('error', label, `All import paths failed for ${label}`);
+  return null;
+}
 
-let SetuAiCopilotScreen = null;
-let SetuAiFloatingTrigger = null;
-try {
-  const aiMod = require('./src/screens/SetuAiCopilotScreen');
-  SetuAiCopilotScreen = aiMod?.default || null;
-  SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
-} catch (e) {}
+function safeModuleRequire(paths = [], label = 'Module') {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod) return mod;
+    } catch (e) {
+      logDiagnostic('warn', label, `Module require failed for ${p}`, e);
+    }
+  }
+  logDiagnostic('error', label, `Module unavailable: ${label}`);
+  return null;
+}
+
+const ConnectHomeScreen = safeDefaultRequire(
+  [
+    './src/features/connect/screens/ConnectHomeScreen',
+    './src/src/features/connect/screens/ConnectHomeScreen',
+  ],
+  'ConnectHomeScreen'
+);
+
+const NotificationsScreen = safeDefaultRequire(
+  [
+    './src/features/notifications/screens/NotificationsScreen',
+    './src/src/features/notifications/screens/NotificationsScreen',
+  ],
+  'NotificationsScreen'
+);
+
+const AiCopilotModule = safeModuleRequire(
+  ['./src/screens/SetuAiCopilotScreen'],
+  'SetuAiCopilotScreen'
+);
+const SetuAiCopilotScreen = AiCopilotModule?.default || null;
+const SetuAiFloatingTrigger = AiCopilotModule?.SetuAiFloatingTrigger || null;
+
+const MemoryEngineModule = safeModuleRequire(
+  ['./src/features/ai_memory/services/setuMemoryEngine'],
+  'setuMemoryEngine'
+);
+
+const FileSystemModule = safeModuleRequire(
+  ['expo-file-system'],
+  'expo-file-system'
+);
 
 const TS_LOGO = require('./1795099375380.png');
 
@@ -76,6 +136,85 @@ const FALLBACK_LIGHT = {
   gold: '#9C855C',
   dockBg: '#DCE1E6',
 };
+
+class ModuleErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      hasError: false,
+      errorMessage: '',
+      retryCount: 0,
+    };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: String(error?.message || error || 'Unexpected runtime error'),
+    };
+  }
+
+  componentDidCatch(error, info) {
+    const label = this.props.label || 'ModuleErrorBoundary';
+    logDiagnostic('error', label, info?.componentStack || 'Component crash caught', error);
+    if (typeof this.props.onError === 'function') {
+      try {
+        this.props.onError(error, info);
+      } catch (cbErr) {
+        logDiagnostic('warn', label, 'onError callback failed', cbErr);
+      }
+    }
+  }
+
+  handleRetry = () => {
+    const nextRetry = this.state.retryCount + 1;
+    logDiagnostic('warn', this.props.label || 'Module', `Retry #${nextRetry} triggered`);
+    if (typeof this.props.onRetry === 'function') {
+      try {
+        this.props.onRetry(nextRetry);
+      } catch (e) {}
+    }
+    this.setState({
+      hasError: false,
+      errorMessage: '',
+      retryCount: nextRetry,
+    });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      if (typeof this.props.renderFallback === 'function') {
+        return this.props.renderFallback({
+          errorMessage: this.state.errorMessage,
+          retryCount: this.state.retryCount,
+          onRetry: this.handleRetry,
+        });
+      }
+      if (this.props.fallback !== undefined) {
+        return this.props.fallback;
+      }
+      return (
+        <View style={errStyles.box}>
+          <Text style={errStyles.title}>
+            {this.props.label || 'Module'} temporary issue
+          </Text>
+          <Text style={errStyles.msg} numberOfLines={3}>
+            {this.state.errorMessage}
+          </Text>
+          <TouchableOpacity style={errStyles.btn} onPress={this.handleRetry}>
+            <Text style={errStyles.btnTxt}>Retry</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <React.Fragment key={`${this.props.label || 'mod'}-${this.state.retryCount}`}>
+        {this.props.children}
+      </React.Fragment>
+    );
+  }
+}
 
 function stripHtmlTags(str = '') {
   return String(str || '')
@@ -124,6 +263,7 @@ function resolveThemeTokens(themeMode, systemScheme) {
       dockBg: raw.dockBg || base.dockBg,
     };
   } catch (e) {
+    logDiagnostic('warn', 'ThemeResolver', 'Fell back to default theme tokens', e);
     return {
       isDark: true,
       themeString: 'dark',
@@ -407,7 +547,43 @@ const INITIAL_FEED = [
   },
 ];
 
-export default function App() {
+const MEMORY_FILE_URI =
+  FileSystemModule?.documentDirectory
+    ? `${FileSystemModule.documentDirectory}tradesetuu_ai_memory_v1.json`
+    : null;
+
+async function loadPersistedMemorySafe() {
+  if (!MEMORY_FILE_URI || typeof FileSystemModule?.getInfoAsync !== 'function') {
+    return null;
+  }
+  try {
+    const info = await FileSystemModule.getInfoAsync(MEMORY_FILE_URI);
+    if (!info?.exists) return null;
+    const raw = await FileSystemModule.readAsStringAsync(MEMORY_FILE_URI);
+    return JSON.parse(raw);
+  } catch (e) {
+    logDiagnostic('warn', 'MemoryPersistence', 'Failed reading persisted memory', e);
+    return null;
+  }
+}
+
+async function savePersistedMemorySafe(memoryObj) {
+  if (!MEMORY_FILE_URI || typeof FileSystemModule?.writeAsStringAsync !== 'function') {
+    return false;
+  }
+  try {
+    await FileSystemModule.writeAsStringAsync(
+      MEMORY_FILE_URI,
+      JSON.stringify(memoryObj || {})
+    );
+    return true;
+  } catch (e) {
+    logDiagnostic('warn', 'MemoryPersistence', 'Failed writing persisted memory', e);
+    return false;
+  }
+}
+
+function TradeSetuuMainApp() {
   const systemScheme = useColorScheme();
   const [showSplash, setShowSplash] = useState(true);
   const [themeMode, setThemeMode] = useState('Dark');
@@ -433,6 +609,22 @@ export default function App() {
   const [showNotificationsScreen, setShowNotificationsScreen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotFloating, setCopilotFloating] = useState(true);
+  const [draftPreviewText, setDraftPreviewText] = useState('');
+
+  // Universal Memory State
+  const [appMemory, setAppMemory] = useState(() => ({
+    ...(MemoryEngineModule?.INITIAL_UNIVERSAL_MEMORY || {
+      profile: {
+        preferredLanguage: 'hi-en',
+        commodities: ['Rice', 'Maize'],
+        frequentTerms: ['FOB', 'CIF', 'Port Details', 'Payment Terms'],
+      },
+      activity: { topModules: ['feed'], lastActiveModule: 'feed' },
+      conversations: {},
+      contexts: {},
+      consent: { termsAgreed: false, contextAccessMode: 'prompt', learningEnabled: true },
+    }),
+  }));
 
   // Translation state per item id
   const [translations, setTranslations] = useState({});
@@ -467,44 +659,79 @@ export default function App() {
   const T = resolveThemeTokens(themeMode, systemScheme);
   const { isDark, themeString } = T;
 
+  useEffect(() => {
+    let mounted = true;
+    loadPersistedMemorySafe().then((saved) => {
+      if (!mounted || !saved || typeof saved !== 'object') return;
+      setAppMemory((prev) => ({
+        ...prev,
+        ...saved,
+        profile: { ...(prev.profile || {}), ...(saved.profile || {}) },
+        activity: { ...(prev.activity || {}), ...(saved.activity || {}) },
+        conversations: { ...(prev.conversations || {}), ...(saved.conversations || {}) },
+        contexts: { ...(prev.contexts || {}), ...(saved.contexts || {}) },
+        consent: { ...(prev.consent || {}), ...(saved.consent || {}) },
+      }));
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    savePersistedMemorySafe(appMemory);
+  }, [appMemory]);
+
   const currentAiContext = useMemo(() => {
+    let baseCtx;
     if (showConnectScreen) {
-      return {
+      baseCtx = {
         entityKey: 'module:connect',
         screenName: 'Connect',
         title: 'Trade SETUU Connect',
         summary: 'Active trade & logistics messaging desk',
       };
-    }
-    if (showNotificationsScreen) {
-      return {
+    } else if (showNotificationsScreen) {
+      baseCtx = {
         entityKey: 'module:notifications',
         screenName: 'Notifications',
         title: 'Notifications Center',
         summary: 'Trade enquiries, messages, market & network alerts',
       };
-    }
-    if (selectedNews) {
-      return {
+    } else if (selectedNews) {
+      baseCtx = {
         entityKey: `news:${selectedNews.id}`,
         screenName: 'EXIM News Reader',
         title: stripHtmlTags(selectedNews.title || 'Trade News'),
         summary: stripHtmlTags(selectedNews.summary || ''),
       };
-    }
-    if (commentPost) {
-      return {
+    } else if (commentPost) {
+      baseCtx = {
         entityKey: `post:${commentPost.id}`,
         screenName: 'Trade Feed Discussion',
         title: commentPost.title || commentPost.trader_name,
         summary: commentPost.desc || '',
       };
+    } else {
+      baseCtx = {
+        entityKey: `tab:${activeTab}`,
+        screenName: activeTab,
+        title: `Trade SETUU • ${activeTab.toUpperCase()}`,
+        summary: `User: ${userName} (${userCompany}) • Role: ${userRole}`,
+      };
     }
+
+    const scoped =
+      typeof MemoryEngineModule?.retrieveRelevantContext === 'function'
+        ? MemoryEngineModule.retrieveRelevantContext(appMemory, {
+            screen: baseCtx.screenName,
+            entityKey: baseCtx.entityKey,
+          })
+        : null;
+
     return {
-      entityKey: `tab:${activeTab}`,
-      screenName: activeTab,
-      title: `Trade SETUU • ${activeTab.toUpperCase()}`,
-      summary: `User: ${userName} (${userCompany}) • Role: ${userRole}`,
+      ...baseCtx,
+      memorySnapshot: scoped,
     };
   }, [
     showConnectScreen,
@@ -515,7 +742,21 @@ export default function App() {
     userName,
     userCompany,
     userRole,
+    appMemory,
   ]);
+
+  const recordScreenVisit = useCallback((screenLabel) => {
+    if (!screenLabel) return;
+    setAppMemory((prev) =>
+      typeof MemoryEngineModule?.recordScreenActivity === 'function'
+        ? MemoryEngineModule.recordScreenActivity(prev, screenLabel)
+        : prev
+    );
+  }, []);
+
+  useEffect(() => {
+    recordScreenVisit(currentAiContext.screenName);
+  }, [currentAiContext.screenName, recordScreenVisit]);
 
   useEffect(() => {
     let mounted = true;
@@ -525,8 +766,10 @@ export default function App() {
         .then((d) => {
           if (mounted && d?.rates?.INR) setUsdInr(Number(d.rates.INR.toFixed(2)));
         })
-        .catch(() => {});
-    } catch (e) {}
+        .catch((err) => logDiagnostic('warn', 'FXFetch', 'USD/INR fetch failed', err));
+    } catch (e) {
+      logDiagnostic('warn', 'FXFetch', 'USD/INR fetch exception', e);
+    }
 
     try {
       if (typeof fetchEximNews === 'function') {
@@ -548,9 +791,11 @@ export default function App() {
               setNewsList(cleanArticles);
             }
           })
-          .catch(() => {});
+          .catch((err) => logDiagnostic('warn', 'EximNews', 'fetchEximNews failed', err));
       }
-    } catch (e) {}
+    } catch (e) {
+      logDiagnostic('warn', 'EximNews', 'fetchEximNews exception', e);
+    }
 
     return () => {
       mounted = false;
@@ -559,6 +804,10 @@ export default function App() {
 
   useEffect(() => {
     const handler = () => {
+      if (draftPreviewText) {
+        setDraftPreviewText('');
+        return true;
+      }
       if (copilotOpen) {
         setCopilotOpen(false);
         return true;
@@ -608,8 +857,9 @@ export default function App() {
       return false;
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', handler);
-    return () => sub.remove();
+    return () => sub?.remove?.();
   }, [
+    draftPreviewText,
     copilotOpen,
     showConnectScreen,
     showNotificationsScreen,
@@ -1047,59 +1297,161 @@ export default function App() {
       )}
 
       {ConnectHomeScreen ? (
-        <ConnectHomeScreen
-          visible={showConnectScreen}
-          onClose={() => setShowConnectScreen(false)}
-        />
+        <ModuleErrorBoundary
+          label="Connect"
+          fallback={
+            showConnectScreen ? (
+              <Modal visible={showConnectScreen} transparent animationType="slide">
+                <View style={styles.modalOverlay}>
+                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                    <Text style={[styles.mHead, { color: T.text }]}>Trade SETUU Connect</Text>
+                    <Text style={{ color: T.sub, fontSize: 13 }}>
+                      Connect view encountered a temporary issue. Please reopen or continue on Feed.
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
+                      onPress={() => setShowConnectScreen(false)}
+                    >
+                      <Text style={styles.mBtnTxt}>Close</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </Modal>
+            ) : null
+          }
+        >
+          <ConnectHomeScreen
+            visible={showConnectScreen}
+            onClose={() => setShowConnectScreen(false)}
+          />
+        </ModuleErrorBoundary>
       ) : null}
 
       {NotificationsScreen ? (
-        <NotificationsScreen
-          visible={showNotificationsScreen}
-          onClose={() => setShowNotificationsScreen(false)}
-          onNavigateTarget={(target) => {
-            setShowNotificationsScreen(false);
-            if (target?.module === 'connect' && ConnectHomeScreen) {
-              setShowConnectScreen(true);
-            } else if (target?.module === 'market_pulse') {
-              switchTab('mandi');
-            } else if (target?.module === 'logistics') {
-              switchTab('logistics');
-            }
-          }}
-        />
+        <ModuleErrorBoundary
+          label="Notifications"
+          fallback={
+            showNotificationsScreen ? (
+              <Modal visible={showNotificationsScreen} transparent animationType="slide">
+                <View style={styles.modalOverlay}>
+                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                    <Text style={[styles.mHead, { color: T.text }]}>Notifications</Text>
+                    <Text style={{ color: T.sub, fontSize: 13 }}>
+                      USD/INR Live: ₹{usdInr} • Alerts: {priceAlerts.join(', ')}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
+                      onPress={() => setShowNotificationsScreen(false)}
+                    >
+                      <Text style={styles.mBtnTxt}>Close</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </Modal>
+            ) : null
+          }
+        >
+          <NotificationsScreen
+            visible={showNotificationsScreen}
+            onClose={() => setShowNotificationsScreen(false)}
+            onNavigateTarget={(target) => {
+              setShowNotificationsScreen(false);
+              if (target?.module === 'connect' && ConnectHomeScreen) {
+                setShowConnectScreen(true);
+              } else if (target?.module === 'market_pulse') {
+                switchTab('mandi');
+              } else if (target?.module === 'logistics') {
+                switchTab('logistics');
+              }
+            }}
+          />
+        </ModuleErrorBoundary>
       ) : null}
 
       {SetuAiFloatingTrigger && !copilotOpen ? (
-        <SetuAiFloatingTrigger
-          isDark={isDark}
-          compactSquare={false}
-          onPress={() => {
-            setCopilotFloating(true);
-            setCopilotOpen(true);
-          }}
-        />
+        <ModuleErrorBoundary label="SETU AI Trigger" fallback={null}>
+          <SetuAiFloatingTrigger
+            isDark={isDark}
+            compactSquare={false}
+            onPress={() => {
+              setCopilotFloating(true);
+              setCopilotOpen(true);
+            }}
+          />
+        </ModuleErrorBoundary>
       ) : null}
 
       {SetuAiCopilotScreen && copilotOpen ? (
-        <SetuAiCopilotScreen
-          isDark={isDark}
-          floatingWindow={copilotFloating}
-          currentContext={currentAiContext}
-          onClose={() => setCopilotOpen(false)}
-          onToggleExpand={() => setCopilotFloating((prev) => !prev)}
-          onApplyDraftToScreen={({ draftText }) => {
-            if (!draftText) return;
-            if (commentPost) {
-              setCommentText(draftText);
-            } else if (modal === 'ad') {
-              setAdDesc(draftText);
-            } else {
-              setSearchQuery(draftText);
-            }
-          }}
-        />
+        <ModuleErrorBoundary
+          label="SETU AI Co-Pilot"
+          fallback={
+            <Modal visible={copilotOpen} transparent animationType="fade">
+              <View style={styles.modalOverlay}>
+                <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                  <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
+                  <Text style={{ color: T.sub, fontSize: 13 }}>
+                    Co-Pilot window could not open right now.
+                  </Text>
+                  <TouchableOpacity
+                    style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
+                    onPress={() => setCopilotOpen(false)}
+                  >
+                    <Text style={styles.mBtnTxt}>Close</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Modal>
+          }
+        >
+          <SetuAiCopilotScreen
+            isDark={isDark}
+            floatingWindow={copilotFloating}
+            currentContext={currentAiContext}
+            onClose={() => setCopilotOpen(false)}
+            onToggleExpand={() => setCopilotFloating((prev) => !prev)}
+            onApplyDraftToScreen={(payload) => {
+              const draftText = String(payload?.draftText || '').trim();
+              if (!draftText) return;
+              if (commentPost) {
+                setCommentText(draftText);
+              } else if (modal === 'ad') {
+                setAdDesc(draftText);
+              } else {
+                setDraftPreviewText(draftText);
+              }
+            }}
+          />
+        </ModuleErrorBoundary>
       ) : null}
+
+      <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+            <Text style={[styles.mHead, { color: T.text }]}>SETU AI Draft Ready</Text>
+            <ScrollView style={{ maxHeight: 220, marginBottom: 10 }}>
+              <Text style={{ color: T.sub, fontSize: 13, lineHeight: 20 }}>
+                {draftPreviewText}
+              </Text>
+            </ScrollView>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <TouchableOpacity
+                style={[styles.mBtn, { backgroundColor: T.pill, borderWidth: 1, borderColor: T.border }]}
+                onPress={() => {
+                  Share.share({ message: draftPreviewText }).catch(() => {});
+                }}
+              >
+                <Text style={[styles.mBtnTxt, { color: T.text }]}>Share / Copy</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.mBtn, { backgroundColor: T.accent }]}
+                onPress={() => setDraftPreviewText('')}
+              >
+                <Text style={styles.mBtnTxt}>Done</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
@@ -1440,6 +1792,74 @@ export default function App() {
     </SafeAreaView>
   );
 }
+
+export default function App() {
+  return (
+    <ModuleErrorBoundary
+      label="Trade SETUU"
+      fallback={
+        <SafeAreaView style={errStyles.root}>
+          <View style={errStyles.card}>
+            <Text style={errStyles.title}>Trade SETUU Recovery Mode</Text>
+            <Text style={errStyles.msg}>
+              Startup error was caught safely with diagnostic logging enabled.
+            </Text>
+          </View>
+        </SafeAreaView>
+      }
+    >
+      <TradeSetuuMainApp />
+    </ModuleErrorBoundary>
+  );
+}
+
+const errStyles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: '#0C141D',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  card: {
+    backgroundColor: '#151F29',
+    borderColor: '#1AB3A6',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 18,
+  },
+  box: {
+    margin: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#151F29',
+    borderWidth: 1,
+    borderColor: '#C9B89A',
+  },
+  title: {
+    color: '#E7EDF2',
+    fontSize: 15,
+    fontWeight: '900',
+    marginBottom: 6,
+  },
+  msg: {
+    color: '#9AA8B6',
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  btn: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    backgroundColor: '#1AB3A6',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  btnTxt: {
+    color: '#E7EDF2',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+});
 
 const hdr = StyleSheet.create({
   bar: {
