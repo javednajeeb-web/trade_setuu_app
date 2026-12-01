@@ -1,6 +1,6 @@
 // src/screens/SetuAiCopilotScreen.js
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -20,9 +20,94 @@ import {
   Platform,
 } from 'react-native';
 
-const COPILOT_CAPSULE_ASSET = require('../../IMG_20261128_171321.png');
-const COPILOT_SQUARE_ASSET = require('../../IMG_20261128_171240.png');
-const COPILOT_MINI_ASSET = require('../../IMG_20261128_171404.png');
+let memoryModule = null;
+try {
+  memoryModule = require('../features/ai_memory/services/setuMemoryEngine');
+} catch (e) {
+  memoryModule = null;
+}
+
+function safeRequireImage(loader) {
+  try {
+    return loader();
+  } catch (e) {
+    return null;
+  }
+}
+
+const COPILOT_CAPSULE_ASSET = safeRequireImage(() =>
+  require('../../IMG_20261128_171321.png')
+);
+const COPILOT_SQUARE_ASSET = safeRequireImage(() =>
+  require('../../IMG_20261128_171240.png')
+);
+const COPILOT_MINI_ASSET = safeRequireImage(() =>
+  require('../../IMG_20261128_171404.png')
+);
+
+function getThemePalette(isDark) {
+  if (isDark) {
+    return {
+      isDark: true,
+      bg: '#0C141D',
+      card: '#151F29',
+      cardAlt: '#1B2836',
+      border: '#233343',
+      text: '#E7EDF2',
+      sub: '#93A3B3',
+      teal: '#20BFAE',
+      tealSoft: 'rgba(32, 191, 174, 0.14)',
+      amber: '#F59E0B',
+      amberSoft: 'rgba(245, 158, 11, 0.14)',
+      markBg: '#0B151E',
+      onAccent: '#061318',
+    };
+  }
+  return {
+    isDark: false,
+    bg: '#F1F4F5',
+    card: '#FFFFFF',
+    cardAlt: '#E6ECEE',
+    border: '#D9E1E5',
+    text: '#25313A',
+    sub: '#5E6F7B',
+    teal: '#168F88',
+    tealSoft: 'rgba(22, 143, 136, 0.12)',
+    amber: '#D97706',
+    amberSoft: 'rgba(217, 119, 6, 0.12)',
+    markBg: '#E7F3F2',
+    onAccent: '#FFFFFF',
+  };
+}
+
+function SetuBrandMark({ palette, label = 'SETU AI', compact = false }) {
+  return (
+    <View
+      style={[
+        styles.brandMarkBox,
+        compact && styles.brandMarkCompact,
+        {
+          backgroundColor: palette.markBg,
+          borderColor: palette.teal,
+        },
+      ]}
+    >
+      <View style={styles.brandMarkRow}>
+        <View style={[styles.amberSpark, { backgroundColor: palette.amber }]} />
+        <Text
+          style={[
+            styles.brandMarkLabel,
+            compact && styles.brandMarkLabelCompact,
+            { color: palette.teal },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 const QUICK_PROMPTS = [
   {
@@ -51,10 +136,28 @@ const QUICK_PROMPTS = [
   },
 ];
 
-function buildSmartBetaReply(userText, attachedContext, writingStyle = 'Professional Trade') {
+function getContextKey(ctx) {
+  if (!ctx) return null;
+  return (
+    ctx.entityKey ||
+    ctx.conversationId ||
+    ctx.id ||
+    `${ctx.screenName || 'screen'}:${ctx.title || 'default'}`
+  );
+}
+
+function buildSmartBetaReply(
+  userText,
+  attachedContext,
+  writingStyle = 'Professional Trade',
+  memoryState = null
+) {
   const q = (userText || '').trim();
   const ctxTitle = attachedContext?.title || attachedContext?.screenName || 'Current Screen';
   const ctxSummary = attachedContext?.summary || attachedContext?.text || '';
+  const commodities = memoryState?.profile?.commodities?.length
+    ? memoryState.profile.commodities.join(', ')
+    : null;
 
   const lower = q.toLowerCase();
   const isRiskOrBuyer =
@@ -77,7 +180,7 @@ function buildSmartBetaReply(userText, attachedContext, writingStyle = 'Professi
           attachedContext
             ? `Attached context (${ctxTitle}) + prompt`
             : 'Prompt only (preliminary beta check, not a final verdict)'
-        }.`,
+        }${commodities ? ` · Focus: ${commodities}` : ''}.`,
         '',
         '1. Summary: Commercial trade query / counterparty message reviewed for clarity and key terms.',
         hasFeeHint
@@ -98,13 +201,16 @@ function buildSmartBetaReply(userText, attachedContext, writingStyle = 'Professi
   return {
     text: [
       ctxLine,
+      commodities ? `Trade Profile Focus: ${commodities}` : null,
       '',
       concise
         ? `Draft ready for "${q || 'Trade Request'}". Review numbers & terms before using.`
         : `Here is a structured ${writingStyle.toLowerCase()} draft based on your request ("${
             q || 'Trade Assistance'
           }"). Please verify exact quantities, rates, and terms before sharing.`,
-    ].join('\n'),
+    ]
+      .filter(Boolean)
+      .join('\n'),
     draft: concise
       ? `Requirement / Offer: ${ctxTitle}\nSpecs & Qty: [Confirm Grade / MT]\nPort & Terms: [Confirm Port / FOB-CIF]\nNext Step: Share best quote & availability.`
       : `Subject: Trade Inquiry / Offer — ${ctxTitle}\n\nDear Team,\n\nRegarding ${ctxTitle}, kindly confirm:\n1. Product specification & grade\n2. Available / required quantity\n3. Pricing & Incoterms (FOB / CIF)\n4. Dispatch timeline & payment terms\n\nBest regards,`,
@@ -201,6 +307,8 @@ export function SetuAiFloatingTrigger({
 
   if (keyboardVisible) return null;
 
+  const palette = getThemePalette(isDark);
+
   const rippleScale = pulseAnim.interpolate({
     inputRange: [0, 1],
     outputRange: [1, 1.3],
@@ -213,10 +321,6 @@ export function SetuAiFloatingTrigger({
   const activeSource = compactSquare
     ? squareSource || COPILOT_SQUARE_ASSET || COPILOT_MINI_ASSET
     : capsuleSource || COPILOT_CAPSULE_ASSET || COPILOT_SQUARE_ASSET;
-
-  const accent = isDark ? '#20BFAE' : '#168F88';
-  const mergeBg = isDark ? '#0B151E' : '#EBF2F4';
-  const rimColor = isDark ? 'rgba(32, 191, 174, 0.65)' : 'rgba(22, 143, 136, 0.55)';
 
   return (
     <Animated.View
@@ -238,7 +342,7 @@ export function SetuAiFloatingTrigger({
           styles.pulseRing,
           compactSquare ? styles.squareFrame : styles.capsuleFrame,
           {
-            borderColor: accent,
+            borderColor: palette.teal,
             opacity: rippleOpacity,
             transform: [{ scale: rippleScale }],
           },
@@ -250,19 +354,27 @@ export function SetuAiFloatingTrigger({
           styles.mergedFrame,
           compactSquare ? styles.squareFrame : styles.capsuleFrame,
           {
-            backgroundColor: mergeBg,
-            borderColor: rimColor,
+            backgroundColor: palette.markBg,
+            borderColor: palette.teal,
           },
         ]}
       >
-        <Image
-          source={activeSource}
-          resizeMode="cover"
-          style={[
-            styles.assetImage,
-            compactSquare ? styles.squareImage : styles.capsuleImage,
-          ]}
-        />
+        {activeSource ? (
+          <Image
+            source={activeSource}
+            resizeMode="cover"
+            style={[
+              styles.assetImage,
+              compactSquare ? styles.squareImage : styles.capsuleImage,
+            ]}
+          />
+        ) : (
+          <SetuBrandMark
+            palette={palette}
+            label={compactSquare ? 'AI' : 'SETU AI'}
+            compact={compactSquare}
+          />
+        )}
       </View>
     </Animated.View>
   );
@@ -279,17 +391,49 @@ export default function SetuAiCopilotScreen({
 }) {
   const { width: winW, height: winH } = Dimensions.get('window');
 
-  const [contextAsked, setContextAsked] = useState(false);
+  const initialMemory = useMemo(() => {
+    return (
+      memoryModule?.INITIAL_UNIVERSAL_MEMORY || {
+        profile: {},
+        activity: { topModules: [], lastActiveModule: null },
+        conversations: {},
+        contexts: {},
+        consent: { termsAgreed: false, contextAccessMode: 'prompt', learningEnabled: true },
+      }
+    );
+  }, []);
+
+  const [memoryState, setMemoryState] = useState(initialMemory);
   const [attachedContext, setAttachedContext] = useState(null);
   const [inputText, setInputText] = useState('');
   const [messages, setMessages] = useState([
     {
       id: 'welcome-1',
       role: 'assistant',
-      text: 'SETU AI Co-Pilot ready. Drag this window anywhere on screen. Ask for drafts, checks, or summaries.',
+      text: 'SETU AI Co-Pilot ready. Context is kept per screen/entity and only attached with your permission.',
       draft: null,
     },
   ]);
+
+  const activeContextKey = useMemo(() => getContextKey(currentContext), [currentContext]);
+
+  const alreadyDecidedForThisContext = useMemo(() => {
+    if (!activeContextKey) return true;
+    return Boolean(memoryState?.contexts?.[activeContextKey]?.decisionMade);
+  }, [activeContextKey, memoryState]);
+
+  useEffect(() => {
+    const modName = currentContext?.screenName || 'SetuAiCopilot';
+    if (memoryModule?.recordScreenActivity) {
+      setMemoryState((prev) => memoryModule.recordScreenActivity(prev, modName));
+    }
+
+    if (activeContextKey && memoryState?.contexts?.[activeContextKey]?.attached) {
+      setAttachedContext(memoryState.contexts[activeContextKey].data || currentContext);
+    } else {
+      setAttachedContext(null);
+    }
+  }, [activeContextKey, currentContext?.screenName]);
 
   const winBoxW = Math.min(340, winW - 24);
   const winBoxH = Math.min(440, Math.round(winH * 0.56));
@@ -336,34 +480,37 @@ export default function SetuAiCopilotScreen({
     return () => sub.remove();
   }, [floatingWindow, onClose]);
 
-  useEffect(() => {
-    setContextAsked(false);
-    setAttachedContext(null);
-  }, [currentContext?.title, currentContext?.screenName]);
-
-  const C = isDark
-    ? {
-        bg: '#0C141D',
-        card: '#151F29',
-        cardAlt: '#1B2836',
-        border: '#233343',
-        text: '#E7EDF2',
-        sub: '#93A3B3',
-        teal: '#20BFAE',
-        tealSoft: 'rgba(32, 191, 174, 0.14)',
-      }
-    : {
-        bg: '#F1F4F5',
-        card: '#FFFFFF',
-        cardAlt: '#E6ECEE',
-        border: '#D9E1E5',
-        text: '#25313A',
-        sub: '#5E6F7B',
-        teal: '#168F88',
-        tealSoft: 'rgba(22, 143, 136, 0.12)',
-      };
-
+  const C = useMemo(() => getThemePalette(isDark), [isDark]);
   const brandBadgeSource = COPILOT_MINI_ASSET || COPILOT_SQUARE_ASSET;
+
+  const handleContextChoice = (allow) => {
+    if (!currentContext || !activeContextKey) return;
+    setAttachedContext(allow ? currentContext : null);
+
+    if (memoryModule?.saveScopedContext) {
+      setMemoryState((prev) =>
+        memoryModule.saveScopedContext(prev, activeContextKey, {
+          decisionMade: true,
+          attached: Boolean(allow),
+          title: currentContext.title || currentContext.screenName,
+          summary: currentContext.summary || currentContext.text || '',
+          data: allow ? currentContext : null,
+        })
+      );
+    } else {
+      setMemoryState((prev) => ({
+        ...prev,
+        contexts: {
+          ...(prev.contexts || {}),
+          [activeContextKey]: {
+            decisionMade: true,
+            attached: Boolean(allow),
+            data: allow ? currentContext : null,
+          },
+        },
+      }));
+    }
+  };
 
   const handleSend = (customPrompt) => {
     const promptVal = (typeof customPrompt === 'string' ? customPrompt : inputText).trim();
@@ -376,13 +523,29 @@ export default function SetuAiCopilotScreen({
       draft: null,
     };
 
-    const reply = buildSmartBetaReply(promptVal, attachedContext, writingStyle);
+    const reply = buildSmartBetaReply(
+      promptVal,
+      attachedContext,
+      writingStyle,
+      memoryState
+    );
     const aiMsg = {
       id: `a-${Date.now() + 1}`,
       role: 'assistant',
       text: reply.text,
       draft: reply.draft,
     };
+
+    if (activeContextKey && memoryModule?.saveApprovedConversationSummary) {
+      setMemoryState((prev) =>
+        memoryModule.saveApprovedConversationSummary(
+          prev,
+          activeContextKey,
+          `Q: ${promptVal.slice(0, 90)} | A: ${reply.text.slice(0, 140)}`,
+          ''
+        )
+      );
+    }
 
     setMessages((prev) => [...prev, userMsg, aiMsg]);
     if (typeof customPrompt !== 'string') {
@@ -404,7 +567,8 @@ export default function SetuAiCopilotScreen({
     }
   };
 
-  const showAskContextBanner = Boolean(currentContext) && !contextAsked && !attachedContext;
+  const showAskContextBanner =
+    Boolean(currentContext) && !alreadyDecidedForThisContext && !attachedContext;
 
   const innerContent = (
     <>
@@ -423,14 +587,21 @@ export default function SetuAiCopilotScreen({
         <View
           style={[
             styles.headerMarkWrap,
-            { backgroundColor: isDark ? '#0B151E' : '#EBF2F4', borderColor: C.teal },
+            { backgroundColor: C.markBg, borderColor: C.teal },
           ]}
         >
-          <Image
-            source={brandBadgeSource}
-            resizeMode="cover"
-            style={styles.headerMarkImg}
-          />
+          {brandBadgeSource ? (
+            <Image
+              source={brandBadgeSource}
+              resizeMode="cover"
+              style={styles.headerMarkImg}
+            />
+          ) : (
+            <View style={styles.headerFallbackRow}>
+              <View style={[styles.amberSparkSm, { backgroundColor: C.amber }]} />
+              <Text style={{ color: C.teal, fontSize: 10.5, fontWeight: '900' }}>AI</Text>
+            </View>
+          )}
         </View>
 
         <View style={{ flex: 1, marginHorizontal: 8 }}>
@@ -439,7 +610,7 @@ export default function SetuAiCopilotScreen({
           </Text>
           <Text style={[styles.headerSub, { color: C.sub }]} numberOfLines={1}>
             {floatingWindow
-              ? 'Drag header to move · Ask-first'
+              ? 'Drag header to move · Scoped memory'
               : attachedContext
               ? `Synced: ${attachedContext.title || attachedContext.screenName}`
               : 'Ask-first context · Manual approval'}
@@ -465,34 +636,37 @@ export default function SetuAiCopilotScreen({
         keyboardShouldPersistTaps="handled"
       >
         {showAskContextBanner ? (
-          <View style={[styles.contextCard, { backgroundColor: C.cardAlt, borderColor: C.teal }]}>
-            <Text style={[styles.contextBadge, { color: C.teal }]}>ASK FIRST · CONTEXT</Text>
+          <View
+            style={[
+              styles.contextCard,
+              { backgroundColor: C.cardAlt, borderColor: C.amber },
+            ]}
+          >
+            <Text style={[styles.contextBadge, { color: C.amber }]}>
+              ASK FIRST · CONTEXT PERMISSION
+            </Text>
             <Text style={[styles.contextTitle, { color: C.text }]}>
-              Attach "{currentContext.title || currentContext.screenName}"?
+              Allow SETU AI to use "{currentContext.title || currentContext.screenName}"?
             </Text>
             <View style={styles.contextBtnRow}>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => {
-                  setAttachedContext(currentContext);
-                  setContextAsked(true);
-                }}
+                onPress={() => handleContextChoice(true)}
                 style={[styles.primaryPill, { backgroundColor: C.teal }]}
               >
-                <Text style={styles.primaryPillTxt}>Attach</Text>
+                <Text style={[styles.primaryPillTxt, { color: C.onAccent }]}>Allow</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => {
-                  setAttachedContext(null);
-                  setContextAsked(true);
-                }}
+                onPress={() => handleContextChoice(false)}
                 style={[
                   styles.secondaryPill,
                   { backgroundColor: C.card, borderColor: C.border },
                 ]}
               >
-                <Text style={[styles.secondaryPillTxt, { color: C.text }]}>Skip</Text>
+                <Text style={[styles.secondaryPillTxt, { color: C.text }]}>
+                  Don't Allow
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -506,15 +680,12 @@ export default function SetuAiCopilotScreen({
             ]}
           >
             <Text style={[styles.attachedTxt, { color: C.text }]} numberOfLines={1}>
-              Attached: {attachedContext.title || attachedContext.screenName}
+              Active Context: {attachedContext.title || attachedContext.screenName}
             </Text>
-            <TouchableOpacity
-              onPress={() => {
-                setAttachedContext(null);
-                setContextAsked(true);
-              }}
-            >
-              <Text style={{ color: C.teal, fontSize: 11.5, fontWeight: '800' }}>Remove</Text>
+            <TouchableOpacity onPress={() => handleContextChoice(false)}>
+              <Text style={{ color: C.amber, fontSize: 11.5, fontWeight: '800' }}>
+                Detach
+              </Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -547,7 +718,7 @@ export default function SetuAiCopilotScreen({
                 },
               ]}
             >
-              <Text style={[styles.msgRole, { color: isUser ? C.teal : C.sub }]}>
+              <Text style={[styles.msgRole, { color: isUser ? C.teal : C.amber }]}>
                 {isUser ? 'YOU' : 'SETU AI CO-PILOT'}
               </Text>
               <Text style={[styles.msgText, { color: C.text }]}>{m.text}</Text>
@@ -565,9 +736,11 @@ export default function SetuAiCopilotScreen({
                     <TouchableOpacity
                       activeOpacity={0.85}
                       onPress={() => handleUseDraft(m.draft)}
-                      style={[styles.smallBtn, { backgroundColor: C.teal }]}
+                      style={[styles.smallBtn, { backgroundColor: C.amber }]}
                     >
-                      <Text style={styles.smallBtnWhite}>Use Draft (OK)</Text>
+                      <Text style={[styles.smallBtnAction, { color: C.onAccent }]}>
+                        Use Draft (OK)
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -592,9 +765,9 @@ export default function SetuAiCopilotScreen({
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => handleSend()}
-          style={[styles.sendBtn, { backgroundColor: C.teal }]}
+          style={[styles.sendBtn, { backgroundColor: C.amber }]}
         >
-          <Text style={styles.sendBtnTxt}>Ask</Text>
+          <Text style={[styles.sendBtnTxt, { color: C.onAccent }]}>Ask</Text>
         </TouchableOpacity>
       </View>
     </>
@@ -670,6 +843,46 @@ const styles = StyleSheet.create({
   squareImage: {
     transform: [{ scale: 1.08 }],
   },
+  brandMarkBox: {
+    width: '100%',
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  brandMarkCompact: {
+    paddingHorizontal: 4,
+  },
+  brandMarkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  amberSpark: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  amberSparkSm: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  brandMarkLabel: {
+    fontSize: 13.5,
+    fontWeight: '900',
+    letterSpacing: 0.4,
+  },
+  brandMarkLabelCompact: {
+    fontSize: 12,
+    letterSpacing: 0,
+  },
+  headerFallbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
   floatingWindowBox: {
     position: 'absolute',
     top: 0,
@@ -697,7 +910,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerMarkWrap: {
-    width: 30,
+    width: 34,
     height: 30,
     borderRadius: 10,
     borderWidth: 1,
@@ -730,7 +943,7 @@ const styles = StyleSheet.create({
   contextTitle: { fontSize: 13, fontWeight: '800', marginTop: 3 },
   contextBtnRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   primaryPill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  primaryPillTxt: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  primaryPillTxt: { fontSize: 11.5, fontWeight: '900' },
   secondaryPill: {
     paddingHorizontal: 12,
     paddingVertical: 6,
@@ -775,7 +988,7 @@ const styles = StyleSheet.create({
   draftBody: { fontSize: 11.5, lineHeight: 16 },
   draftActions: { flexDirection: 'row', gap: 8, marginTop: 8 },
   smallBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  smallBtnWhite: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  smallBtnAction: { fontSize: 11, fontWeight: '900' },
   composerBar: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -800,5 +1013,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBtnTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  sendBtnTxt: { fontSize: 12, fontWeight: '900' },
 });
