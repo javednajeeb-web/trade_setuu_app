@@ -81,7 +81,7 @@ try {
   }
 }
 
-const aiMod = require('./src/screens/SetuAiCopilotScreen');
+const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
 const SetuAiCopilotScreen = aiMod?.default || null;
 const SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
 
