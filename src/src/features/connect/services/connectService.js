@@ -2,10 +2,15 @@
 
 let supabase = null;
 try {
-  const sbMod = require('../../../lib/supabase');
+  const sbMod = require('../../../../lib/supabase');
   supabase = sbMod?.supabase || null;
 } catch (e) {
-  supabase = null;
+  try {
+    const sbModAlt = require('../../../lib/supabase');
+    supabase = sbModAlt?.supabase || null;
+  } catch (e2) {
+    supabase = null;
+  }
 }
 
 export const DELIVERY_STATUS = {
