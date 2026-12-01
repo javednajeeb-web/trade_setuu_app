@@ -19,8 +19,6 @@ import {
 } from 'react-native';
 import * as ThemeModule from './src/src/theme/tradeSetuuTheme';
 import TradeBottomNav from './src/src/components/TradeBottomNav';
-import SplashScreen from './src/screens/SplashScreen';
-import HomeScreen from './src/screens/HomeScreen';
 import GlobalLogisticsHubScreen from './src/GlobalLogisticsHub';
 import ServiceHubScreen from './src/screens/ServiceHubScreen';
 import MarketPulseScreen from './src/screens/MarketPulseScreen';
@@ -47,6 +45,22 @@ function logDiagnostic(level, source, detail, err = null) {
       console.warn(`[TradeSETUU:${source}] ${detail}`, err || '');
     }
   } catch (e) {}
+}
+
+let SplashScreen = null;
+try {
+  const m = require('./src/screens/SplashScreen');
+  SplashScreen = m?.default || m || null;
+} catch (e) {
+  logDiagnostic('error', 'SplashScreen', 'Failed to load SplashScreen', e);
+}
+
+let HomeScreen = null;
+try {
+  const m = require('./src/screens/HomeScreen');
+  HomeScreen = m?.default || m || null;
+} catch (e) {
+  logDiagnostic('error', 'HomeScreen', 'Failed to load HomeScreen', e);
 }
 
 let ConnectHomeScreen = null;
@@ -99,7 +113,12 @@ try {
   logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
 }
 
-const TS_LOGO = require('./1795099375380.png');
+let TS_LOGO = null;
+try {
+  TS_LOGO = require('./1795099375380.png');
+} catch (e) {
+  logDiagnostic('warn', 'TS_LOGO', 'Logo asset not found', e);
+}
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -650,6 +669,14 @@ function TradeSetuuMainApp() {
   const { isDark, themeString } = T;
 
   useEffect(() => {
+    if (!showSplash) return;
+    const timer = setTimeout(() => {
+      setShowSplash(false);
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, [showSplash]);
+
+  useEffect(() => {
     let mounted = true;
     loadPersistedMemorySafe().then((saved) => {
       if (!mounted || !saved || typeof saved !== 'object') return;
@@ -1032,10 +1059,12 @@ function TradeSetuuMainApp() {
             { backgroundColor: T.card, borderColor: T.accent },
           ]}
         >
-          <Image
-            source={TS_LOGO}
-            style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-          />
+          {TS_LOGO ? (
+            <Image
+              source={TS_LOGO}
+              style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+            />
+          ) : null}
         </View>
         <View style={hdr.brandTextCol}>
           <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
@@ -1169,7 +1198,9 @@ function TradeSetuuMainApp() {
       <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, justifyContent: 'center', padding: 20 }}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={T.bg} />
         <View style={{ alignItems: 'center', marginBottom: 24 }}>
-          <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
+          {TS_LOGO ? (
+            <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
+          ) : null}
           <Text style={{ color: T.text, fontSize: 22, fontWeight: '900' }}>Trade SETUU</Text>
           <Text style={{ color: T.accent, fontSize: 12, fontWeight: '700' }}>
             Global Trade & Logistics Ecosystem
@@ -1495,7 +1526,9 @@ function TradeSetuuMainApp() {
           <ScrollView style={styles.drawerPanel} contentContainerStyle={{ paddingBottom: 35 }}>
             <View style={styles.rowBetween}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
+                {TS_LOGO ? (
+                  <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
+                ) : null}
                 <View>
                   <Text style={{ color: '#E7EDF2', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
                   <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '700' }}>
@@ -1787,16 +1820,19 @@ export default function App() {
   return (
     <ModuleErrorBoundary
       label="Trade SETUU"
-      fallback={
+      renderFallback={({ errorMessage, onRetry }) => (
         <SafeAreaView style={errStyles.root}>
           <View style={errStyles.card}>
             <Text style={errStyles.title}>Trade SETUU Recovery Mode</Text>
             <Text style={errStyles.msg}>
-              Startup error was caught safely with diagnostic logging enabled.
+              {errorMessage || 'Startup error was caught safely with diagnostic logging enabled.'}
             </Text>
+            <TouchableOpacity style={errStyles.btn} onPress={onRetry}>
+              <Text style={errStyles.btnTxt}>Reload App</Text>
+            </TouchableOpacity>
           </View>
         </SafeAreaView>
-      }
+      )}
     >
       <TradeSetuuMainApp />
     </ModuleErrorBoundary>
