@@ -29,40 +29,25 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
-function safeDefaultRequire(paths = []) {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod?.default) return mod.default;
-      if (mod) return mod;
-    } catch (e) {}
-  }
-  return null;
-}
+let ConnectHomeScreen = null;
+try {
+  const m = require('./src/features/connect/screens/ConnectHomeScreen');
+  ConnectHomeScreen = m?.default || m || null;
+} catch (e) {}
 
-function safeModuleRequire(paths = []) {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod) return mod;
-    } catch (e) {}
-  }
-  return null;
-}
+let NotificationsScreen = null;
+try {
+  const m = require('./src/features/notifications/screens/NotificationsScreen');
+  NotificationsScreen = m?.default || m || null;
+} catch (e) {}
 
-const ConnectHomeScreen = safeDefaultRequire([
-  './src/features/connect/screens/ConnectHomeScreen',
-  './src/src/features/connect/screens/ConnectHomeScreen',
-]);
-
-const NotificationsScreen = safeDefaultRequire([
-  './src/features/notifications/screens/NotificationsScreen',
-  './src/src/features/notifications/screens/NotificationsScreen',
-]);
-
-const AiCopilotModule = safeModuleRequire(['./src/screens/SetuAiCopilotScreen']);
-const SetuAiCopilotScreen = AiCopilotModule?.default || null;
-const SetuAiFloatingTrigger = AiCopilotModule?.SetuAiFloatingTrigger || null;
+let SetuAiCopilotScreen = null;
+let SetuAiFloatingTrigger = null;
+try {
+  const aiMod = require('./src/screens/SetuAiCopilotScreen');
+  SetuAiCopilotScreen = aiMod?.default || null;
+  SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
+} catch (e) {}
 
 const TS_LOGO = require('./1795099375380.png');
 
