@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,41 @@ import CreatePostScreen from './src/screens/CreatePostScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
+
+function safeDefaultRequire(paths = []) {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod?.default) return mod.default;
+      if (mod) return mod;
+    } catch (e) {}
+  }
+  return null;
+}
+
+function safeModuleRequire(paths = []) {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod) return mod;
+    } catch (e) {}
+  }
+  return null;
+}
+
+const ConnectHomeScreen = safeDefaultRequire([
+  './src/features/connect/screens/ConnectHomeScreen',
+  './src/src/features/connect/screens/ConnectHomeScreen',
+]);
+
+const NotificationsScreen = safeDefaultRequire([
+  './src/features/notifications/screens/NotificationsScreen',
+  './src/src/features/notifications/screens/NotificationsScreen',
+]);
+
+const AiCopilotModule = safeModuleRequire(['./src/screens/SetuAiCopilotScreen']);
+const SetuAiCopilotScreen = AiCopilotModule?.default || null;
+const SetuAiFloatingTrigger = AiCopilotModule?.SetuAiFloatingTrigger || null;
 
 const TS_LOGO = require('./1795099375380.png');
 
@@ -408,6 +443,12 @@ export default function App() {
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
 
+  // Connect, Notifications & SETU AI Co-Pilot states
+  const [showConnectScreen, setShowConnectScreen] = useState(false);
+  const [showNotificationsScreen, setShowNotificationsScreen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotFloating, setCopilotFloating] = useState(true);
+
   // Translation state per item id
   const [translations, setTranslations] = useState({});
 
@@ -440,6 +481,56 @@ export default function App() {
 
   const T = resolveThemeTokens(themeMode, systemScheme);
   const { isDark, themeString } = T;
+
+  const currentAiContext = useMemo(() => {
+    if (showConnectScreen) {
+      return {
+        entityKey: 'module:connect',
+        screenName: 'Connect',
+        title: 'Trade SETUU Connect',
+        summary: 'Active trade & logistics messaging desk',
+      };
+    }
+    if (showNotificationsScreen) {
+      return {
+        entityKey: 'module:notifications',
+        screenName: 'Notifications',
+        title: 'Notifications Center',
+        summary: 'Trade enquiries, messages, market & network alerts',
+      };
+    }
+    if (selectedNews) {
+      return {
+        entityKey: `news:${selectedNews.id}`,
+        screenName: 'EXIM News Reader',
+        title: stripHtmlTags(selectedNews.title || 'Trade News'),
+        summary: stripHtmlTags(selectedNews.summary || ''),
+      };
+    }
+    if (commentPost) {
+      return {
+        entityKey: `post:${commentPost.id}`,
+        screenName: 'Trade Feed Discussion',
+        title: commentPost.title || commentPost.trader_name,
+        summary: commentPost.desc || '',
+      };
+    }
+    return {
+      entityKey: `tab:${activeTab}`,
+      screenName: activeTab,
+      title: `Trade SETUU • ${activeTab.toUpperCase()}`,
+      summary: `User: ${userName} (${userCompany}) • Role: ${userRole}`,
+    };
+  }, [
+    showConnectScreen,
+    showNotificationsScreen,
+    selectedNews,
+    commentPost,
+    activeTab,
+    userName,
+    userCompany,
+    userRole,
+  ]);
 
   useEffect(() => {
     let mounted = true;
@@ -483,6 +574,18 @@ export default function App() {
 
   useEffect(() => {
     const handler = () => {
+      if (copilotOpen) {
+        setCopilotOpen(false);
+        return true;
+      }
+      if (showConnectScreen) {
+        setShowConnectScreen(false);
+        return true;
+      }
+      if (showNotificationsScreen) {
+        setShowNotificationsScreen(false);
+        return true;
+      }
       if (showSettingsScreen) {
         setShowSettingsScreen(false);
         return true;
@@ -522,6 +625,9 @@ export default function App() {
     const sub = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => sub.remove();
   }, [
+    copilotOpen,
+    showConnectScreen,
+    showNotificationsScreen,
     showSettingsScreen,
     showCreatePostScreen,
     selectedNews,
@@ -741,7 +847,10 @@ export default function App() {
       <TouchableOpacity
         activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => setModal('chat')}
+        onPress={() => {
+          if (ConnectHomeScreen) setShowConnectScreen(true);
+          else setModal('chat');
+        }}
       >
         <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
         <View style={hdr.badge}>
@@ -752,7 +861,10 @@ export default function App() {
       <TouchableOpacity
         activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => setModal('bell')}
+        onPress={() => {
+          if (NotificationsScreen) setShowNotificationsScreen(true);
+          else setModal('bell');
+        }}
       >
         <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
         <View style={hdr.badge}>
@@ -948,6 +1060,61 @@ export default function App() {
           onSelectTab={switchTab}
         />
       )}
+
+      {ConnectHomeScreen ? (
+        <ConnectHomeScreen
+          visible={showConnectScreen}
+          onClose={() => setShowConnectScreen(false)}
+        />
+      ) : null}
+
+      {NotificationsScreen ? (
+        <NotificationsScreen
+          visible={showNotificationsScreen}
+          onClose={() => setShowNotificationsScreen(false)}
+          onNavigateTarget={(target) => {
+            setShowNotificationsScreen(false);
+            if (target?.module === 'connect' && ConnectHomeScreen) {
+              setShowConnectScreen(true);
+            } else if (target?.module === 'market_pulse') {
+              switchTab('mandi');
+            } else if (target?.module === 'logistics') {
+              switchTab('logistics');
+            }
+          }}
+        />
+      ) : null}
+
+      {SetuAiFloatingTrigger && !copilotOpen ? (
+        <SetuAiFloatingTrigger
+          isDark={isDark}
+          compactSquare={false}
+          onPress={() => {
+            setCopilotFloating(true);
+            setCopilotOpen(true);
+          }}
+        />
+      ) : null}
+
+      {SetuAiCopilotScreen && copilotOpen ? (
+        <SetuAiCopilotScreen
+          isDark={isDark}
+          floatingWindow={copilotFloating}
+          currentContext={currentAiContext}
+          onClose={() => setCopilotOpen(false)}
+          onToggleExpand={() => setCopilotFloating((prev) => !prev)}
+          onApplyDraftToScreen={({ draftText }) => {
+            if (!draftText) return;
+            if (commentPost) {
+              setCommentText(draftText);
+            } else if (modal === 'ad') {
+              setAdDesc(draftText);
+            } else {
+              setSearchQuery(draftText);
+            }
+          }}
+        />
+      ) : null}
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
