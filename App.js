@@ -49,65 +49,55 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-function safeDefaultRequire(paths = [], label = 'Module') {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod?.default) return mod.default;
-      if (mod) return mod;
-    } catch (e) {
-      logDiagnostic('warn', label, `Import attempt failed for ${p}`, e);
-    }
+let ConnectHomeScreen = null;
+try {
+  const m = require('./src/features/connect/screens/ConnectHomeScreen');
+  ConnectHomeScreen = m?.default || m || null;
+} catch (e) {
+  try {
+    const m2 = require('./src/src/features/connect/screens/ConnectHomeScreen');
+    ConnectHomeScreen = m2?.default || m2 || null;
+  } catch (e2) {
+    logDiagnostic('error', 'ConnectHomeScreen', 'Failed to load ConnectHomeScreen', e2);
   }
-  logDiagnostic('error', label, `All import paths failed for ${label}`);
-  return null;
 }
 
-function safeModuleRequire(paths = [], label = 'Module') {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod) return mod;
-    } catch (e) {
-      logDiagnostic('warn', label, `Module require failed for ${p}`, e);
-    }
+let NotificationsScreen = null;
+try {
+  const m = require('./src/features/notifications/screens/NotificationsScreen');
+  NotificationsScreen = m?.default || m || null;
+} catch (e) {
+  try {
+    const m2 = require('./src/src/features/notifications/screens/NotificationsScreen');
+    NotificationsScreen = m2?.default || m2 || null;
+  } catch (e2) {
+    logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e2);
   }
-  logDiagnostic('error', label, `Module unavailable: ${label}`);
-  return null;
 }
 
-const ConnectHomeScreen = safeDefaultRequire(
-  [
-    './src/features/connect/screens/ConnectHomeScreen',
-    './src/src/features/connect/screens/ConnectHomeScreen',
-  ],
-  'ConnectHomeScreen'
-);
+let SetuAiCopilotScreen = null;
+let SetuAiFloatingTrigger = null;
+try {
+  const aiMod = require('./src/screens/SetuAiCopilotScreen');
+  SetuAiCopilotScreen = aiMod?.default || null;
+  SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
+} catch (e) {
+  logDiagnostic('error', 'SetuAiCopilotScreen', 'Failed to load SetuAiCopilotScreen', e);
+}
 
-const NotificationsScreen = safeDefaultRequire(
-  [
-    './src/features/notifications/screens/NotificationsScreen',
-    './src/src/features/notifications/screens/NotificationsScreen',
-  ],
-  'NotificationsScreen'
-);
+let MemoryEngineModule = null;
+try {
+  MemoryEngineModule = require('./src/features/ai_memory/services/setuMemoryEngine');
+} catch (e) {
+  logDiagnostic('warn', 'setuMemoryEngine', 'setuMemoryEngine not available', e);
+}
 
-const AiCopilotModule = safeModuleRequire(
-  ['./src/screens/SetuAiCopilotScreen'],
-  'SetuAiCopilotScreen'
-);
-const SetuAiCopilotScreen = AiCopilotModule?.default || null;
-const SetuAiFloatingTrigger = AiCopilotModule?.SetuAiFloatingTrigger || null;
-
-const MemoryEngineModule = safeModuleRequire(
-  ['./src/features/ai_memory/services/setuMemoryEngine'],
-  'setuMemoryEngine'
-);
-
-const FileSystemModule = safeModuleRequire(
-  ['expo-file-system'],
-  'expo-file-system'
-);
+let FileSystemModule = null;
+try {
+  FileSystemModule = require('expo-file-system');
+} catch (e) {
+  logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
+}
 
 const TS_LOGO = require('./1795099375380.png');
 
