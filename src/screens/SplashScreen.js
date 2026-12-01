@@ -9,15 +9,28 @@ import {
   Dimensions,
 } from 'react-native';
 
-const TS_LOGO = require('../../img_1795099375380.png');
-const GLOBE_GRAPHIC = require('../../img_1795099387435.png');
-const APEX_LOGO = require('../../IMG_20261121_123036.png');
+function safeRequire(fn) {
+  try {
+    return fn();
+  } catch (e) {
+    return null;
+  }
+}
+
+const TS_LOGO = safeRequire(() => require('../../img_1795099375380.png'));
+const GLOBE_GRAPHIC = safeRequire(() => require('../../img_1795099387435.png'));
+const APEX_LOGO = safeRequire(() => require('../../IMG_20261121_123036.png'));
 
 const { width } = Dimensions.get('window');
 
 export default function SplashScreen({ onFinish }) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.96)).current;
+  const onFinishRef = useRef(onFinish);
+
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
 
   useEffect(() => {
     Animated.parallel([
@@ -35,13 +48,13 @@ export default function SplashScreen({ onFinish }) {
     ]).start();
 
     const timer = setTimeout(() => {
-      if (typeof onFinish === 'function') {
-        onFinish();
+      if (typeof onFinishRef.current === 'function') {
+        onFinishRef.current();
       }
     }, 2000);
 
     return () => clearTimeout(timer);
-  }, [fadeAnim, scaleAnim, onFinish]);
+  }, [fadeAnim, scaleAnim]);
 
   return (
     <View style={styles.root}>
@@ -53,16 +66,16 @@ export default function SplashScreen({ onFinish }) {
           { opacity: fadeAnim, transform: [{ scale: scaleAnim }] },
         ]}
       >
-        {/* Top TS Logo */}
         <View style={styles.tsWrapper}>
-          <Image
-            source={TS_LOGO}
-            style={styles.tsImage}
-            resizeMode="contain"
-          />
+          {TS_LOGO ? (
+            <Image
+              source={TS_LOGO}
+              style={styles.tsImage}
+              resizeMode="contain"
+            />
+          ) : null}
         </View>
 
-        {/* Brand Title & Taglines */}
         <View style={styles.brandBlock}>
           <View style={styles.brandRow}>
             <Text style={styles.tradeText}>Trade </Text>
@@ -74,25 +87,27 @@ export default function SplashScreen({ onFinish }) {
           <Text style={styles.subTagline}>Connect • Trade • Ship • Grow</Text>
         </View>
 
-        {/* Globe Graphic — Blended into dark backdrop without square patch */}
         <View style={styles.globeWrapper}>
-          <Image
-            source={GLOBE_GRAPHIC}
-            style={styles.globeImage}
-            resizeMode="cover"
-          />
+          {GLOBE_GRAPHIC ? (
+            <Image
+              source={GLOBE_GRAPHIC}
+              style={styles.globeImage}
+              resizeMode="cover"
+            />
+          ) : null}
         </View>
 
-        {/* Bottom Footer — Golden Metallic Apex Sync Branding */}
         <View style={styles.footer}>
           <Text style={styles.poweredBy}>Powered by</Text>
           <View style={styles.apexRow}>
             <View style={styles.apexClip}>
-              <Image
-                source={APEX_LOGO}
-                style={styles.apexImage}
-                resizeMode="cover"
-              />
+              {APEX_LOGO ? (
+                <Image
+                  source={APEX_LOGO}
+                  style={styles.apexImage}
+                  resizeMode="cover"
+                />
+              ) : null}
             </View>
             <View>
               <Text style={styles.apexName}>Apex Sync</Text>
