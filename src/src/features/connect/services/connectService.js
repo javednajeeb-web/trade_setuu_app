@@ -1,5 +1,3 @@
-// src/features/connect/services/connectService.js
-
 let supabase = null;
 try {
   const sbMod = require('../../../../lib/supabase');
