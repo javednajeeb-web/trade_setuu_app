@@ -64,24 +64,28 @@ try {
 }
 
 let ConnectHomeScreen = null;
-const mConnect = require('./src/src/features/connect/screens/ConnectHomeScreen');
-ConnectHomeScreen = mConnect?.default || mConnect || null;
+try {
+  const mConnect = require('./src/src/features/connect/screens/ConnectHomeScreen');
+  ConnectHomeScreen = mConnect?.default || mConnect || null;
+} catch (e) {
+  logDiagnostic('error', 'ConnectHomeScreen', 'Failed to load ConnectHomeScreen', e);
+}
 
 let NotificationsScreen = null;
 try {
   const m = require('./src/features/notifications/screens/NotificationsScreen');
   NotificationsScreen = m?.default || m || null;
 } catch (e) {
-  try {
-    const m2 = require('./src/src/features/notifications/screens/NotificationsScreen');
-    NotificationsScreen = m2?.default || m2 || null;
-  } catch (e2) {
-    logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e2);
-  }
+  logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e);
 }
 
-const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
-const SetuAiCopilotScreen = aiMod?.default || null;
+let SetuAiCopilotScreen = null;
+try {
+  const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
+  SetuAiCopilotScreen = aiMod?.default || null;
+} catch (e) {
+  logDiagnostic('error', 'SetuAiCopilotScreen', 'Failed to load SetuAiCopilotV2Screen', e);
+}
 
 let SetuAiFloatingTrigger = null;
 try {
@@ -1054,9 +1058,12 @@ function TradeSetuuMainApp() {
           {TS_LOGO ? (
             <Image
               source={TS_LOGO}
-              style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+              style={{ width: 32, height: 32, borderRadius: 16 }}
+              resizeMode="cover"
             />
-          ) : null}
+          ) : (
+            <Text style={[hdr.tsFallbackTxt, { color: T.accent }]}>TS</Text>
+          )}
         </View>
         <View style={hdr.brandTextCol}>
           <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
@@ -1223,6 +1230,8 @@ function TradeSetuuMainApp() {
     );
   }
 
+  const triggerMode = showConnectScreen || showNotificationsScreen ? 'mini' : 'square';
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 }}>
       <StatusBar
@@ -1309,6 +1318,46 @@ function TradeSetuuMainApp() {
         />
       )}
 
+      {!copilotOpen ? (
+        SetuAiFloatingTrigger ? (
+          <ModuleErrorBoundary
+            label="SETU AI Trigger"
+            fallback={
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setCopilotFloating(true);
+                  setCopilotOpen(true);
+                }}
+                style={styles.directFloatingBtn}
+              >
+                <Text style={styles.directFloatingTxt}>SETU AI</Text>
+              </TouchableOpacity>
+            }
+          >
+            <SetuAiFloatingTrigger
+              isDark={isDark}
+              mode={triggerMode}
+              onPress={() => {
+                setCopilotFloating(true);
+                setCopilotOpen(true);
+              }}
+            />
+          </ModuleErrorBoundary>
+        ) : (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              setCopilotFloating(true);
+              setCopilotOpen(true);
+            }}
+            style={styles.directFloatingBtn}
+          >
+            <Text style={styles.directFloatingTxt}>SETU AI</Text>
+          </TouchableOpacity>
+        )
+      ) : null}
+
       {ConnectHomeScreen ? (
         <ModuleErrorBoundary
           label="Connect"
@@ -1376,19 +1425,6 @@ function TradeSetuuMainApp() {
               } else if (target?.module === 'logistics') {
                 switchTab('logistics');
               }
-            }}
-          />
-        </ModuleErrorBoundary>
-      ) : null}
-
-      {SetuAiFloatingTrigger && !copilotOpen ? (
-        <ModuleErrorBoundary label="SETU AI Trigger">
-          <SetuAiFloatingTrigger
-            isDark={isDark}
-            mode={showConnectScreen || showNotificationsScreen ? 'mini' : 'square'}
-            onPress={() => {
-              setCopilotFloating(true);
-              setCopilotOpen(true);
             }}
           />
         </ModuleErrorBoundary>
@@ -1900,6 +1936,12 @@ const hdr = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.6,
     overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tsFallbackTxt: {
+    fontSize: 11,
+    fontWeight: '900',
   },
   brandTextCol: {
     marginLeft: 5,
@@ -1975,6 +2017,24 @@ const hdr = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  directFloatingBtn: {
+    position: 'absolute',
+    right: 12,
+    bottom: 92,
+    zIndex: 95,
+    elevation: 18,
+    backgroundColor: '#0B151E',
+    borderColor: '#20BFAE',
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  directFloatingTxt: {
+    color: '#20BFAE',
+    fontSize: 11.5,
+    fontWeight: '900',
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   transWrap: { marginTop: 10 },
   transToggleTxt: { fontSize: 11.5, fontWeight: '800' },
