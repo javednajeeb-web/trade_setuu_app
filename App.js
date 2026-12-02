@@ -67,7 +67,6 @@ let ConnectHomeScreen = null;
 const mConnect = require('./src/src/features/connect/screens/ConnectHomeScreen');
 ConnectHomeScreen = mConnect?.default || mConnect || null;
 
-
 let NotificationsScreen = null;
 try {
   const m = require('./src/features/notifications/screens/NotificationsScreen');
@@ -84,7 +83,6 @@ try {
 const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
 const SetuAiCopilotScreen = aiMod?.default || null;
 const SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
-
 
 let MemoryEngineModule = null;
 try {
@@ -1377,7 +1375,30 @@ function TradeSetuuMainApp() {
       ) : null}
 
       {SetuAiFloatingTrigger && !copilotOpen ? (
-        <ModuleErrorBoundary label="SETU AI Trigger" fallback={null}>
+        <ModuleErrorBoundary
+          label="SETU AI Trigger"
+          renderFallback={({ errorMessage }) => (
+            <View
+              style={{
+                position: 'absolute',
+                right: 12,
+                top: '42%',
+                zIndex: 99,
+                elevation: 15,
+                backgroundColor: '#151F29',
+                borderColor: '#F59E0B',
+                borderWidth: 1,
+                padding: 6,
+                borderRadius: 8,
+                maxWidth: 160,
+              }}
+            >
+              <Text style={{ color: '#F59E0B', fontSize: 10, fontWeight: '700' }}>
+                AI Err: {errorMessage}
+              </Text>
+            </View>
+          )}
+        >
           <SetuAiFloatingTrigger
             isDark={isDark}
             compactSquare={false}
@@ -1415,6 +1436,7 @@ function TradeSetuuMainApp() {
             isDark={isDark}
             floatingWindow={copilotFloating}
             currentContext={currentAiContext}
+            writingStyle="Professional Trade"
             onClose={() => setCopilotOpen(false)}
             onToggleExpand={() => setCopilotFloating((prev) => !prev)}
             onApplyDraftToScreen={(payload) => {
