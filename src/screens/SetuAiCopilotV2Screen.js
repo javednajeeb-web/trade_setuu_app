@@ -56,22 +56,26 @@ const QUICK_PROMPTS = [
   {
     id: 'quote',
     label: 'FOB / CIF Quote Draft',
-    prompt: 'Draft a crisp export quotation message with FOB/CIF terms, packing, inspection, and payment options.',
+    prompt:
+      'Draft a crisp export quotation message with FOB/CIF terms, packing, inspection, and payment options.',
   },
   {
     id: 'buyer_reply',
     label: 'Buyer Enquiry Reply',
-    prompt: 'Write a polite, professional reply to a buyer asking for specs, lab report, MOQ, and port dispatch schedule.',
+    prompt:
+      'Write a polite, professional reply to a buyer asking for specs, lab report, MOQ, and port dispatch schedule.',
   },
   {
     id: 'freight',
     label: 'Freight & Port Check',
-    prompt: 'Summarize key port logistics, container stuffing, and transit checklist for agricultural cargo.',
+    prompt:
+      'Summarize key port logistics, container stuffing, and transit checklist for agricultural cargo.',
   },
   {
     id: 'hindi_summary',
     label: 'Hinglish Brief',
-    prompt: 'Explain the current screen context in simple Hinglish with actionable next steps.',
+    prompt:
+      'Explain the current screen context in simple Hinglish with actionable next steps.',
   },
 ];
 
@@ -200,8 +204,8 @@ export default function SetuAiCopilotV2Screen({
 
   const dragResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 3 || Math.abs(g.dy) > 3,
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
       onPanResponderGrant: () => {
         winPan.setOffset({ x: winOffsetRef.current.x, y: winOffsetRef.current.y });
         winPan.setValue({ x: 0, y: 0 });
@@ -220,6 +224,14 @@ export default function SetuAiCopilotV2Screen({
       },
     })
   ).current;
+
+  const triggerClose = () => {
+    if (typeof onClose === 'function') {
+      try {
+        onClose();
+      } catch (e) {}
+    }
+  };
 
   const handleSendPrompt = (rawPrompt) => {
     const trimmed = String(rawPrompt || inputText || '').trim();
@@ -285,6 +297,7 @@ export default function SetuAiCopilotV2Screen({
         <View style={styles.headerActions}>
           {typeof onToggleExpand === 'function' ? (
             <TouchableOpacity
+              activeOpacity={0.75}
               onPress={onToggleExpand}
               style={[styles.smallBtn, { backgroundColor: palette.pill, borderColor: palette.border }]}
             >
@@ -295,9 +308,9 @@ export default function SetuAiCopilotV2Screen({
           ) : null}
 
           <TouchableOpacity
-            onPress={() => {
-              if (typeof onClose === 'function') onClose();
-            }}
+            activeOpacity={0.7}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            onPress={triggerClose}
             style={[styles.closeBtn, { backgroundColor: palette.pill, borderColor: palette.border }]}
           >
             <Text style={[styles.closeBtnTxt, { color: palette.text }]}>✕</Text>
