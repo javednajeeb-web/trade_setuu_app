@@ -1092,17 +1092,6 @@ function TradeSetuuMainApp() {
 
       <TouchableOpacity
         activeOpacity={0.85}
-        style={[hdr.iconBtn, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
-        onPress={() => {
-          setCopilotFloating(false);
-          setCopilotOpen(true);
-        }}
-      >
-        <Text style={{ color: T.accent, fontSize: 10.5, fontWeight: '900' }}>AI</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
         onPress={() => {
           if (ConnectHomeScreen) setShowConnectScreen(true);
@@ -1393,33 +1382,10 @@ function TradeSetuuMainApp() {
       ) : null}
 
       {SetuAiFloatingTrigger && !copilotOpen ? (
-        <ModuleErrorBoundary
-          label="SETU AI Trigger"
-          renderFallback={({ errorMessage }) => (
-            <View
-              style={{
-                position: 'absolute',
-                right: 12,
-                top: '42%',
-                zIndex: 99,
-                elevation: 15,
-                backgroundColor: '#151F29',
-                borderColor: '#F59E0B',
-                borderWidth: 1,
-                padding: 6,
-                borderRadius: 8,
-                maxWidth: 160,
-              }}
-            >
-              <Text style={{ color: '#F59E0B', fontSize: 10, fontWeight: '700' }}>
-                AI Err: {errorMessage}
-              </Text>
-            </View>
-          )}
-        >
+        <ModuleErrorBoundary label="SETU AI Trigger">
           <SetuAiFloatingTrigger
             isDark={isDark}
-            compactSquare={false}
+            mode={showConnectScreen || showNotificationsScreen ? 'mini' : 'square'}
             onPress={() => {
               setCopilotFloating(true);
               setCopilotOpen(true);
