@@ -923,10 +923,9 @@ function TradeSetuuMainApp() {
   }, []);
 
   const handleOpenCopilot = useCallback(() => {
-    logDiagnostic('warn', 'SetuAiTrigger', `Opening Copilot on screen=${currentAiContext.screenName}`);
-    setCopilotFloating(true);
-    setCopilotOpen(true);
-  }, [currentAiContext.screenName]);
+    // Co-Pilot window is kept closed at this stage so it does not open on top of screens
+    setCopilotOpen(false);
+  }, []);
 
   const handleTriggerPositionChange = useCallback((nextPos) => {
     if (nextPos && typeof nextPos.x === 'number' && typeof nextPos.y === 'number') {
@@ -1459,81 +1458,62 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {copilotOpen ? (
-        !SetuAiCopilotScreen ? (
-          <Modal visible={copilotOpen} transparent animationType="fade">
-            <View style={styles.modalOverlay}>
-              <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
-                <Text style={{ color: T.sub, fontSize: 13 }}>
-                  Co-Pilot module (`SetuAiCopilotV2Screen`) is not available.
-                </Text>
-                <TouchableOpacity
-                  style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
-                  onPress={handleCloseCopilot}
-                >
-                  <Text style={styles.mBtnTxt}>Close</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </Modal>
-        ) : (
-          <ModuleErrorBoundary
-            label="SETU AI Co-Pilot"
-            onError={(err) =>
-              logDiagnostic('error', 'SetuAiCopilotScreen', 'Copilot render failed', err)
-            }
-            renderFallback={({ errorMessage, onRetry }) => (
-              <Modal visible={copilotOpen} transparent animationType="fade">
-                <View style={styles.modalOverlay}>
-                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                    <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
-                    <Text style={{ color: T.sub, fontSize: 13, lineHeight: 19 }}>
-                      Co-Pilot window could not open right now.
-                    </Text>
-                    <Text style={{ color: T.gold, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
-                      Diagnostic: {errorMessage || 'Unknown error'}
-                    </Text>
-                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.pill, borderWidth: 1, borderColor: T.border }]}
-                        onPress={onRetry}
-                      >
-                        <Text style={[styles.mBtnTxt, { color: T.text }]}>Retry</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.accent }]}
-                        onPress={handleCloseCopilot}
-                      >
-                        <Text style={styles.mBtnTxt}>Close</Text>
-                      </TouchableOpacity>
-                    </View>
+      {copilotOpen && SetuAiCopilotScreen ? (
+        <ModuleErrorBoundary
+          label="SETU AI Co-Pilot"
+          onError={(err) =>
+            logDiagnostic('error', 'SetuAiCopilotScreen', 'Copilot render failed', err)
+          }
+          renderFallback={({ errorMessage, onRetry }) => (
+            <Modal visible={copilotOpen} transparent animationType="fade">
+              <View style={styles.modalOverlay}>
+                <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                  <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
+                  <Text style={{ color: T.sub, fontSize: 13, lineHeight: 19 }}>
+                    Co-Pilot window could not open right now.
+                  </Text>
+                  <Text style={{ color: T.gold, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
+                    Diagnostic: {errorMessage || 'Unknown error'}
+                  </Text>
+                  <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                    <TouchableOpacity
+                      style={[styles.mBtn, { backgroundColor: T.pill, borderWidth: 1, borderColor: T.border }]}
+                      onPress={onRetry}
+                    >
+                      <Text style={[styles.mBtnTxt, { color: T.text }]}>Retry</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.mBtn, { backgroundColor: T.accent }]}
+                      onPress={handleCloseCopilot}
+                    >
+                      <Text style={styles.mBtnTxt}>Close</Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
-              </Modal>
-            )}
-          >
-            <SetuAiCopilotScreen
-              isDark={isDark}
-              floatingWindow={copilotFloating}
-              currentContext={currentAiContext}
-              writingStyle="Professional Trade"
-              onClose={handleCloseCopilot}
-              onToggleExpand={() => setCopilotFloating((prev) => !prev)}
-              onApplyDraftToScreen={(payload) => {
-                const draftText = String(payload?.draftText || '').trim();
-                if (!draftText) return;
-                if (commentPost) {
-                  setCommentText(draftText);
-                } else if (modal === 'ad') {
-                  setAdDesc(draftText);
-                } else {
-                  setDraftPreviewText(draftText);
-                }
-              }}
-            />
-          </ModuleErrorBoundary>
-        )
+              </View>
+            </Modal>
+          )}
+        >
+          <SetuAiCopilotScreen
+            isDark={isDark}
+            floatingWindow={copilotFloating}
+            currentContext={currentAiContext}
+            writingStyle="Professional Trade"
+            onClose={handleCloseCopilot}
+            onToggleExpand={() => setCopilotFloating((prev) => !prev)}
+            onApplyDraftToScreen={(payload) => {
+              const draftText = String(payload?.draftText || '').trim();
+              if (!draftText) return;
+              if (commentPost) {
+                setCommentText(draftText);
+              } else if (modal === 'ad') {
+                setAdDesc(draftText);
+              } else {
+                setDraftPreviewText(draftText);
+              }
+            }}
+          />
+        </ModuleErrorBoundary>
       ) : null}
 
       <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
