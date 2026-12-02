@@ -38,6 +38,7 @@ function getTriggerPalette(isDark) {
       teal: '#20BFAE',
       amber: '#F59E0B',
       markBg: '#0B151E',
+      text: '#E7EDF2',
     };
   }
   return {
@@ -45,15 +46,19 @@ function getTriggerPalette(isDark) {
     teal: '#168F88',
     amber: '#D97706',
     markBg: '#E7F3F2',
+    text: '#16202A',
   };
 }
 
-function SetuBrandMark({ palette, label = 'AI', compact = true }) {
+function SetuBrandMark({ palette, mode = 'square' }) {
+  const isMini = mode === 'mini';
+  const isCapsule = mode === 'capsule';
+
   return (
     <View
       style={[
         styles.brandMarkBox,
-        compact && styles.brandMarkCompact,
+        (isMini || !isCapsule) && styles.brandMarkCompact,
         {
           backgroundColor: palette.markBg,
           borderColor: palette.teal,
@@ -65,20 +70,25 @@ function SetuBrandMark({ palette, label = 'AI', compact = true }) {
         <Text
           style={[
             styles.brandMarkLabel,
-            compact && styles.brandMarkLabelCompact,
+            (isMini || !isCapsule) && styles.brandMarkLabelCompact,
             { color: palette.teal },
           ]}
           numberOfLines={1}
         >
-          {label}
+          {isMini ? 'AI' : isCapsule ? 'SETU AI' : 'AI'}
         </Text>
       </View>
+      {!isMini && !isCapsule ? (
+        <Text style={[styles.squareSubLabel, { color: palette.text }]} numberOfLines={1}>
+          SETU
+        </Text>
+      ) : null}
     </View>
   );
 }
 
 /**
- * mode: 'square' (main default) | 'capsule' (adjustable to available width) | 'mini' (tight space)
+ * mode: 'square' (main default) | 'capsule' (adjustable width) | 'mini' (compact space)
  */
 export function SetuAiFloatingTrigger({
   isDark = true,
@@ -102,22 +112,35 @@ export function SetuAiFloatingTrigger({
   const isSquare = resolvedMode === 'square';
   const isMini = resolvedMode === 'mini';
 
-  const maxAllowedCapsuleW = Math.max(96, Math.min(132, winW - 44));
+  const maxAllowedCapsuleW = Math.max(92, Math.min(124, winW - 48));
   const targetCapsuleW =
     typeof capsuleWidth === 'number' && capsuleWidth > 0
-      ? Math.max(88, Math.min(capsuleWidth, maxAllowedCapsuleW))
+      ? Math.max(84, Math.min(capsuleWidth, maxAllowedCapsuleW))
       : maxAllowedCapsuleW;
 
-  const btnW = isSquare || isMini ? 42 : targetCapsuleW;
-  const btnH = isSquare || isMini ? 42 : 40;
+  const btnW = isMini ? 36 : isSquare ? 44 : targetCapsuleW;
+  const btnH = isMini ? 36 : isSquare ? 44 : 38;
 
-  // Middle-right position so it avoids top header and bottom navigation
-  const defaultX = Math.max(10, winW - btnW - 12);
-  const defaultY = Math.max(84, Math.round(winH * 0.42));
+  // Keep above bottom navigation and below top header
+  const minX = 10;
+  const minY = 72;
+  const maxXDefault = Math.max(minX, winW - btnW - 12);
+  const maxYDefault = Math.max(minY, winH - btnH - 88);
+
+  const defaultX = maxXDefault;
+  const defaultY = Math.min(
+    maxYDefault,
+    Math.max(minY, Math.round(winH * 0.66))
+  );
 
   const pan = useRef(new Animated.ValueXY({ x: defaultX, y: defaultY })).current;
   const offsetRef = useRef({ x: defaultX, y: defaultY });
   const movedDistRef = useRef(0);
+  const onPressRef = useRef(onPress);
+
+  useEffect(() => {
+    onPressRef.current = onPress;
+  }, [onPress]);
 
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
@@ -132,11 +155,11 @@ export function SetuAiFloatingTrigger({
   }, []);
 
   useEffect(() => {
-    const clampedX = Math.min(Math.max(10, offsetRef.current.x), Math.max(10, winW - btnW - 10));
-    const clampedY = Math.min(Math.max(68, offsetRef.current.y), Math.max(68, winH - btnH - 64));
+    const clampedX = Math.min(Math.max(minX, offsetRef.current.x), maxXDefault);
+    const clampedY = Math.min(Math.max(minY, offsetRef.current.y), maxYDefault);
     offsetRef.current = { x: clampedX, y: clampedY };
     pan.setValue({ x: clampedX, y: clampedY });
-  }, [winW, winH, btnW, btnH, pan]);
+  }, [minX, minY, maxXDefault, maxYDefault, pan]);
 
   const triggerPulseAndOpen = () => {
     pulseAnim.setValue(0);
@@ -153,15 +176,15 @@ export function SetuAiFloatingTrigger({
       }),
     ]).start();
 
-    if (typeof onPress === 'function') {
-      onPress();
+    if (typeof onPressRef.current === 'function') {
+      onPressRef.current();
     }
   };
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 4 || Math.abs(g.dy) > 4,
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 5 || Math.abs(g.dy) > 5,
       onPanResponderGrant: () => {
         movedDistRef.current = 0;
         pan.setOffset({ x: offsetRef.current.x, y: offsetRef.current.y });
@@ -173,10 +196,8 @@ export function SetuAiFloatingTrigger({
       },
       onPanResponderRelease: (_, g) => {
         pan.flattenOffset();
-        const maxX = Math.max(10, winW - btnW - 10);
-        const maxY = Math.max(68, winH - btnH - 64);
-        const nextX = Math.min(Math.max(10, offsetRef.current.x + g.dx), maxX);
-        const nextY = Math.min(Math.max(68, offsetRef.current.y + g.dy), maxY);
+        const nextX = Math.min(Math.max(minX, offsetRef.current.x + g.dx), maxXDefault);
+        const nextY = Math.min(Math.max(minY, offsetRef.current.y + g.dy), maxYDefault);
         offsetRef.current = { x: nextX, y: nextY };
         pan.setValue({ x: nextX, y: nextY });
 
@@ -217,8 +238,6 @@ export function SetuAiFloatingTrigger({
     : isSquare
     ? squareSource || COPILOT_SQUARE_ASSET || COPILOT_MINI_ASSET
     : capsuleSource || COPILOT_CAPSULE_ASSET || COPILOT_SQUARE_ASSET;
-
-  const fallbackLabel = isMini || isSquare ? 'AI' : 'SETU AI';
 
   return (
     <Animated.View
@@ -267,11 +286,7 @@ export function SetuAiFloatingTrigger({
             ]}
           />
         ) : (
-          <SetuBrandMark
-            palette={palette}
-            label={fallbackLabel}
-            compact={isSquare || isMini}
-          />
+          <SetuBrandMark palette={palette} mode={resolvedMode} />
         )}
       </View>
     </Animated.View>
@@ -285,8 +300,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-    zIndex: 50,
-    elevation: 14,
+    zIndex: 60,
+    elevation: 16,
   },
   pulseRing: {
     position: 'absolute',
@@ -296,19 +311,19 @@ const styles = StyleSheet.create({
   },
   mergedFrame: {
     overflow: 'hidden',
-    borderWidth: 1.2,
+    borderWidth: 1.3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   capsuleFrame: {
-    height: 40,
-    width: 124,
-    borderRadius: 20,
+    height: 38,
+    width: 118,
+    borderRadius: 19,
   },
   squareFrame: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
   },
   miniFrame: {
     width: 36,
@@ -320,10 +335,10 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   capsuleImage: {
-    transform: [{ scale: 1.08 }],
+    transform: [{ scale: 1.06 }],
   },
   squareImage: {
-    transform: [{ scale: 1.06 }],
+    transform: [{ scale: 1.05 }],
   },
   brandMarkBox: {
     width: '100%',
@@ -339,20 +354,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
+    gap: 4,
   },
   amberSpark: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.25,
   },
   brandMarkLabel: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '900',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   brandMarkLabelCompact: {
-    fontSize: 11,
+    fontSize: 10.5,
     letterSpacing: 0,
+  },
+  squareSubLabel: {
+    fontSize: 8,
+    fontWeight: '800',
+    marginTop: 1,
+    opacity: 0.88,
   },
 });
