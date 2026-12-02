@@ -1085,6 +1085,17 @@ function TradeSetuuMainApp() {
 
       <TouchableOpacity
         activeOpacity={0.85}
+        style={[hdr.iconBtn, { backgroundColor: T.accentSoft, borderColor: T.accent }]}
+        onPress={() => {
+          setCopilotFloating(false);
+          setCopilotOpen(true);
+        }}
+      >
+        <Text style={{ color: T.accent, fontSize: 10.5, fontWeight: '900' }}>AI</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
         onPress={() => {
           if (ConnectHomeScreen) setShowConnectScreen(true);
