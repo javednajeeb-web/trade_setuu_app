@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import {
   Platform,
   useColorScheme,
 } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ThemeModule from './src/src/theme/tradeSetuuTheme';
 import TradeBottomNav from './src/src/components/TradeBottomNav';
 import GlobalLogisticsHubScreen from './src/GlobalLogisticsHub';
@@ -92,7 +93,7 @@ try {
   const trigMod = require('./src/screens/SetuAiFloatingTrigger');
   SetuAiFloatingTrigger = trigMod?.SetuAiFloatingTrigger || trigMod?.default || null;
 } catch (e) {
-  logDiagnostic('warn', 'SetuAiFloatingTrigger', 'Failed to load SetuAiFloatingTrigger', e);
+  logDiagnostic('error', 'SetuAiFloatingTrigger', 'Failed to load SetuAiFloatingTrigger', e);
 }
 
 let MemoryEngineModule = null;
@@ -616,6 +617,9 @@ function TradeSetuuMainApp() {
   const [copilotFloating, setCopilotFloating] = useState(true);
   const [draftPreviewText, setDraftPreviewText] = useState('');
 
+  // Preserved floating trigger position across screen switches
+  const triggerPositionRef = useRef(null);
+
   // Universal Memory State
   const [appMemory, setAppMemory] = useState(() => ({
     ...(MemoryEngineModule?.INITIAL_UNIVERSAL_MEMORY || {
@@ -711,6 +715,20 @@ function TradeSetuuMainApp() {
         title: 'Notifications Center',
         summary: 'Trade enquiries, messages, market & network alerts',
       };
+    } else if (showSettingsScreen) {
+      baseCtx = {
+        entityKey: 'module:settings',
+        screenName: 'Settings',
+        title: 'App Settings',
+        summary: 'Theme, preferences & account controls',
+      };
+    } else if (showCreatePostScreen) {
+      baseCtx = {
+        entityKey: 'module:create_post',
+        screenName: 'Create Post',
+        title: 'Create Trade Post',
+        summary: 'Drafting sell offer, buy requirement, or logistics post',
+      };
     } else if (selectedNews) {
       baseCtx = {
         entityKey: `news:${selectedNews.id}`,
@@ -749,6 +767,8 @@ function TradeSetuuMainApp() {
   }, [
     showConnectScreen,
     showNotificationsScreen,
+    showSettingsScreen,
+    showCreatePostScreen,
     selectedNews,
     commentPost,
     activeTab,
@@ -888,12 +908,31 @@ function TradeSetuuMainApp() {
 
   const switchTab = (t) => {
     if (t === 'create') {
+      setShowSettingsScreen(false);
       setShowCreatePostScreen(true);
       return;
     }
+    setShowCreatePostScreen(false);
+    setShowSettingsScreen(false);
     setActiveTab(t);
     setTabHistory((prev) => (prev[prev.length - 1] === t ? prev : [...prev, t]));
   };
+
+  const handleCloseCopilot = useCallback(() => {
+    setCopilotOpen(false);
+  }, []);
+
+  const handleOpenCopilot = useCallback(() => {
+    logDiagnostic('warn', 'SetuAiTrigger', `Opening Copilot on screen=${currentAiContext.screenName}`);
+    setCopilotFloating(true);
+    setCopilotOpen(true);
+  }, [currentAiContext.screenName]);
+
+  const handleTriggerPositionChange = useCallback((nextPos) => {
+    if (nextPos && typeof nextPos.x === 'number' && typeof nextPos.y === 'number') {
+      triggerPositionRef.current = { x: nextPos.x, y: nextPos.y };
+    }
+  }, []);
 
   const shareText = (title, body) =>
     Share.share({
@@ -1128,7 +1167,10 @@ function TradeSetuuMainApp() {
       <TouchableOpacity
         activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => setShowSettingsScreen(true)}
+        onPress={() => {
+          setShowCreatePostScreen(false);
+          setShowSettingsScreen(true);
+        }}
       >
         <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
       </TouchableOpacity>
@@ -1137,59 +1179,6 @@ function TradeSetuuMainApp() {
 
   if (showSplash && SplashScreen) {
     return <SplashScreen onFinish={() => setShowSplash(false)} />;
-  }
-
-  if (showSettingsScreen && SettingsScreen) {
-    return (
-      <View style={{ flex: 1, backgroundColor: T.bg }}>
-        <SettingsScreen
-          theme={themeString}
-          isDark={isDark}
-          themeMode={themeMode}
-          onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
-          onClose={() => setShowSettingsScreen(false)}
-          onSignOut={() => {
-            setShowSettingsScreen(false);
-            setIsLoggedIn(false);
-          }}
-        />
-      </View>
-    );
-  }
-
-  if (showCreatePostScreen && CreatePostScreen) {
-    return (
-      <View style={{ flex: 1, backgroundColor: T.bg }}>
-        <CreatePostScreen
-          theme={themeString}
-          isDark={isDark}
-          onClose={() => setShowCreatePostScreen(false)}
-          onPublishPost={(newPost) => {
-            setPosts((prev) => [
-              {
-                ...newPost,
-                initials: (userName || 'TS')
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase(),
-                trader_name: userName,
-                trader_role: `${userCompany} • Just now`,
-                qty: newPost.qty || 'Bulk / Lot',
-                port: newPost.port || 'EXIM / Domestic',
-                price: newPost.price || 'Best Quote',
-                phone: '+919826100000',
-                comments: [],
-              },
-              ...prev,
-            ]);
-            setShowCreatePostScreen(false);
-            setActiveTab('feed');
-          }}
-        />
-      </View>
-    );
   }
 
   if (!isLoggedIn) {
@@ -1230,7 +1219,9 @@ function TradeSetuuMainApp() {
     );
   }
 
-  const triggerMode = showConnectScreen || showNotificationsScreen ? 'mini' : 'square';
+  const isCompactSpaceScreen =
+    showConnectScreen || showNotificationsScreen || showCreatePostScreen || showSettingsScreen;
+  const triggerMode = isCompactSpaceScreen ? 'mini' : 'square';
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 }}>
@@ -1239,123 +1230,161 @@ function TradeSetuuMainApp() {
         backgroundColor={T.bg}
       />
 
-      {renderTopHeader()}
+      {!showSettingsScreen && !showCreatePostScreen ? renderTopHeader() : null}
 
-      {activeTab === 'feed' && HomeScreen && (
-        <HomeScreen
-          theme={themeString}
-          isDark={isDark}
-          posts={posts}
-          newsList={newsList}
-          searchQuery={searchQuery}
-          onResetFilters={() => setSearchQuery('')}
-          onSelectNews={(n) => setSelectedNews(n)}
-          onShareItem={shareText}
-          onOpenLink={openFilteredLink}
-          onOpenWhatsApp={openWA}
-          onOpenComment={(post) => setCommentPost(post)}
-          likedIds={likedIds}
-          onToggleLike={(postId) =>
-            setLikedIds(
-              likedIds.includes(postId)
-                ? likedIds.filter((i) => i !== postId)
-                : [...likedIds, postId]
-            )
+      {showSettingsScreen && SettingsScreen ? (
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <SettingsScreen
+            theme={themeString}
+            isDark={isDark}
+            themeMode={themeMode}
+            onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
+            onClose={() => setShowSettingsScreen(false)}
+            onSignOut={() => {
+              setShowSettingsScreen(false);
+              setIsLoggedIn(false);
+            }}
+          />
+        </View>
+      ) : showCreatePostScreen && CreatePostScreen ? (
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <CreatePostScreen
+            theme={themeString}
+            isDark={isDark}
+            onClose={() => setShowCreatePostScreen(false)}
+            onPublishPost={(newPost) => {
+              setPosts((prev) => [
+                {
+                  ...newPost,
+                  initials: (userName || 'TS')
+                    .split(' ')
+                    .map((w) => w[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase(),
+                  trader_name: userName,
+                  trader_role: `${userCompany} • Just now`,
+                  qty: newPost.qty || 'Bulk / Lot',
+                  port: newPost.port || 'EXIM / Domestic',
+                  price: newPost.price || 'Best Quote',
+                  phone: '+919826100000',
+                  comments: [],
+                },
+                ...prev,
+              ]);
+              setShowCreatePostScreen(false);
+              setActiveTab('feed');
+            }}
+          />
+        </View>
+      ) : (
+        <>
+          {activeTab === 'feed' && HomeScreen && (
+            <HomeScreen
+              theme={themeString}
+              isDark={isDark}
+              posts={posts}
+              newsList={newsList}
+              searchQuery={searchQuery}
+              onResetFilters={() => setSearchQuery('')}
+              onSelectNews={(n) => setSelectedNews(n)}
+              onShareItem={shareText}
+              onOpenLink={openFilteredLink}
+              onOpenWhatsApp={openWA}
+              onOpenComment={(post) => setCommentPost(post)}
+              likedIds={likedIds}
+              onToggleLike={(postId) =>
+                setLikedIds(
+                  likedIds.includes(postId)
+                    ? likedIds.filter((i) => i !== postId)
+                    : [...likedIds, postId]
+                )
+              }
+              savedIds={savedIds}
+              onToggleSave={(postId) =>
+                setSavedIds(
+                  savedIds.includes(postId)
+                    ? savedIds.filter((i) => i !== postId)
+                    : [...savedIds, postId]
+                )
+              }
+              renderTranslationBlock={renderTranslationBlock}
+              renderFeedMedia={renderFeedMedia}
+              contentBottomPadding={112}
+            />
+          )}
+
+          {activeTab === 'mandi' && MarketPulseScreen && (
+            <View style={{ flex: 1, backgroundColor: T.bg }}>
+              <MarketPulseScreen
+                theme={themeString}
+                isDark={isDark}
+                onBackToApp={() => switchTab('feed')}
+              />
+            </View>
+          )}
+
+          {activeTab === 'logistics' && GlobalLogisticsHubScreen && (
+            <View style={{ flex: 1, backgroundColor: T.bg }}>
+              <GlobalLogisticsHubScreen
+                theme={themeString}
+                isDark={isDark}
+                onExitHub={() => switchTab('feed')}
+              />
+            </View>
+          )}
+
+          {activeTab === 'services' && ServiceHubScreen && (
+            <View style={{ flex: 1, backgroundColor: T.bg }}>
+              <ServiceHubScreen
+                theme={themeString}
+                isDark={isDark}
+                isPaid={isPaid}
+                vaultBalance={vaultBalance}
+                onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
+                onOpenCalc={() => switchTab('services')}
+                onOpenLogistics={() => switchTab('logistics')}
+              />
+            </View>
+          )}
+
+          {TradeBottomNav && (
+            <TradeBottomNav
+              activeTab={activeTab}
+              isDark={isDark}
+              onSelectTab={switchTab}
+            />
+          )}
+        </>
+      )}
+
+      {!copilotOpen && SetuAiFloatingTrigger ? (
+        <ModuleErrorBoundary
+          label="SETU AI Trigger"
+          onError={(err) =>
+            logDiagnostic('error', 'SetuAiFloatingTrigger', 'Trigger runtime failure', err)
           }
-          savedIds={savedIds}
-          onToggleSave={(postId) =>
-            setSavedIds(
-              savedIds.includes(postId)
-                ? savedIds.filter((i) => i !== postId)
-                : [...savedIds, postId]
-            )
-          }
-          renderTranslationBlock={renderTranslationBlock}
-          renderFeedMedia={renderFeedMedia}
-          contentBottomPadding={112}
-        />
-      )}
-
-      {activeTab === 'mandi' && MarketPulseScreen && (
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
-          <MarketPulseScreen
-            theme={themeString}
-            isDark={isDark}
-            onBackToApp={() => switchTab('feed')}
-          />
-        </View>
-      )}
-
-      {activeTab === 'logistics' && GlobalLogisticsHubScreen && (
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
-          <GlobalLogisticsHubScreen
-            theme={themeString}
-            isDark={isDark}
-            onExitHub={() => switchTab('feed')}
-          />
-        </View>
-      )}
-
-      {activeTab === 'services' && ServiceHubScreen && (
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
-          <ServiceHubScreen
-            theme={themeString}
-            isDark={isDark}
-            isPaid={isPaid}
-            vaultBalance={vaultBalance}
-            onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
-            onOpenCalc={() => switchTab('services')}
-            onOpenLogistics={() => switchTab('logistics')}
-          />
-        </View>
-      )}
-
-      {TradeBottomNav && (
-        <TradeBottomNav
-          activeTab={activeTab}
-          isDark={isDark}
-          onSelectTab={switchTab}
-        />
-      )}
-
-      {!copilotOpen ? (
-        SetuAiFloatingTrigger ? (
-          <ModuleErrorBoundary
-            label="SETU AI Trigger"
-            fallback={
+          renderFallback={({ errorMessage, onRetry }) => {
+            logDiagnostic('error', 'SetuAiTriggerBoundary', errorMessage);
+            return (
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => {
-                  setCopilotFloating(true);
-                  setCopilotOpen(true);
-                }}
-                style={styles.directFloatingBtn}
+                onPress={onRetry}
+                style={errStyles.diagChip}
               >
-                <Text style={styles.directFloatingTxt}>SETU AI</Text>
+                <Text style={errStyles.diagChipTxt}>AI Trigger Retry</Text>
               </TouchableOpacity>
-            }
-          >
-            <SetuAiFloatingTrigger
-              isDark={isDark}
-              mode={triggerMode}
-              onPress={() => {
-                setCopilotFloating(true);
-                setCopilotOpen(true);
-              }}
-            />
-          </ModuleErrorBoundary>
-        ) : (
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => {
-              setCopilotFloating(true);
-              setCopilotOpen(true);
-            }}
-            style={styles.directFloatingBtn}
-          >
-            <Text style={styles.directFloatingTxt}>SETU AI</Text>
-          </TouchableOpacity>
-        )
+            );
+          }}
+        >
+          <SetuAiFloatingTrigger
+            isDark={isDark}
+            mode={triggerMode}
+            initialPosition={triggerPositionRef.current}
+            onPositionChange={handleTriggerPositionChange}
+            onPress={handleOpenCopilot}
+          />
+        </ModuleErrorBoundary>
       ) : null}
 
       {ConnectHomeScreen ? (
@@ -1430,48 +1459,81 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {SetuAiCopilotScreen && copilotOpen ? (
-        <ModuleErrorBoundary
-          label="SETU AI Co-Pilot"
-          fallback={
-            <Modal visible={copilotOpen} transparent animationType="fade">
-              <View style={styles.modalOverlay}>
-                <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                  <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
-                  <Text style={{ color: T.sub, fontSize: 13 }}>
-                    Co-Pilot window could not open right now.
-                  </Text>
-                  <TouchableOpacity
-                    style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
-                    onPress={() => setCopilotOpen(false)}
-                  >
-                    <Text style={styles.mBtnTxt}>Close</Text>
-                  </TouchableOpacity>
-                </View>
+      {copilotOpen ? (
+        !SetuAiCopilotScreen ? (
+          <Modal visible={copilotOpen} transparent animationType="fade">
+            <View style={styles.modalOverlay}>
+              <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
+                <Text style={{ color: T.sub, fontSize: 13 }}>
+                  Co-Pilot module (`SetuAiCopilotV2Screen`) is not available.
+                </Text>
+                <TouchableOpacity
+                  style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
+                  onPress={handleCloseCopilot}
+                >
+                  <Text style={styles.mBtnTxt}>Close</Text>
+                </TouchableOpacity>
               </View>
-            </Modal>
-          }
-        >
-          <SetuAiCopilotScreen
-            isDark={isDark}
-            floatingWindow={copilotFloating}
-            currentContext={currentAiContext}
-            writingStyle="Professional Trade"
-            onClose={() => setCopilotOpen(false)}
-            onToggleExpand={() => setCopilotFloating((prev) => !prev)}
-            onApplyDraftToScreen={(payload) => {
-              const draftText = String(payload?.draftText || '').trim();
-              if (!draftText) return;
-              if (commentPost) {
-                setCommentText(draftText);
-              } else if (modal === 'ad') {
-                setAdDesc(draftText);
-              } else {
-                setDraftPreviewText(draftText);
-              }
-            }}
-          />
-        </ModuleErrorBoundary>
+            </View>
+          </Modal>
+        ) : (
+          <ModuleErrorBoundary
+            label="SETU AI Co-Pilot"
+            onError={(err) =>
+              logDiagnostic('error', 'SetuAiCopilotScreen', 'Copilot render failed', err)
+            }
+            renderFallback={({ errorMessage, onRetry }) => (
+              <Modal visible={copilotOpen} transparent animationType="fade">
+                <View style={styles.modalOverlay}>
+                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                    <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
+                    <Text style={{ color: T.sub, fontSize: 13, lineHeight: 19 }}>
+                      Co-Pilot window could not open right now.
+                    </Text>
+                    <Text style={{ color: T.gold, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
+                      Diagnostic: {errorMessage || 'Unknown error'}
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                      <TouchableOpacity
+                        style={[styles.mBtn, { backgroundColor: T.pill, borderWidth: 1, borderColor: T.border }]}
+                        onPress={onRetry}
+                      >
+                        <Text style={[styles.mBtnTxt, { color: T.text }]}>Retry</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.mBtn, { backgroundColor: T.accent }]}
+                        onPress={handleCloseCopilot}
+                      >
+                        <Text style={styles.mBtnTxt}>Close</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                </View>
+              </Modal>
+            )}
+          >
+            <SetuAiCopilotScreen
+              isDark={isDark}
+              floatingWindow={copilotFloating}
+              currentContext={currentAiContext}
+              writingStyle="Professional Trade"
+              onClose={handleCloseCopilot}
+              onToggleExpand={() => setCopilotFloating((prev) => !prev)}
+              onApplyDraftToScreen={(payload) => {
+                const draftText = String(payload?.draftText || '').trim();
+                if (!draftText) return;
+                if (commentPost) {
+                  setCommentText(draftText);
+                } else if (modal === 'ad') {
+                  setAdDesc(draftText);
+                } else {
+                  setDraftPreviewText(draftText);
+                }
+              }}
+            />
+          </ModuleErrorBoundary>
+        )
       ) : null}
 
       <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
@@ -1600,8 +1662,10 @@ function TradeSetuuMainApp() {
                 onPress={() => {
                   setDrawerOpen(false);
                   if (m.id === 'logistics') switchTab('logistics');
-                  else if (m.id === 'settings') setShowSettingsScreen(true);
-                  else if (m.id === 'logout') setIsLoggedIn(false);
+                  else if (m.id === 'settings') {
+                    setShowCreatePostScreen(false);
+                    setShowSettingsScreen(true);
+                  } else if (m.id === 'logout') setIsLoggedIn(false);
                   else if (m.id === 'custom_ad')
                     Alert.alert('Custom Ad Manager', 'Available with Paid Subscription (Coming Soon).');
                   else setModal(m.id);
@@ -1847,24 +1911,26 @@ function TradeSetuuMainApp() {
 
 export default function App() {
   return (
-    <ModuleErrorBoundary
-      label="Trade SETUU"
-      renderFallback={({ errorMessage, onRetry }) => (
-        <SafeAreaView style={errStyles.root}>
-          <View style={errStyles.card}>
-            <Text style={errStyles.title}>Trade SETUU Recovery Mode</Text>
-            <Text style={errStyles.msg}>
-              {errorMessage || 'Startup error was caught safely with diagnostic logging enabled.'}
-            </Text>
-            <TouchableOpacity style={errStyles.btn} onPress={onRetry}>
-              <Text style={errStyles.btnTxt}>Reload App</Text>
-            </TouchableOpacity>
-          </View>
-        </SafeAreaView>
-      )}
-    >
-      <TradeSetuuMainApp />
-    </ModuleErrorBoundary>
+    <SafeAreaProvider>
+      <ModuleErrorBoundary
+        label="Trade SETUU"
+        renderFallback={({ errorMessage, onRetry }) => (
+          <SafeAreaView style={errStyles.root}>
+            <View style={errStyles.card}>
+              <Text style={errStyles.title}>Trade SETUU Recovery Mode</Text>
+              <Text style={errStyles.msg}>
+                {errorMessage || 'Startup error was caught safely with diagnostic logging enabled.'}
+              </Text>
+              <TouchableOpacity style={errStyles.btn} onPress={onRetry}>
+                <Text style={errStyles.btnTxt}>Reload App</Text>
+              </TouchableOpacity>
+            </View>
+          </SafeAreaView>
+        )}
+      >
+        <TradeSetuuMainApp />
+      </ModuleErrorBoundary>
+    </SafeAreaProvider>
   );
 }
 
@@ -1889,6 +1955,24 @@ const errStyles = StyleSheet.create({
     backgroundColor: '#151F29',
     borderWidth: 1,
     borderColor: '#C9B89A',
+  },
+  diagChip: {
+    position: 'absolute',
+    right: 12,
+    bottom: 92,
+    zIndex: 95,
+    elevation: 18,
+    backgroundColor: '#151F29',
+    borderColor: '#C9B89A',
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  diagChipTxt: {
+    color: '#E7EDF2',
+    fontSize: 11,
+    fontWeight: '800',
   },
   title: {
     color: '#E7EDF2',
@@ -2017,24 +2101,6 @@ const hdr = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  directFloatingBtn: {
-    position: 'absolute',
-    right: 12,
-    bottom: 92,
-    zIndex: 95,
-    elevation: 18,
-    backgroundColor: '#0B151E',
-    borderColor: '#20BFAE',
-    borderWidth: 1.5,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 14,
-  },
-  directFloatingTxt: {
-    color: '#20BFAE',
-    fontSize: 11.5,
-    fontWeight: '900',
-  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   transWrap: { marginTop: 10 },
   transToggleTxt: { fontSize: 11.5, fontWeight: '800' },
