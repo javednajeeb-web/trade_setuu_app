@@ -381,31 +381,6 @@ export function SetuAiFloatingTrigger({
   );
 }
 
-
-  
-        ]}
-      >
-        {activeSource ? (
-          <Image
-            source={activeSource}
-            resizeMode="cover"
-            style={[
-              styles.assetImage,
-              compactSquare ? styles.squareImage : styles.capsuleImage,
-            ]}
-          />
-        ) : (
-          <SetuBrandMark
-            palette={palette}
-            label={compactSquare ? 'AI' : 'SETU AI'}
-            compact={compactSquare}
-          />
-        )}
-      </View>
-    </Animated.View>
-  );
-}
-
 export default function SetuAiCopilotV2Screen({
   isDark = true,
   floatingWindow = false,
@@ -830,6 +805,7 @@ export default function SetuAiCopilotV2Screen({
   );
 }
 
+const styles = StyleSheet.create({
   floatingMover: {
     position: 'absolute',
     top: 0,
@@ -837,7 +813,6 @@ export default function SetuAiCopilotV2Screen({
     zIndex: 50,
     elevation: 14,
   },
-
   pulseRing: {
     position: 'absolute',
     width: '100%',
