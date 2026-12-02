@@ -82,7 +82,14 @@ try {
 
 const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
 const SetuAiCopilotScreen = aiMod?.default || null;
-const SetuAiFloatingTrigger = aiMod?.SetuAiFloatingTrigger || null;
+
+let SetuAiFloatingTrigger = null;
+try {
+  const trigMod = require('./src/screens/SetuAiFloatingTrigger');
+  SetuAiFloatingTrigger = trigMod?.SetuAiFloatingTrigger || trigMod?.default || null;
+} catch (e) {
+  logDiagnostic('warn', 'SetuAiFloatingTrigger', 'Failed to load SetuAiFloatingTrigger', e);
+}
 
 let MemoryEngineModule = null;
 try {
