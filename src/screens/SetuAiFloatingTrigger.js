@@ -1,6 +1,6 @@
 // src/screens/SetuAiFloatingTrigger.js
 
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,23 +15,46 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const DRAG_THRESHOLD = 9;
+const TAP_DEBOUNCE_MS = 250;
 
-function safeRequireImage(loader) {
+function logAssetDiagnostic(level, detail) {
   try {
-    return loader();
+    if (level === 'error') {
+      console.error(`[SetuAiFloatingTrigger] ${detail}`);
+    } else {
+      console.warn(`[SetuAiFloatingTrigger] ${detail}`);
+    }
+  } catch (e) {}
+}
+
+function safeRequireImage(loader, assetName) {
+  try {
+    const resolved = loader();
+    if (!resolved) {
+      logAssetDiagnostic('warn', `Asset "${assetName}" resolved to empty/null`);
+      return null;
+    }
+    return resolved;
   } catch (e) {
+    logAssetDiagnostic(
+      'warn',
+      `Failed to require asset "${assetName}": ${String(e?.message || e)}`
+    );
     return null;
   }
 }
 
-const COPILOT_CAPSULE_ASSET = safeRequireImage(() =>
-  require('../../IMG_20261128_171321.png')
+const COPILOT_CAPSULE_ASSET = safeRequireImage(
+  () => require('../../IMG_20261128_171321.png'),
+  'IMG_20261128_171321.png (capsule)'
 );
-const COPILOT_SQUARE_ASSET = safeRequireImage(() =>
-  require('../../IMG_20261128_171240.png')
+const COPILOT_SQUARE_ASSET = safeRequireImage(
+  () => require('../../IMG_20261128_171240.png'),
+  'IMG_20261128_171240.png (square)'
 );
-const COPILOT_MINI_ASSET = safeRequireImage(() =>
-  require('../../IMG_20261128_171404.png')
+const COPILOT_MINI_ASSET = safeRequireImage(
+  () => require('../../IMG_20261128_171404.png'),
+  'IMG_20261128_171404.png (mini)'
 );
 
 function getTriggerPalette(isDark) {
@@ -126,7 +149,7 @@ function SetuBrandedFallback({ palette, mode = 'square' }) {
 }
 
 /**
- * mode: 'square' (main default) | 'capsule' (compact width) | 'mini' (tight space)
+ * mode: 'square' (main default) | 'capsule' (adjustable width) | 'mini' (tight space)
  */
 export function SetuAiFloatingTrigger({
   isDark = true,
@@ -136,6 +159,8 @@ export function SetuAiFloatingTrigger({
   capsuleSource,
   squareSource,
   miniSource,
+  initialPosition,
+  onPositionChange,
   onPress,
 }) {
   const insets = useSafeAreaInsets();
@@ -145,18 +170,11 @@ export function SetuAiFloatingTrigger({
 
   useEffect(() => {
     const sub = Dimensions.addEventListener('change', ({ window }) => {
-      if (window) setDims(window);
+      if (window && typeof window.width === 'number' && typeof window.height === 'number') {
+        setDims(window);
+      }
     });
-    return () => sub?.remove();
-  }, []);
-
-  useEffect(() => {
-    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
-    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
+    return () => sub?.remove?.();
   }, []);
 
   const winW = dims.width || 360;
@@ -174,7 +192,7 @@ export function SetuAiFloatingTrigger({
 
   const maxAllowedCapsuleW = Math.max(
     92,
-    Math.min(124, winW - ((insets.left || 0) + (insets.right || 0) + 32))
+    Math.min(128, winW - ((insets.left || 0) + (insets.right || 0) + 32))
   );
   const targetCapsuleW =
     typeof capsuleWidth === 'number' && capsuleWidth > 0
@@ -188,7 +206,7 @@ export function SetuAiFloatingTrigger({
     const minX = Math.max(10, (insets.left || 0) + 10);
     const minY = Math.max(68, (insets.top || 0) + 64);
     const maxX = Math.max(minX, winW - btnW - Math.max(10, (insets.right || 0) + 10));
-    const maxY = Math.max(minY, winH - btnH - Math.max(76, (insets.bottom || 0) + 74));
+    const maxY = Math.max(minY, winH - btnH - Math.max(84, (insets.bottom || 0) + 82));
     const defaultX = maxX;
     const defaultY = Math.min(maxY, Math.max(minY, Math.round(winH * 0.56)));
     return { minX, minY, maxX, maxY, defaultX, defaultY };
@@ -197,32 +215,83 @@ export function SetuAiFloatingTrigger({
   const boundsRef = useRef(bounds);
   boundsRef.current = bounds;
 
-  const pan = useRef(
-    new Animated.ValueXY({ x: bounds.defaultX, y: bounds.defaultY })
-  ).current;
+  const seedX =
+    typeof initialPosition?.x === 'number' ? initialPosition.x : bounds.defaultX;
+  const seedY =
+    typeof initialPosition?.y === 'number' ? initialPosition.y : bounds.defaultY;
 
-  // Initial coordinates at the start of the active drag gesture
-  const gestureStartPositionRef = useRef({
-    x: bounds.defaultX,
-    y: bounds.defaultY,
-  });
+  const clampedSeed = {
+    x: Math.min(Math.max(bounds.minX, seedX), bounds.maxX),
+    y: Math.min(Math.max(bounds.minY, seedY), bounds.maxY),
+  };
 
-  // Last clamped/confirmed position on screen (used for sync, release, and terminate)
-  const lastValidPositionRef = useRef({
-    x: bounds.defaultX,
-    y: bounds.defaultY,
-  });
+  const pan = useRef(new Animated.ValueXY(clampedSeed)).current;
+  const gestureStartPositionRef = useRef(clampedSeed);
+  const lastValidPositionRef = useRef(clampedSeed);
 
   const isDraggingRef = useRef(false);
   const hasDraggedRef = useRef(false);
+  const pendingTapCandidateRef = useRef(false);
   const tapLockRef = useRef(false);
   const tapLockTimeoutRef = useRef(null);
 
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
 
+  const onPositionChangeRef = useRef(onPositionChange);
+  onPositionChangeRef.current = onPositionChange;
+
   const pulseAnim = useRef(new Animated.Value(0)).current;
   const pressScale = useRef(new Animated.Value(1)).current;
+
+  const clampToBounds = useCallback((rawX, rawY) => {
+    const { minX, minY, maxX, maxY } = boundsRef.current;
+    return {
+      x: Math.min(Math.max(minX, rawX), maxX),
+      y: Math.min(Math.max(minY, rawY), maxY),
+    };
+  }, []);
+
+  const commitPosition = useCallback((pos) => {
+    lastValidPositionRef.current = pos;
+    gestureStartPositionRef.current = pos;
+    if (typeof onPositionChangeRef.current === 'function') {
+      try {
+        onPositionChangeRef.current(pos);
+      } catch (e) {}
+    }
+  }, []);
+
+  // Preserve last valid position across keyboard open/close without resetting
+  useEffect(() => {
+    const showSub = Keyboard.addListener('keyboardDidShow', () => {
+      const preserved = clampToBounds(
+        lastValidPositionRef.current.x,
+        lastValidPositionRef.current.y
+      );
+      isDraggingRef.current = false;
+      hasDraggedRef.current = false;
+      pendingTapCandidateRef.current = false;
+      commitPosition(preserved);
+      pan.flattenOffset();
+      pan.setValue(preserved);
+      setKeyboardVisible(true);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      const restored = clampToBounds(
+        lastValidPositionRef.current.x,
+        lastValidPositionRef.current.y
+      );
+      commitPosition(restored);
+      pan.setOffset({ x: 0, y: 0 });
+      pan.setValue(restored);
+      setKeyboardVisible(false);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [clampToBounds, commitPosition, pan]);
 
   useEffect(() => {
     return () => {
@@ -233,29 +302,35 @@ export function SetuAiFloatingTrigger({
     };
   }, []);
 
-  const clampToBounds = (rawX, rawY) => {
-    const { minX, minY, maxX, maxY } = boundsRef.current;
-    return {
-      x: Math.min(Math.max(minX, rawX), maxX),
-      y: Math.min(Math.max(minY, rawY), maxY),
-    };
-  };
+  // Honor external initialPosition updates when not mid-drag
+  useEffect(() => {
+    if (isDraggingRef.current) return;
+    if (
+      typeof initialPosition?.x === 'number' &&
+      typeof initialPosition?.y === 'number'
+    ) {
+      const nextPos = clampToBounds(initialPosition.x, initialPosition.y);
+      lastValidPositionRef.current = nextPos;
+      gestureStartPositionRef.current = nextPos;
+      pan.setOffset({ x: 0, y: 0 });
+      pan.setValue(nextPos);
+    }
+  }, [initialPosition?.x, initialPosition?.y, clampToBounds, pan]);
 
-  // Sync position when screen dimensions/insets/mode change, without interrupting active drag
+  // Sync and clamp saved position when screen dimensions, insets, or mode change
   useEffect(() => {
     if (isDraggingRef.current) return;
     const synced = clampToBounds(
       lastValidPositionRef.current.x,
       lastValidPositionRef.current.y
     );
-    lastValidPositionRef.current = synced;
-    gestureStartPositionRef.current = synced;
+    commitPosition(synced);
     pan.setOffset({ x: 0, y: 0 });
     pan.setValue(synced);
-  }, [bounds, pan]);
+  }, [bounds, resolvedMode, keyboardVisible, pan, clampToBounds, commitPosition]);
 
-  // Single source of truth for tap execution (invoked strictly on clean release)
-  const fireSingleTap = () => {
+  // Single authoritative tap handler (invoked once on clean tap release or non-drag termination)
+  const fireSingleTap = useCallback(() => {
     if (tapLockRef.current) return;
     tapLockRef.current = true;
 
@@ -265,7 +340,7 @@ export function SetuAiFloatingTrigger({
     tapLockTimeoutRef.current = setTimeout(() => {
       tapLockRef.current = false;
       tapLockTimeoutRef.current = null;
-    }, 250);
+    }, TAP_DEBOUNCE_MS);
 
     pulseAnim.setValue(0);
     Animated.parallel([
@@ -293,16 +368,17 @@ export function SetuAiFloatingTrigger({
     if (typeof onPressRef.current === 'function') {
       onPressRef.current();
     }
-  };
+  }, [pulseAnim, pressScale]);
 
   const panResponder = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onStartShouldSetPanResponderCapture: () => false,
       onMoveShouldSetPanResponder: (_, g) =>
-        Math.hypot(g.dx, g.dy) > DRAG_THRESHOLD,
+        Math.hypot(g?.dx || 0, g?.dy || 0) > DRAG_THRESHOLD,
       onMoveShouldSetPanResponderCapture: (_, g) =>
-        Math.hypot(g.dx, g.dy) > DRAG_THRESHOLD,
+        Math.hypot(g?.dx || 0, g?.dy || 0) > DRAG_THRESHOLD,
+      onPanResponderTerminationRequest: () => !isDraggingRef.current,
       onPanResponderGrant: () => {
         const startPos = clampToBounds(
           lastValidPositionRef.current.x,
@@ -310,8 +386,9 @@ export function SetuAiFloatingTrigger({
         );
         gestureStartPositionRef.current = startPos;
         lastValidPositionRef.current = startPos;
-        isDraggingRef.current = true;
+        isDraggingRef.current = false;
         hasDraggedRef.current = false;
+        pendingTapCandidateRef.current = true;
 
         // Keep offset at (0, 0) so pan.x and pan.y always represent exact coordinates
         pan.setOffset({ x: 0, y: 0 });
@@ -322,9 +399,14 @@ export function SetuAiFloatingTrigger({
         const dy = g?.dy || 0;
         const dist = Math.hypot(dx, dy);
 
-        if (dist > DRAG_THRESHOLD) {
-          hasDraggedRef.current = true;
+        // Do not shift button or update lastValidPositionRef until movement exceeds DRAG_THRESHOLD
+        if (dist <= DRAG_THRESHOLD && !hasDraggedRef.current) {
+          return;
         }
+
+        isDraggingRef.current = true;
+        hasDraggedRef.current = true;
+        pendingTapCandidateRef.current = false;
 
         const candidate = clampToBounds(
           gestureStartPositionRef.current.x + dx,
@@ -338,43 +420,60 @@ export function SetuAiFloatingTrigger({
         const dy = g?.dy || 0;
         const dist = Math.hypot(dx, dy);
         const didDrag = hasDraggedRef.current || dist > DRAG_THRESHOLD;
+        const shouldFireTap = !didDrag && pendingTapCandidateRef.current;
 
-        const finalized = didDrag
-          ? clampToBounds(
-              gestureStartPositionRef.current.x + dx,
-              gestureStartPositionRef.current.y + dy
-            )
-          : clampToBounds(
-              lastValidPositionRef.current.x,
-              lastValidPositionRef.current.y
-            );
+        if (!didDrag) {
+          const stablePos = clampToBounds(
+            lastValidPositionRef.current.x,
+            lastValidPositionRef.current.y
+          );
+          commitPosition(stablePos);
+          pan.flattenOffset();
+          pan.setValue(stablePos);
+          isDraggingRef.current = false;
+          hasDraggedRef.current = false;
+          pendingTapCandidateRef.current = false;
+          if (shouldFireTap) {
+            fireSingleTap();
+          }
+          return;
+        }
 
-        lastValidPositionRef.current = finalized;
-        gestureStartPositionRef.current = finalized;
+        const finalized = clampToBounds(
+          gestureStartPositionRef.current.x + dx,
+          gestureStartPositionRef.current.y + dy
+        );
+
+        commitPosition(finalized);
         pan.flattenOffset();
         pan.setValue(finalized);
 
         isDraggingRef.current = false;
         hasDraggedRef.current = false;
-
-        if (!didDrag) {
-          fireSingleTap();
-        }
+        pendingTapCandidateRef.current = false;
       },
       onPanResponderTerminate: () => {
-        // Preserve lastValidPositionRef.current without calculating from interrupted dx/dy
+        // Primary state flags determine whether a clean tap was pending or a drag was active
+        const wasDragging = isDraggingRef.current || hasDraggedRef.current;
+        const rescueCleanTap = !wasDragging && pendingTapCandidateRef.current;
+
+        // Preserve lastValidPositionRef without restoring original position or trusting terminated dx/dy
         const preserved = clampToBounds(
           lastValidPositionRef.current.x,
           lastValidPositionRef.current.y
         );
 
-        lastValidPositionRef.current = preserved;
-        gestureStartPositionRef.current = preserved;
+        commitPosition(preserved);
         pan.flattenOffset();
         pan.setValue(preserved);
 
         isDraggingRef.current = false;
         hasDraggedRef.current = false;
+        pendingTapCandidateRef.current = false;
+
+        if (rescueCleanTap) {
+          fireSingleTap();
+        }
       },
       onShouldBlockNativeResponder: () => false,
     })
@@ -451,9 +550,15 @@ export function SetuAiFloatingTrigger({
           <Image
             source={rawSource}
             resizeMode="contain"
-            onError={() =>
-              setImageErrorMap((prev) => ({ ...prev, [assetKey]: true }))
-            }
+            onError={(e) => {
+              logAssetDiagnostic(
+                'warn',
+                `Image render failed for mode="${assetKey}": ${String(
+                  e?.nativeEvent?.error || 'unknown error'
+                )}`
+              );
+              setImageErrorMap((prev) => ({ ...prev, [assetKey]: true }));
+            }}
             style={styles.assetImage}
           />
         ) : (
