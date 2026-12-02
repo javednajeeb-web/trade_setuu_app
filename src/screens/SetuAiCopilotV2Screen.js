@@ -230,8 +230,9 @@ export function SetuAiFloatingTrigger({
   const btnW = compactSquare ? 46 : 148;
   const btnH = 46;
 
+  // Center-right position so it stays clear of top header and bottom nav
   const defaultX = Math.max(12, winW - btnW - 14);
-  const defaultY = Math.max(60, winH - btnH - 96);
+  const defaultY = Math.max(80, Math.round(winH * 0.42));
 
   const pan = useRef(new Animated.ValueXY({ x: defaultX, y: defaultY })).current;
   const offsetRef = useRef({ x: defaultX, y: defaultY });
@@ -251,7 +252,7 @@ export function SetuAiFloatingTrigger({
 
   useEffect(() => {
     const clampedX = Math.min(Math.max(10, offsetRef.current.x), Math.max(10, winW - btnW - 10));
-    const clampedY = Math.min(Math.max(44, offsetRef.current.y), Math.max(44, winH - btnH - 24));
+    const clampedY = Math.min(Math.max(64, offsetRef.current.y), Math.max(64, winH - btnH - 40));
     offsetRef.current = { x: clampedX, y: clampedY };
     pan.setValue({ x: clampedX, y: clampedY });
   }, [winW, winH, btnW, btnH, pan]);
@@ -292,9 +293,9 @@ export function SetuAiFloatingTrigger({
       onPanResponderRelease: (_, g) => {
         pan.flattenOffset();
         const maxX = Math.max(10, winW - btnW - 10);
-        const maxY = Math.max(44, winH - btnH - 24);
+        const maxY = Math.max(64, winH - btnH - 40);
         const nextX = Math.min(Math.max(10, offsetRef.current.x + g.dx), maxX);
-        const nextY = Math.min(Math.max(44, offsetRef.current.y + g.dy), maxY);
+        const nextY = Math.min(Math.max(64, offsetRef.current.y + g.dy), maxY);
         offsetRef.current = { x: nextX, y: nextY };
         pan.setValue({ x: nextX, y: nextY });
 
@@ -357,6 +358,31 @@ export function SetuAiFloatingTrigger({
             backgroundColor: palette.markBg,
             borderColor: palette.teal,
           },
+        ]}
+      >
+        {activeSource ? (
+          <Image
+            source={activeSource}
+            resizeMode="cover"
+            style={[
+              styles.assetImage,
+              compactSquare ? styles.squareImage : styles.capsuleImage,
+            ]}
+          />
+        ) : (
+          <SetuBrandMark
+            palette={palette}
+            label={compactSquare ? 'AI' : 'SETU AI'}
+            compact={compactSquare}
+          />
+        )}
+      </View>
+    </Animated.View>
+  );
+}
+
+
+  
         ]}
       >
         {activeSource ? (
@@ -804,13 +830,14 @@ export default function SetuAiCopilotV2Screen({
   );
 }
 
-const styles = StyleSheet.create({
   floatingMover: {
     position: 'absolute',
     top: 0,
     left: 0,
     zIndex: 50,
+    elevation: 14,
   },
+
   pulseRing: {
     position: 'absolute',
     width: '100%',
