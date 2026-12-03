@@ -56,6 +56,105 @@ const FALLBACK_LIGHT = {
   danger: '#DC2626',
 };
 
+const BASE_UI_STRINGS = {
+  settingsTitle: 'Settings',
+  settingsSub: 'Trade SETUU · Account Control Center',
+  centerTag: 'TRADE CONTROL CENTER · BETA',
+  overviewTitle: 'Identity, Trade, Documents & Financial Controls',
+  resetTitle: 'Preferences Reset',
+  resetMsg: 'All preferences have been restored to defaults.',
+  searchPlaceholder: 'Search settings (e.g. Escrow, HSN, Document, 2FA, AI, Theme)...',
+  clear: 'Clear',
+  searchMatchesPrefix: 'SEARCH MATCHES',
+  noMatchPrefix: 'No matching setting found for',
+  sectionsHeading: 'CONTROL CENTER SECTIONS (01 – 09)',
+  signOut: 'Sign Out',
+  signOutConfirm: 'Do you want to sign out of Trade SETUU?',
+  cancel: 'Cancel',
+  metaLine: ({ theme, lang, currency }) =>
+    `Theme: ${theme} · Language: ${lang} · Currency: ${currency}`,
+};
+
+const LOCALIZED_UI_OVERRIDES = {
+  हिन्दी: {
+    settingsTitle: 'सेटिंग्स',
+    settingsSub: 'Trade SETUU · अकाउंट कंट्रोल सेंटर',
+    centerTag: 'ट्रेड कंट्रोल सेंटर · बीटा',
+    overviewTitle: 'पहचान, ट्रेड, दस्तावेज़ और फ़ाइनेंशियल कंट्रोल्स',
+    resetTitle: 'रीसेट पूरा हुआ',
+    resetMsg: 'सभी प्राथमिकताएँ डिफ़ॉल्ट पर रीसेट कर दी गई हैं।',
+    searchPlaceholder: 'सेटिंग्स खोजें (जैसे Escrow, HSN, Document, 2FA, AI, Theme)...',
+    clear: 'साफ़ करें',
+    searchMatchesPrefix: 'खोज परिणाम',
+    noMatchPrefix: 'के लिए कोई सेटिंग नहीं मिली:',
+    sectionsHeading: 'कंट्रोल सेंटर सेक्शंस (01 – 09)',
+    signOut: 'साइन आउट',
+    signOutConfirm: 'क्या आप Trade SETUU से साइन आउट करना चाहते हैं?',
+    cancel: 'रद्द करें',
+    metaLine: ({ theme, lang, currency }) =>
+      `थीम: ${theme} · भाषा: ${lang} · मुद्रा: ${currency}`,
+  },
+  'বাংলা (Bengali - West Bengal / Tripura)': {
+    settingsTitle: 'সেটিংস',
+    settingsSub: 'Trade SETUU · অ্যাকাউন্ট কন্ট্রোল সেন্টার',
+    centerTag: 'ট্রেড কন্ট্রোল সেন্টার · বিটা',
+    overviewTitle: 'পরিচয়, ট্রেড, ডকুমেন্ট ও ফাইন্যান্সিয়াল কন্ট্রোল',
+    resetTitle: 'রিসেট সম্পন্ন',
+    resetMsg: 'সমস্ত পছন্দ ডিফল্টে ফিরিয়ে আনা হয়েছে।',
+    searchPlaceholder: 'সেটিংস খুঁজুন (Escrow, HSN, Document, 2FA, AI, Theme)...',
+    clear: 'মুছুন',
+    searchMatchesPrefix: 'অনুসন্ধানের ফলাফল',
+    noMatchPrefix: 'এর জন্য কোনো সেটিং পাওয়া যায়নি:',
+    sectionsHeading: 'কন্ট্রোল সেন্টার সেকশন (01 – 09)',
+    signOut: 'সাইন আউট',
+    signOutConfirm: 'আপনি কি Trade SETUU থেকে সাইন আউট করতে চান?',
+    cancel: 'বাতিল',
+    metaLine: ({ theme, lang, currency }) =>
+      `থিম: ${theme} · ভাষা: ${lang} · মুদ্রা: ${currency}`,
+  },
+  'Français (French)': {
+    settingsTitle: 'Paramètres',
+    settingsSub: 'Trade SETUU · Centre de contrôle du compte',
+    centerTag: 'CENTRE DE CONTRÔLE TRADE · BÊTA',
+    overviewTitle: 'Identité, commerce, documents et contrôles financiers',
+    resetTitle: 'Préférences réinitialisées',
+    resetMsg: 'Toutes les préférences ont été rétablies par défaut.',
+    searchPlaceholder: 'Rechercher (Escrow, HSN, Document, 2FA, AI, Theme)...',
+    clear: 'Effacer',
+    searchMatchesPrefix: 'RÉSULTATS',
+    noMatchPrefix: 'Aucun paramètre trouvé pour',
+    sectionsHeading: 'SECTIONS DU CENTRE DE CONTRÔLE (01 – 09)',
+    signOut: 'Déconnexion',
+    signOutConfirm: 'Voulez-vous vous déconnecter de Trade SETUU ?',
+    cancel: 'Annuler',
+    metaLine: ({ theme, lang, currency }) =>
+      `Thème : ${theme} · Langue : ${lang} · Devise : ${currency}`,
+  },
+  'العربية (Arabic)': {
+    settingsTitle: 'الإعدادات',
+    settingsSub: 'Trade SETUU · مركز التحكم بالحساب',
+    centerTag: 'مركز التحكم التجاري · تجريبي',
+    overviewTitle: 'الهوية والتجارة والمستندات والضوابط المالية',
+    resetTitle: 'تمت إعادة الضبط',
+    resetMsg: 'تمت استعادة جميع التفضيلات إلى الوضع الافتراضي.',
+    searchPlaceholder: 'ابحث في الإعدادات (Escrow, HSN, Document, 2FA, AI)...',
+    clear: 'مسح',
+    searchMatchesPrefix: 'نتائج البحث',
+    noMatchPrefix: 'لا توجد إعدادات مطابقة لـ',
+    sectionsHeading: 'أقسام مركز التحكم (01 – 09)',
+    signOut: 'تسجيل الخروج',
+    signOutConfirm: 'هل تريد تسجيل الخروج من Trade SETUU؟',
+    cancel: 'إلغاء',
+    metaLine: ({ theme, lang, currency }) =>
+      `السمة: ${theme} · اللغة: ${lang} · العملة: ${currency}`,
+  },
+};
+
+function getUiStrings(appLanguage) {
+  const override = LOCALIZED_UI_OVERRIDES[appLanguage];
+  return override ? { ...BASE_UI_STRINGS, ...override } : BASE_UI_STRINGS;
+}
+
 function resolveColors(effectiveIsDark) {
   const base = effectiveIsDark ? FALLBACK_DARK : FALLBACK_LIGHT;
   const raw = effectiveIsDark
@@ -118,6 +217,7 @@ export default function SettingsScreen({
           ...res.values,
           themeMode: res.values.themeMode || themeMode || 'System',
         };
+        valuesRef.current = merged;
         setValues(merged);
         onSettingsUpdatedRef.current?.(merged);
         if (merged.themeMode && typeof onChangeThemeModeRef.current === 'function') {
@@ -164,6 +264,28 @@ export default function SettingsScreen({
     }
   }, []);
 
+  const handleSaveCategory = useCallback(async (_categoryId, latestSectionValues) => {
+    const merged = {
+      ...buildDefaultSettingsMap(),
+      ...valuesRef.current,
+      ...(latestSectionValues && typeof latestSectionValues === 'object'
+        ? latestSectionValues
+        : {}),
+    };
+    const res = await Promise.resolve(saveSettingsSafe(merged));
+    const clean = {
+      ...merged,
+      ...(res?.values || {}),
+    };
+    valuesRef.current = clean;
+    setValues(clean);
+    onSettingsUpdatedRef.current?.(clean);
+
+    if (clean.themeMode && typeof onChangeThemeModeRef.current === 'function') {
+      onChangeThemeModeRef.current(clean.themeMode);
+    }
+  }, []);
+
   const handleResetAll = useCallback(() => {
     Promise.resolve(resetSettingsSafe())
       .then((res) => {
@@ -177,7 +299,8 @@ export default function SettingsScreen({
         if (typeof onChangeThemeModeRef.current === 'function') {
           onChangeThemeModeRef.current(clean.themeMode || 'System');
         }
-        Alert.alert('Preferences Reset', 'All preferences have been restored to defaults.');
+        const strings = getUiStrings(clean.appLanguage);
+        Alert.alert(strings.resetTitle, strings.resetMsg);
       })
       .catch(() => {});
   }, []);
@@ -186,6 +309,8 @@ export default function SettingsScreen({
   const effectiveIsDark =
     activeMode === 'Dark' ? true : activeMode === 'Light' ? false : isDark;
   const C = resolveColors(effectiveIsDark);
+  const currentLang = values.appLanguage || 'English';
+  const strings = useMemo(() => getUiStrings(currentLang), [currentLang]);
 
   const searchResults = useMemo(() => {
     return searchSettingsCatalog(searchQuery);
@@ -203,10 +328,10 @@ export default function SettingsScreen({
   };
 
   const handleSignOutPress = () => {
-    Alert.alert('Sign Out', 'Do you want to sign out of Trade SETUU?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(strings.signOut, strings.signOutConfirm, [
+      { text: strings.cancel, style: 'cancel' },
       {
-        text: 'Sign Out',
+        text: strings.signOut,
         style: 'destructive',
         onPress: () => {
           if (typeof onSignOut === 'function') onSignOut();
@@ -234,6 +359,7 @@ export default function SettingsScreen({
             setFocusSettingId(null);
           }}
           onChangeValue={handleChangeValue}
+          onSaveCategory={handleSaveCategory}
           onResetAll={handleResetAll}
           onOpenAiCopilot={onOpenAiCopilot}
           onOpenNotifications={onOpenNotifications}
@@ -267,9 +393,11 @@ export default function SettingsScreen({
           <Text style={[styles.backArrow, { color: C.accent }]}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleCol}>
-          <Text style={[styles.headerTitle, { color: C.text }]}>Settings</Text>
+          <Text style={[styles.headerTitle, { color: C.text }]}>
+            {strings.settingsTitle}
+          </Text>
           <Text style={[styles.headerSub, { color: C.subtext }]}>
-            Trade SETUU · Account Control Center
+            {strings.settingsSub}
           </Text>
         </View>
       </View>
@@ -288,10 +416,10 @@ export default function SettingsScreen({
           <View style={styles.overviewTop}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.overviewTag, { color: C.accent }]}>
-                TRADE CONTROL CENTER · BETA
+                {strings.centerTag}
               </Text>
               <Text style={[styles.overviewTitle, { color: C.text }]}>
-                Identity, Trade, Documents & Financial Controls
+                {strings.overviewTitle}
               </Text>
             </View>
             <View
@@ -307,8 +435,11 @@ export default function SettingsScreen({
           </View>
 
           <Text style={[styles.overviewMeta, { color: C.subtext }]}>
-            Theme: {activeMode} · Language: {values.appLanguage || 'English'} · Currency:{' '}
-            {values.currencyDisplay || 'INR / USD'}
+            {strings.metaLine({
+              theme: activeMode,
+              lang: currentLang,
+              currency: values.currencyDisplay || 'INR / USD',
+            })}
           </Text>
         </View>
 
@@ -322,13 +453,15 @@ export default function SettingsScreen({
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search settings (e.g. Escrow, HSN, Document, 2FA, AI, Theme)..."
+            placeholder={strings.searchPlaceholder}
             placeholderTextColor={C.subtext}
             style={[styles.searchInput, { color: C.text }]}
           />
           {searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={[styles.clearSearchTxt, { color: C.accent }]}>Clear</Text>
+              <Text style={[styles.clearSearchTxt, { color: C.accent }]}>
+                {strings.clear}
+              </Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -336,7 +469,7 @@ export default function SettingsScreen({
         {searchQuery.trim().length > 0 ? (
           <View style={{ marginTop: 12 }}>
             <Text style={[styles.sectionLabel, { color: C.accent }]}>
-              SEARCH MATCHES ({searchResults.length})
+              {`${strings.searchMatchesPrefix} (${searchResults.length})`}
             </Text>
             <View
               style={[
@@ -347,7 +480,7 @@ export default function SettingsScreen({
               {searchResults.length === 0 ? (
                 <View style={styles.emptySearch}>
                   <Text style={[styles.emptySearchTxt, { color: C.subtext }]}>
-                    No matching setting found for "{searchQuery}".
+                    {`${strings.noMatchPrefix} "${searchQuery}".`}
                   </Text>
                 </View>
               ) : (
@@ -400,7 +533,7 @@ export default function SettingsScreen({
         ) : null}
 
         <Text style={[styles.sectionLabel, { color: C.accent, marginTop: 16 }]}>
-          CONTROL CENTER SECTIONS (01 – 09)
+          {strings.sectionsHeading}
         </Text>
 
         <View
@@ -470,7 +603,9 @@ export default function SettingsScreen({
             { backgroundColor: C.card, borderColor: C.border },
           ]}
         >
-          <Text style={[styles.signOutTxt, { color: C.danger }]}>Sign Out</Text>
+          <Text style={[styles.signOutTxt, { color: C.danger }]}>
+            {strings.signOut}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
