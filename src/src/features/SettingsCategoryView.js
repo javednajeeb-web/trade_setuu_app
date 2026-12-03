@@ -1,4 +1,4 @@
-// src/src/features/SettingsCategoryView.js
+// src/features/settings/SettingsCategoryView.js
 // Level 2 Detailed Category Screen for Trade SETUU Account Control Center
 
 import React, { useState, useEffect } from 'react';
@@ -15,6 +15,11 @@ import {
   ControlSettingRow,
   OptionPickerModal,
 } from './SettingsComponents';
+
+const DEFAULT_AMBER_DARK = '#F59E0B';
+const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.14)';
+const DEFAULT_AMBER_LIGHT = '#D97706';
+const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(217, 119, 6, 0.12)';
 
 export default function SettingsCategoryView({
   category,
@@ -50,6 +55,12 @@ export default function SettingsCategoryView({
   }, [focusSettingId, category?.id]);
 
   if (!category || !themeColors) return null;
+
+  const amber =
+    themeColors?.amber || (isDark ? DEFAULT_AMBER_DARK : DEFAULT_AMBER_LIGHT);
+  const amberSoft =
+    themeColors?.amberSoft ||
+    (isDark ? DEFAULT_AMBER_DARK_SOFT : DEFAULT_AMBER_LIGHT_SOFT);
 
   const openOptionsForSetting = (item, currentVal) => {
     setPickerState({
@@ -186,7 +197,7 @@ export default function SettingsCategoryView({
 
   return (
     <View style={[styles.wrap, { backgroundColor: themeColors.bg }]}>
-      {/* Category Header */}
+      {/* Category Header (Sub-page depth with Amber accent) */}
       <View
         style={[
           styles.header,
@@ -203,15 +214,15 @@ export default function SettingsCategoryView({
             styles.backBtn,
             {
               backgroundColor: themeColors.card,
-              borderColor: themeColors.border,
+              borderColor: amber,
             },
           ]}
         >
-          <Text style={[styles.backArrow, { color: themeColors.accent }]}>←</Text>
+          <Text style={[styles.backArrow, { color: amber }]}>←</Text>
         </TouchableOpacity>
 
         <View style={styles.headerCol}>
-          <Text style={[styles.catCode, { color: themeColors.accent }]}>
+          <Text style={[styles.catCode, { color: amber }]}>
             SECTION {category.number} · {category.scope?.toUpperCase()} CONTROL
           </Text>
           <Text style={[styles.catTitle, { color: themeColors.text }]}>
@@ -228,12 +239,12 @@ export default function SettingsCategoryView({
           style={[
             styles.bannerBox,
             {
-              backgroundColor: themeColors.card,
-              borderColor: themeColors.border,
+              backgroundColor: amberSoft,
+              borderColor: amber,
             },
           ]}
         >
-          <Text style={[styles.bannerText, { color: themeColors.subtext }]}>
+          <Text style={[styles.bannerText, { color: themeColors.text }]}>
             {category.subtitle}
           </Text>
         </View>
@@ -246,6 +257,8 @@ export default function SettingsCategoryView({
               scope={category.scope}
               accentColor={themeColors.accent}
               subtextColor={themeColors.subtext}
+              isInnerDepth={true}
+              amberColor={amber}
             />
 
             <View
@@ -283,6 +296,7 @@ export default function SettingsCategoryView({
         options={pickerState.options}
         selectedValue={pickerState.selectedValue}
         themeColors={themeColors}
+        isDark={isDark}
         onSelectOption={(chosen) => {
           if (pickerState.settingId) {
             onChangeValue?.(pickerState.settingId, chosen);
