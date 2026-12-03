@@ -82,10 +82,15 @@ try {
 
 let NotificationsScreen = null;
 try {
-  const m = require('./src/features/notifications/screens/NotificationsScreen');
+  const m = require('./src/src/features/notifications/screens/NotificationsScreen');
   NotificationsScreen = m?.default || m || null;
-} catch (e) {
-  logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e);
+} catch (e1) {
+  try {
+    const mAlt = require('./src/features/notifications/screens/NotificationsScreen');
+    NotificationsScreen = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e2);
+  }
 }
 
 let SetuAiCopilotScreen = null;
@@ -121,15 +126,128 @@ try {
 let SettingsSchemaModule = null;
 try {
   SettingsSchemaModule = require('./src/src/features/settingsSchema');
-} catch (e) {
-  logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e);
+} catch (e1) {
+  try {
+    SettingsSchemaModule = require('./src/features/settingsSchema');
+  } catch (e2) {
+    logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
+  }
 }
 
 let SettingsStorageModule = null;
 try {
   SettingsStorageModule = require('./src/src/features/settingsStorage');
-} catch (e) {
-  logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e);
+} catch (e1) {
+  try {
+    SettingsStorageModule = require('./src/features/settingsStorage');
+  } catch (e2) {
+    logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
+  }
+}
+
+function resolveFontScale(rawFontPref) {
+  if (typeof rawFontPref === 'number' && Number.isFinite(rawFontPref)) {
+    return Math.min(1.35, Math.max(0.85, rawFontPref));
+  }
+  const s = String(rawFontPref || '').toLowerCase();
+  if (s.includes('small') || s.includes('compact') || s.includes('छोटा')) return 0.9;
+  if (s.includes('extra') || s.includes('xl') || s.includes('बहुत बड़ा')) return 1.24;
+  if (s.includes('large') || s.includes('big') || s.includes('बड़ा')) return 1.14;
+  return 1.0;
+}
+
+const APP_BASE_STRINGS = {
+  tagline: 'EXIM & Logistics',
+  searchPlaceholder: 'Search rice, maize, ports, FOB...',
+  translateBtn: (label) => `Translate (${label})`,
+  hideTranslation: 'Hide Translation',
+  translating: 'Translating...',
+  share: 'Share',
+  close: '✕ Close',
+  done: 'Done',
+  shareCopy: 'Share / Copy',
+  draftReady: 'Setu Workspace Draft Ready',
+  continueBtn: 'Continue to Trade SETUU →',
+  commentsTitle: 'Comments',
+  commentPlaceholder: 'Write a comment or enquiry...',
+  postComment: 'Post Comment',
+  closeModal: 'Close',
+};
+
+const APP_LANG_OVERRIDES = {
+  हिन्दी: {
+    tagline: 'एक्सिम और लॉजिस्टिक्स',
+    searchPlaceholder: 'चावल, मक्का, पोर्ट, FOB खोजें...',
+    translateBtn: (label) => `अनुवाद (${label})`,
+    hideTranslation: 'अनुवाद छुपाएँ',
+    translating: 'अनुवाद हो रहा है...',
+    share: 'शेयर',
+    close: '✕ बंद करें',
+    done: 'ठीक है',
+    shareCopy: 'शेयर / कॉपी',
+    draftReady: 'सेतु वर्कस्पेस ड्राफ्ट तैयार',
+    continueBtn: 'Trade SETUU पर आगे बढ़ें →',
+    commentsTitle: 'टिप्पणियाँ',
+    commentPlaceholder: 'टिप्पणी या पूछताछ लिखें...',
+    postComment: 'टिप्पणी पोस्ट करें',
+    closeModal: 'बंद करें',
+  },
+  'বাংলা (Bengali - West Bengal / Tripura)': {
+    tagline: 'এক্সিম ও লজিস্টিক্স',
+    searchPlaceholder: 'চাল, ভুট্টা, পোর্ট, FOB খুঁজুন...',
+    translateBtn: (label) => `অনুবাদ (${label})`,
+    hideTranslation: 'অনুবাদ লুকান',
+    translating: 'অনুবাদ হচ্ছে...',
+    share: 'শেয়ার',
+    close: '✕ বন্ধ করুন',
+    done: 'সম্পন্ন',
+    shareCopy: 'শেয়ার / কপি',
+    draftReady: 'সেতু ওয়ার্কস্পেস ড্রাফট প্রস্তুত',
+    continueBtn: 'Trade SETUU-এ এগিয়ে যান →',
+    commentsTitle: 'মন্তব্য',
+    commentPlaceholder: 'মন্তব্য বা অনুসন্ধান লিখুন...',
+    postComment: 'মন্তব্য পোস্ট করুন',
+    closeModal: 'বন্ধ করুন',
+  },
+  'Français (French)': {
+    tagline: 'EXIM & Logistique',
+    searchPlaceholder: 'Rechercher riz, maïs, ports, FOB...',
+    translateBtn: (label) => `Traduire (${label})`,
+    hideTranslation: 'Masquer la traduction',
+    translating: 'Traduction...',
+    share: 'Partager',
+    close: '✕ Fermer',
+    done: 'Terminé',
+    shareCopy: 'Partager / Copier',
+    draftReady: 'Brouillon Setu Workspace prêt',
+    continueBtn: 'Continuer vers Trade SETUU →',
+    commentsTitle: 'Commentaires',
+    commentPlaceholder: 'Écrire un commentaire ou une demande...',
+    postComment: 'Publier',
+    closeModal: 'Fermer',
+  },
+  'العربية (Arabic)': {
+    tagline: 'التجارة والخدمات اللوجستية',
+    searchPlaceholder: 'ابحث عن أرز، ذرة، موانئ، FOB...',
+    translateBtn: (label) => `ترجمة (${label})`,
+    hideTranslation: 'إخفاء الترجمة',
+    translating: 'جارٍ الترجمة...',
+    share: 'مشاركة',
+    close: '✕ إغلاق',
+    done: 'تم',
+    shareCopy: 'مشاركة / نسخ',
+    draftReady: 'مسودة مساحة عمل سيتو جاهزة',
+    continueBtn: 'المتابعة إلى Trade SETUU →',
+    commentsTitle: 'التعليقات',
+    commentPlaceholder: 'اكتب تعليقًا أو استفسارًا...',
+    postComment: 'نشر التعليق',
+    closeModal: 'إغلاق',
+  },
+};
+
+function getAppUiStrings(appLanguage) {
+  const ov = APP_LANG_OVERRIDES[appLanguage];
+  return ov ? { ...APP_BASE_STRINGS, ...ov } : APP_BASE_STRINGS;
 }
 
 const FALLBACK_LANG_CODES = {
@@ -646,26 +764,23 @@ function TradeSetuuMainApp() {
   const [themeMode, setThemeMode] = useState('Dark');
   const [appLanguage, setAppLanguage] = useState('English');
   const [contentLanguage, setContentLanguage] = useState('Same as App');
+  const [fontPref, setFontPref] = useState('Medium');
   const [aiDraftTone, setAiDraftTone] = useState('Professional Trade');
   const [aiContextAwareness, setAiContextAwareness] = useState(true);
 
-  // Auth & Role Onboarding
   const [isLoggedIn, setIsLoggedIn] = useState(true);
   const [userName, setUserName] = useState('Najeeb Javed');
   const [userCompany, setUserCompany] = useState('UA EXIM Overseas');
   const [userRole, setUserRole] = useState('Exporter & Trader');
   const [loginMobile, setLoginMobile] = useState('+91 98261 00000');
 
-  // Navigation & Search
   const [activeTab, setActiveTab] = useState('feed');
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Full-screen CreatePostScreen & SettingsScreen state
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
 
-  // Connect, Notifications & SETU AI Co-Pilot states
   const [showConnectScreen, setShowConnectScreen] = useState(false);
   const [showNotificationsScreen, setShowNotificationsScreen] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState(null);
@@ -673,10 +788,8 @@ function TradeSetuuMainApp() {
   const [copilotFloating, setCopilotFloating] = useState(true);
   const [draftPreviewText, setDraftPreviewText] = useState('');
 
-  // Preserved floating trigger position across screen switches
   const triggerPositionRef = useRef(null);
 
-  // Universal Memory State
   const [appMemory, setAppMemory] = useState(() => ({
     ...(MemoryEngineModule?.INITIAL_UNIVERSAL_MEMORY || {
       profile: {
@@ -691,22 +804,18 @@ function TradeSetuuMainApp() {
     }),
   }));
 
-  // Translation state per item id
   const [translations, setTranslations] = useState({});
 
-  // Vault, Loyalty & Subscription
   const [vaultBalance, setVaultBalance] = useState(500);
   const [loyaltyPts] = useState(320);
   const [isPaid, setIsPaid] = useState(false);
   const [planLabel, setPlanLabel] = useState('Free Member');
 
-  // News & Full Reader Modal
   const [usdInr, setUsdInr] = useState(92.65);
   const [priceAlerts] = useState(['Parboiled Rice > ₹2,550/Qtl']);
   const [newsList, setNewsList] = useState(FALLBACK_NEWS);
   const [selectedNews, setSelectedNews] = useState(null);
 
-  // Feed & Modals
   const [posts, setPosts] = useState(INITIAL_FEED);
   const [likedIds, setLikedIds] = useState([]);
   const [savedIds, setSavedIds] = useState([]);
@@ -726,6 +835,9 @@ function TradeSetuuMainApp() {
     if (vals.themeMode) setThemeMode(vals.themeMode);
     if (vals.appLanguage) setAppLanguage(vals.appLanguage);
     if (vals.contentLanguage) setContentLanguage(vals.contentLanguage);
+    const nextFont =
+      vals.fontSize || vals.fontScale || vals.textSize || vals.uiFontSize;
+    if (nextFont !== undefined) setFontPref(nextFont);
     if (vals.aiDraftTone) setAiDraftTone(vals.aiDraftTone);
     if (typeof vals.aiContextAwareness === 'boolean') {
       setAiContextAwareness(vals.aiContextAwareness);
@@ -746,6 +858,11 @@ function TradeSetuuMainApp() {
       mounted = false;
     };
   }, [applySettingsValues]);
+
+  const fontScale = useMemo(() => resolveFontScale(fontPref), [fontPref]);
+  const fs = useCallback((baseSize) => Math.round(baseSize * fontScale), [fontScale]);
+
+  const uiStrings = useMemo(() => getAppUiStrings(appLanguage), [appLanguage]);
 
   const preferredTranslateCode = useMemo(
     () => getPreferredTranslateCode(contentLanguage, appLanguage),
@@ -1092,8 +1209,10 @@ function TradeSetuuMainApp() {
       <View style={styles.transWrap}>
         <View style={styles.rowBetween}>
           <TouchableOpacity onPress={() => handleToggleTranslation(id, title, body)}>
-            <Text style={[styles.transToggleTxt, { color: T.accent }]}>
-              {tState?.visible ? 'Hide Translation' : `Translate (${chipList[0]?.label})`}
+            <Text style={[styles.transToggleTxt, { color: T.accent, fontSize: fs(11.5) }]}>
+              {tState?.visible
+                ? uiStrings.hideTranslation
+                : uiStrings.translateBtn(chipList[0]?.label)}
             </Text>
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -1112,7 +1231,7 @@ function TradeSetuuMainApp() {
                   <Text
                     style={[
                       styles.langChipTxt,
-                      { color: selected ? T.accent : T.sub },
+                      { color: selected ? T.accent : T.sub, fontSize: fs(10) },
                     ]}
                     numberOfLines={1}
                   >
@@ -1126,8 +1245,8 @@ function TradeSetuuMainApp() {
 
         {tState?.visible ? (
           <View style={[styles.transBox, { backgroundColor: T.pill, borderColor: T.border }]}>
-            <Text style={{ color: T.text, fontSize: 12.5, lineHeight: 19 }}>
-              {tState.loading ? 'Translating...' : tState.text}
+            <Text style={{ color: T.text, fontSize: fs(12.5), lineHeight: Math.round(fs(12.5) * 1.5) }}>
+              {tState.loading ? uiStrings.translating : tState.text}
             </Text>
           </View>
         ) : null}
@@ -1144,7 +1263,9 @@ function TradeSetuuMainApp() {
           {media.thumbnail ? (
             <Image source={{ uri: media.thumbnail }} style={styles.videoThumb} resizeMode="cover" />
           ) : null}
-          <Text style={styles.videoBadge}>▶ Video · {media.duration || 'Clip'}</Text>
+          <Text style={[styles.videoBadge, { fontSize: fs(12.5) }]}>
+            ▶ Video · {media.duration || 'Clip'}
+          </Text>
         </View>
       );
     }
@@ -1162,12 +1283,12 @@ function TradeSetuuMainApp() {
     if (media.type === 'pdf') {
       return (
         <View style={[styles.pdfCard, { backgroundColor: T.pill, borderColor: T.border }]}>
-          <Text style={styles.pdfTag}>PDF</Text>
+          <Text style={[styles.pdfTag, { fontSize: fs(11) }]}>PDF</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: T.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>
+            <Text style={{ color: T.text, fontSize: fs(13), fontWeight: '800' }} numberOfLines={1}>
               {media.fileName || 'Trade_Document.pdf'}
             </Text>
-            <Text style={{ color: T.sub, fontSize: 11 }}>{media.fileSize || 'Document'}</Text>
+            <Text style={{ color: T.sub, fontSize: fs(11) }}>{media.fileSize || 'Document'}</Text>
           </View>
         </View>
       );
@@ -1201,11 +1322,11 @@ function TradeSetuuMainApp() {
           />
         </View>
         <View style={hdr.brandTextCol}>
-          <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
+          <Text style={[hdr.brandTitle, { color: T.text, fontSize: fs(12) }]} numberOfLines={1}>
             Trade <Text style={{ color: T.accent }}>SETUU</Text>
           </Text>
-          <Text style={[hdr.brandSub, { color: T.sub }]} numberOfLines={1}>
-            EXIM & Logistics
+          <Text style={[hdr.brandSub, { color: T.sub, fontSize: fs(8) }]} numberOfLines={1}>
+            {uiStrings.tagline}
           </Text>
         </View>
       </TouchableOpacity>
@@ -1216,10 +1337,10 @@ function TradeSetuuMainApp() {
           { backgroundColor: T.card, borderColor: T.border },
         ]}
       >
-        <Text style={hdr.searchIcon}>🔍</Text>
+        <Text style={[hdr.searchIcon, { fontSize: fs(11) }]}>🔍</Text>
         <TextInput
-          style={[hdr.searchInput, { color: T.text }]}
-          placeholder="Search rice, maize, ports, FOB..."
+          style={[hdr.searchInput, { color: T.text, fontSize: fs(11.5) }]}
+          placeholder={uiStrings.searchPlaceholder}
           placeholderTextColor={T.sub}
           value={searchQuery}
           onChangeText={setSearchQuery}
@@ -1227,7 +1348,7 @@ function TradeSetuuMainApp() {
         />
         {searchQuery.length > 0 ? (
           <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
-            <Text style={[hdr.clearBtnTxt, { color: T.sub }]}>✕</Text>
+            <Text style={[hdr.clearBtnTxt, { color: T.sub, fontSize: fs(11) }]}>✕</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -1240,7 +1361,7 @@ function TradeSetuuMainApp() {
           else setModal('chat');
         }}
       >
-        <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
+        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>💬</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -1251,7 +1372,7 @@ function TradeSetuuMainApp() {
           else setModal('bell');
         }}
       >
-        <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
+        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>🔔</Text>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -1262,13 +1383,19 @@ function TradeSetuuMainApp() {
           setShowSettingsScreen(true);
         }}
       >
-        <Text style={[hdr.iconGlyph, { color: T.text }]}>⚙️</Text>
+        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>⚙️</Text>
       </TouchableOpacity>
     </View>
   );
 
   if (showSplash && SplashScreen) {
-    return <SplashScreen onFinish={() => setShowSplash(false)} />;
+    return (
+      <SplashScreen
+        onFinish={() => setShowSplash(false)}
+        appLanguage={appLanguage}
+        fontScale={fontScale}
+      />
+    );
   }
 
   if (!isLoggedIn) {
@@ -1277,31 +1404,31 @@ function TradeSetuuMainApp() {
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={T.bg} />
         <View style={{ alignItems: 'center', marginBottom: 24 }}>
           <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
-          <Text style={{ color: T.text, fontSize: 22, fontWeight: '900' }}>Trade SETUU</Text>
-          <Text style={{ color: T.accent, fontSize: 12, fontWeight: '700' }}>
+          <Text style={{ color: T.text, fontSize: fs(22), fontWeight: '900' }}>Trade SETUU</Text>
+          <Text style={{ color: T.accent, fontSize: fs(12), fontWeight: '700' }}>
             Global Trade & Logistics Ecosystem
           </Text>
         </View>
-        <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Your Name</Text>
+        <Text style={{ color: T.sub, fontSize: fs(12), fontWeight: '700', marginBottom: 4 }}>Your Name</Text>
         <TextInput
-          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border }]}
+          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
           value={userName}
           onChangeText={setUserName}
         />
-        <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Company / Firm Name</Text>
+        <Text style={{ color: T.sub, fontSize: fs(12), fontWeight: '700', marginBottom: 4 }}>Company / Firm Name</Text>
         <TextInput
-          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border }]}
+          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
           value={userCompany}
           onChangeText={setUserCompany}
         />
-        <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700', marginBottom: 4 }}>Mobile / Email</Text>
+        <Text style={{ color: T.sub, fontSize: fs(12), fontWeight: '700', marginBottom: 4 }}>Mobile / Email</Text>
         <TextInput
-          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border }]}
+          style={[styles.mInp, { backgroundColor: T.card, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
           value={loginMobile}
           onChangeText={setLoginMobile}
         />
         <TouchableOpacity style={[styles.mBtn, { backgroundColor: T.accent }]} onPress={() => setIsLoggedIn(true)}>
-          <Text style={styles.mBtnTxt}>Continue to Trade SETUU →</Text>
+          <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.continueBtn}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -1326,6 +1453,8 @@ function TradeSetuuMainApp() {
             theme={themeString}
             isDark={isDark}
             themeMode={themeMode}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
             onSettingsUpdated={applySettingsValues}
             onClose={() => setShowSettingsScreen(false)}
@@ -1340,6 +1469,8 @@ function TradeSetuuMainApp() {
           <CreatePostScreen
             theme={themeString}
             isDark={isDark}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             onClose={() => setShowCreatePostScreen(false)}
             onPublishPost={(newPost) => {
               setPosts((prev) => [
@@ -1372,6 +1503,8 @@ function TradeSetuuMainApp() {
             <HomeScreen
               theme={themeString}
               isDark={isDark}
+              appLanguage={appLanguage}
+              fontScale={fontScale}
               posts={posts}
               newsList={newsList}
               searchQuery={searchQuery}
@@ -1408,6 +1541,8 @@ function TradeSetuuMainApp() {
               <MarketPulseScreen
                 theme={themeString}
                 isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
                 onBackToApp={() => switchTab('feed')}
               />
             </View>
@@ -1418,6 +1553,8 @@ function TradeSetuuMainApp() {
               <GlobalLogisticsHubScreen
                 theme={themeString}
                 isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
                 onExitHub={() => switchTab('feed')}
               />
             </View>
@@ -1428,6 +1565,8 @@ function TradeSetuuMainApp() {
               <ServiceHubScreen
                 theme={themeString}
                 isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
                 isPaid={isPaid}
                 vaultBalance={vaultBalance}
                 onDeductVault={(amt) => setVaultBalance((v) => Math.max(0, v - amt))}
@@ -1441,6 +1580,8 @@ function TradeSetuuMainApp() {
             <TradeBottomNav
               activeTab={activeTab}
               isDark={isDark}
+              appLanguage={appLanguage}
+              fontScale={fontScale}
               onSelectTab={switchTab}
             />
           )}
@@ -1454,14 +1595,14 @@ function TradeSetuuMainApp() {
             logDiagnostic('error', 'SetuAiFloatingTrigger', 'Trigger runtime failure', err)
           }
           renderFallback={({ errorMessage, onRetry }) => {
-            logDiagnostic('error', 'SetuAiTriggerBoundary', errorMessage);
+            logDiagnostic('error', 'SetuAiFloatingTriggerBoundary', errorMessage);
             return (
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={onRetry}
                 style={errStyles.diagChip}
               >
-                <Text style={errStyles.diagChipTxt}>AI Trigger Retry</Text>
+                <Text style={[errStyles.diagChipTxt, { fontSize: fs(11) }]}>AI Trigger Retry</Text>
               </TouchableOpacity>
             );
           }}
@@ -1484,15 +1625,15 @@ function TradeSetuuMainApp() {
               <Modal visible={showConnectScreen} transparent animationType="slide">
                 <View style={styles.modalOverlay}>
                   <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                    <Text style={[styles.mHead, { color: T.text }]}>Setu Desk</Text>
-                    <Text style={{ color: T.sub, fontSize: 13 }}>
+                    <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Setu Desk</Text>
+                    <Text style={{ color: T.sub, fontSize: fs(13) }}>
                       Setu Desk encountered a temporary issue. Please reopen or continue on Feed.
                     </Text>
                     <TouchableOpacity
                       style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
                       onPress={() => setShowConnectScreen(false)}
                     >
-                      <Text style={styles.mBtnTxt}>Close</Text>
+                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1502,6 +1643,8 @@ function TradeSetuuMainApp() {
         >
           <ConnectHomeScreen
             visible={showConnectScreen}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             onClose={() => setShowConnectScreen(false)}
           />
         </ModuleErrorBoundary>
@@ -1515,15 +1658,15 @@ function TradeSetuuMainApp() {
               <Modal visible={showNotificationsScreen} transparent animationType="slide">
                 <View style={styles.modalOverlay}>
                   <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                    <Text style={[styles.mHead, { color: T.text }]}>Notifications</Text>
-                    <Text style={{ color: T.sub, fontSize: 13 }}>
+                    <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Notifications</Text>
+                    <Text style={{ color: T.sub, fontSize: fs(13) }}>
                       USD/INR Live: ₹{usdInr} • Alerts: {priceAlerts.join(', ')}
                     </Text>
                     <TouchableOpacity
                       style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
                       onPress={() => setShowNotificationsScreen(false)}
                     >
-                      <Text style={styles.mBtnTxt}>Close</Text>
+                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1533,6 +1676,8 @@ function TradeSetuuMainApp() {
         >
           <NotificationsScreen
             visible={showNotificationsScreen}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             onClose={() => setShowNotificationsScreen(false)}
             initialPrefs={notifPrefs}
             onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
@@ -1560,11 +1705,11 @@ function TradeSetuuMainApp() {
             <Modal visible={copilotOpen} transparent animationType="fade">
               <View style={styles.modalOverlay}>
                 <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                  <Text style={[styles.mHead, { color: T.text }]}>Setu Workspace</Text>
-                  <Text style={{ color: T.sub, fontSize: 13, lineHeight: 19 }}>
+                  <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Setu Workspace</Text>
+                  <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.5) }}>
                     Workspace window could not open right now.
                   </Text>
-                  <Text style={{ color: T.gold, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
+                  <Text style={{ color: T.gold, fontSize: fs(11.5), marginTop: 8, lineHeight: Math.round(fs(11.5) * 1.5) }}>
                     Diagnostic: {errorMessage || 'Unknown error'}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
@@ -1572,13 +1717,13 @@ function TradeSetuuMainApp() {
                       style={[styles.mBtn, { backgroundColor: T.pill, borderWidth: 1, borderColor: T.border }]}
                       onPress={onRetry}
                     >
-                      <Text style={[styles.mBtnTxt, { color: T.text }]}>Retry</Text>
+                      <Text style={[styles.mBtnTxt, { color: T.text, fontSize: fs(13) }]}>Retry</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={[styles.mBtn, { backgroundColor: T.accent }]}
                       onPress={handleCloseCopilot}
                     >
-                      <Text style={styles.mBtnTxt}>Close</Text>
+                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1588,6 +1733,8 @@ function TradeSetuuMainApp() {
         >
           <SetuAiCopilotScreen
             isDark={isDark}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             floatingWindow={copilotFloating}
             currentContext={currentAiContext}
             writingStyle={aiDraftTone}
@@ -1611,9 +1758,9 @@ function TradeSetuuMainApp() {
       <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-            <Text style={[styles.mHead, { color: T.text }]}>Setu Workspace Draft Ready</Text>
+            <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>{uiStrings.draftReady}</Text>
             <ScrollView style={{ maxHeight: 220, marginBottom: 10 }}>
-              <Text style={{ color: T.sub, fontSize: 13, lineHeight: 20 }}>
+              <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.55) }}>
                 {draftPreviewText}
               </Text>
             </ScrollView>
@@ -1624,13 +1771,13 @@ function TradeSetuuMainApp() {
                   Share.share({ message: draftPreviewText }).catch(() => {});
                 }}
               >
-                <Text style={[styles.mBtnTxt, { color: T.text }]}>Share / Copy</Text>
+                <Text style={[styles.mBtnTxt, { color: T.text, fontSize: fs(13) }]}>{uiStrings.shareCopy}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.mBtn, { backgroundColor: T.accent }]}
                 onPress={() => setDraftPreviewText('')}
               >
-                <Text style={styles.mBtnTxt}>Done</Text>
+                <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.done}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -1641,22 +1788,22 @@ function TradeSetuuMainApp() {
         <SafeAreaView style={styles.readerBackdrop}>
           <View style={[styles.readerCard, { backgroundColor: T.card, borderColor: T.border }]}>
             <View style={[styles.readerHeader, { borderBottomColor: T.border }]}>
-              <Text style={{ color: T.accent, fontSize: 12, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+              <Text style={{ color: T.accent, fontSize: fs(12), fontWeight: '800', flex: 1 }} numberOfLines={1}>
                 {selectedNews?.source || 'EXIM News'} • {selectedNews?.date || ''}
               </Text>
               <TouchableOpacity
                 onPress={() => setSelectedNews(null)}
                 style={[styles.readerCloseBtn, { backgroundColor: T.pill }]}
               >
-                <Text style={{ color: T.text, fontSize: 12, fontWeight: '800' }}>✕ Close</Text>
+                <Text style={{ color: T.text, fontSize: fs(12), fontWeight: '800' }}>{uiStrings.close}</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
-              <Text style={{ color: T.text, fontSize: 17.5, fontWeight: '900', lineHeight: 24 }}>
+              <Text style={{ color: T.text, fontSize: fs(17.5), fontWeight: '900', lineHeight: Math.round(fs(17.5) * 1.38) }}>
                 {stripHtmlTags(selectedNews?.title || '')}
               </Text>
-              <Text style={{ color: T.sub, fontSize: 14, lineHeight: 22, marginTop: 10 }}>
+              <Text style={{ color: T.sub, fontSize: fs(14), lineHeight: Math.round(fs(14) * 1.58), marginTop: 10 }}>
                 {stripHtmlTags(selectedNews?.summary || '')}
               </Text>
               {selectedNews &&
@@ -1668,7 +1815,7 @@ function TradeSetuuMainApp() {
                 style={[styles.readerSecondaryBtn, { backgroundColor: T.pill, borderColor: T.border }]}
                 onPress={() => selectedNews && shareText(selectedNews.title, selectedNews.summary)}
               >
-                <Text style={{ color: T.text, fontSize: 12.5, fontWeight: '800' }}>Share</Text>
+                <Text style={{ color: T.text, fontSize: fs(12.5), fontWeight: '800' }}>{uiStrings.share}</Text>
               </TouchableOpacity>
 
               {selectedNews?.url ? (
@@ -1676,12 +1823,236 @@ function TradeSetuuMainApp() {
                   style={[styles.mBtn, { backgroundColor: T.accent }]}
                   onPress={() => openFilteredLink(selectedNews.url)}
                 >
-                  <Text style={styles.mBtnTxt}>Open Source Link →</Text>
+                  <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Open Source Link →</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
           </View>
         </SafeAreaView>
+      </Modal>
+
+      <Modal visible={!!modal} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
+            <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+              {modal === 'ad' && (
+                <View>
+                  <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>
+                    Ad Manager (Setuu Vault: ₹{vaultBalance})
+                  </Text>
+                  <TextInput
+                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
+                    placeholder="Ad Headline"
+                    placeholderTextColor={T.sub}
+                    value={adTitle}
+                    onChangeText={setAdTitle}
+                  />
+                  <TextInput
+                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
+                    placeholder="Offer & Port Details"
+                    placeholderTextColor={T.sub}
+                    value={adDesc}
+                    onChangeText={setAdDesc}
+                  />
+                  <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+                    {[199, 299, 499].map((b) => (
+                      <TouchableOpacity
+                        key={b}
+                        onPress={() => setAdBudget(b)}
+                        style={[
+                          styles.chipBtn,
+                          { borderColor: T.border },
+                          adBudget === b && { backgroundColor: T.accent, borderColor: T.accent },
+                        ]}
+                      >
+                        <Text style={{ color: adBudget === b ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                          ₹{b} Boost
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.mBtn, { backgroundColor: T.accent }]}
+                    onPress={() => {
+                      if (vaultBalance < adBudget) {
+                        Alert.alert('Low Balance', 'Add funds to Setuu Vault first.');
+                        return;
+                      }
+                      setVaultBalance((v) => v - adBudget);
+                      setPosts([
+                        {
+                          id: 'ad-' + Date.now(),
+                          post_type: 'Sponsored',
+                          initials: 'NJ',
+                          trader_name: userCompany,
+                          trader_role: 'Sponsored Promotion',
+                          title: adTitle || 'Featured Export Offer',
+                          desc: `${adDesc || 'Direct verified exporter supply.'}\n\n#FeaturedExport #TradeSETUU`,
+                          qty: 'Bulk Ready',
+                          port: 'Pan-India / Global',
+                          price: `Promoted • ₹${adBudget}`,
+                          phone: '+919826100000',
+                          comments: [],
+                        },
+                        ...posts,
+                      ]);
+                      setModal(null);
+                    }}
+                  >
+                    <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Pay ₹{adBudget} & Boost</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {modal === 'sub' && (
+                <View>
+                  <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Subscription Plans</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
+                    {[
+                      { id: 'commodity_broker', label: 'Commodity Broker' },
+                      { id: 'shipping_line', label: 'Shipping Line' },
+                      { id: 'transporter', label: 'Transporter' },
+                    ].map((r) => (
+                      <TouchableOpacity
+                        key={r.id}
+                        onPress={() => setSubRole(r.id)}
+                        style={[
+                          styles.chipBtn,
+                          { borderColor: T.border },
+                          subRole === r.id && { backgroundColor: T.accent, borderColor: T.accent },
+                        ]}
+                      >
+                        <Text style={{ color: subRole === r.id ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                          {r.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
+                  {subRole === 'commodity_broker' ? (
+                    <View>
+                      <Text style={{ color: T.accent, fontSize: fs(11), fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
+                      <Text style={{ color: T.text, fontSize: fs(22), fontWeight: '900', marginVertical: 6 }}>
+                        ₹11,499 Only
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.mBtn, { backgroundColor: T.accent }]}
+                        onPress={() => {
+                          setIsPaid(true);
+                          setPlanLabel('Commodity Broker (₹11,499)');
+                          setModal(null);
+                        }}
+                      >
+                        <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Activate Commodity Broker — ₹11,499</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <View>
+                      <View style={{ flexDirection: 'row', marginBottom: 8 }}>
+                        {['monthly', 'yearly'].map((c) => (
+                          <TouchableOpacity
+                            key={c}
+                            onPress={() => setBillingCycle(c)}
+                            style={[
+                              styles.chipBtn,
+                              { borderColor: T.border },
+                              billingCycle === c && { backgroundColor: T.accent, borderColor: T.accent },
+                            ]}
+                          >
+                            <Text style={{ color: billingCycle === c ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                              {c === 'yearly' ? 'Yearly' : 'Monthly'}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                      <Text style={{ color: T.text, fontSize: fs(20), fontWeight: '900', marginBottom: 8 }}>
+                        {subRole === 'shipping_line'
+                          ? billingCycle === 'yearly'
+                            ? '₹21,999 / Year'
+                            : '₹2,499 / Month'
+                          : billingCycle === 'yearly'
+                            ? '₹12,999 / Year'
+                            : '₹1,499 / Month'}
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.mBtn, { backgroundColor: T.accent }]}
+                        onPress={() => {
+                          setIsPaid(true);
+                          setPlanLabel('Pro Member');
+                          setModal(null);
+                        }}
+                      >
+                        <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Activate Plan</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {(modal === 'profile' ||
+                modal === 'catalogue' ||
+                modal === 'dashboard' ||
+                modal === 'chat' ||
+                modal === 'bell') && (
+                <View>
+                  <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>{modal.toUpperCase()}</Text>
+                  <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.55) }}>
+                    {modal === 'catalogue'
+                      ? '• 1121 Sella Basmati Rice\n• IR-64 Parboiled Rice (5% Broken)\n• Yellow Maize Feed Grade\n• Nutmeg ABC Grade'
+                      : modal === 'bell'
+                        ? `• USD/INR Live: ₹${usdInr}\n• Active Price Alerts: ${priceAlerts.join(', ')}`
+                        : `${userName} (${userRole}) • ${userCompany}\nIEC, GSTIN & LUT Verified`}
+                  </Text>
+                </View>
+              )}
+
+              <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setModal(null)}>
+                <Text style={{ color: T.sub, fontSize: fs(12), fontWeight: '700' }}>{uiStrings.closeModal}</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={!!commentPost} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+            <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>
+              {uiStrings.commentsTitle} — {commentPost?.trader_name}
+            </Text>
+            {(commentPost?.comments || []).map((c, idx) => (
+              <Text key={idx} style={{ color: T.sub, fontSize: fs(12.5), marginBottom: 6 }}>
+                • {c}
+              </Text>
+            ))}
+            <TextInput
+              style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border, fontSize: fs(13) }]}
+              placeholder={uiStrings.commentPlaceholder}
+              placeholderTextColor={T.sub}
+              value={commentText}
+              onChangeText={setCommentText}
+            />
+            <TouchableOpacity
+              style={[styles.mBtn, { backgroundColor: T.accent }]}
+              onPress={() => {
+                if (!commentText.trim()) return;
+                setPosts(
+                  posts.map((p) =>
+                    p.id === commentPost.id
+                      ? { ...p, comments: [...(p.comments || []), `${userName}: ${commentText.trim()}`] }
+                      : p
+                  )
+                );
+                setCommentText('');
+                setCommentPost(null);
+              }}
+            >
+              <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.postComment}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={{ marginTop: 10, alignItems: 'center' }} onPress={() => setCommentPost(null)}>
+              <Text style={{ color: T.sub, fontSize: fs(12) }}>{uiStrings.closeModal}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </Modal>
 
       {SideDrawer ? (
@@ -1691,6 +2062,8 @@ function TradeSetuuMainApp() {
         >
           <SideDrawer
             visible={drawerOpen}
+            appLanguage={appLanguage}
+            fontScale={fontScale}
             onClose={() => setDrawerOpen(false)}
             profile={{
               initials: (userName || 'NJ')
@@ -1740,230 +2113,6 @@ function TradeSetuuMainApp() {
           />
         </ModuleErrorBoundary>
       ) : null}
-
-      <Modal visible={!!modal} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-              {modal === 'ad' && (
-                <View>
-                  <Text style={[styles.mHead, { color: T.text }]}>
-                    Ad Manager (Setuu Vault: ₹{vaultBalance})
-                  </Text>
-                  <TextInput
-                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
-                    placeholder="Ad Headline"
-                    placeholderTextColor={T.sub}
-                    value={adTitle}
-                    onChangeText={setAdTitle}
-                  />
-                  <TextInput
-                    style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
-                    placeholder="Offer & Port Details"
-                    placeholderTextColor={T.sub}
-                    value={adDesc}
-                    onChangeText={setAdDesc}
-                  />
-                  <View style={{ flexDirection: 'row', marginBottom: 10 }}>
-                    {[199, 299, 499].map((b) => (
-                      <TouchableOpacity
-                        key={b}
-                        onPress={() => setAdBudget(b)}
-                        style={[
-                          styles.chipBtn,
-                          { borderColor: T.border },
-                          adBudget === b && { backgroundColor: T.accent, borderColor: T.accent },
-                        ]}
-                      >
-                        <Text style={{ color: adBudget === b ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
-                          ₹{b} Boost
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.mBtn, { backgroundColor: T.accent }]}
-                    onPress={() => {
-                      if (vaultBalance < adBudget) {
-                        Alert.alert('Low Balance', 'Add funds to Setuu Vault first.');
-                        return;
-                      }
-                      setVaultBalance((v) => v - adBudget);
-                      setPosts([
-                        {
-                          id: 'ad-' + Date.now(),
-                          post_type: 'Sponsored',
-                          initials: 'NJ',
-                          trader_name: userCompany,
-                          trader_role: 'Sponsored Promotion',
-                          title: adTitle || 'Featured Export Offer',
-                          desc: `${adDesc || 'Direct verified exporter supply.'}\n\n#FeaturedExport #TradeSETUU`,
-                          qty: 'Bulk Ready',
-                          port: 'Pan-India / Global',
-                          price: `Promoted • ₹${adBudget}`,
-                          phone: '+919826100000',
-                          comments: [],
-                        },
-                        ...posts,
-                      ]);
-                      setModal(null);
-                    }}
-                  >
-                    <Text style={styles.mBtnTxt}>Pay ₹{adBudget} & Boost</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {modal === 'sub' && (
-                <View>
-                  <Text style={[styles.mHead, { color: T.text }]}>Subscription Plans</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
-                    {[
-                      { id: 'commodity_broker', label: 'Commodity Broker' },
-                      { id: 'shipping_line', label: 'Shipping Line' },
-                      { id: 'transporter', label: 'Transporter' },
-                    ].map((r) => (
-                      <TouchableOpacity
-                        key={r.id}
-                        onPress={() => setSubRole(r.id)}
-                        style={[
-                          styles.chipBtn,
-                          { borderColor: T.border },
-                          subRole === r.id && { backgroundColor: T.accent, borderColor: T.accent },
-                        ]}
-                      >
-                        <Text style={{ color: subRole === r.id ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
-                          {r.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                  {subRole === 'commodity_broker' ? (
-                    <View>
-                      <Text style={{ color: T.accent, fontSize: 11, fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
-                      <Text style={{ color: T.text, fontSize: 22, fontWeight: '900', marginVertical: 6 }}>
-                        ₹11,499 Only
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.accent }]}
-                        onPress={() => {
-                          setIsPaid(true);
-                          setPlanLabel('Commodity Broker (₹11,499)');
-                          setModal(null);
-                        }}
-                      >
-                        <Text style={styles.mBtnTxt}>Activate Commodity Broker — ₹11,499</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <View>
-                      <View style={{ flexDirection: 'row', marginBottom: 8 }}>
-                        {['monthly', 'yearly'].map((c) => (
-                          <TouchableOpacity
-                            key={c}
-                            onPress={() => setBillingCycle(c)}
-                            style={[
-                              styles.chipBtn,
-                              { borderColor: T.border },
-                              billingCycle === c && { backgroundColor: T.accent, borderColor: T.accent },
-                            ]}
-                          >
-                            <Text style={{ color: billingCycle === c ? '#E7EDF2' : T.text, fontSize: 11, fontWeight: '800' }}>
-                              {c === 'yearly' ? 'Yearly' : 'Monthly'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                      <Text style={{ color: T.text, fontSize: 20, fontWeight: '900', marginBottom: 8 }}>
-                        {subRole === 'shipping_line'
-                          ? billingCycle === 'yearly'
-                            ? '₹21,999 / Year'
-                            : '₹2,499 / Month'
-                          : billingCycle === 'yearly'
-                            ? '₹12,999 / Year'
-                            : '₹1,499 / Month'}
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.accent }]}
-                        onPress={() => {
-                          setIsPaid(true);
-                          setPlanLabel('Pro Member');
-                          setModal(null);
-                        }}
-                      >
-                        <Text style={styles.mBtnTxt}>Activate Plan</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {(modal === 'profile' ||
-                modal === 'catalogue' ||
-                modal === 'dashboard' ||
-                modal === 'chat' ||
-                modal === 'bell') && (
-                <View>
-                  <Text style={[styles.mHead, { color: T.text }]}>{modal.toUpperCase()}</Text>
-                  <Text style={{ color: T.sub, fontSize: 13, lineHeight: 20 }}>
-                    {modal === 'catalogue'
-                      ? '• 1121 Sella Basmati Rice\n• IR-64 Parboiled Rice (5% Broken)\n• Yellow Maize Feed Grade\n• Nutmeg ABC Grade'
-                      : modal === 'bell'
-                        ? `• USD/INR Live: ₹${usdInr}\n• Active Price Alerts: ${priceAlerts.join(', ')}`
-                        : `${userName} (${userRole}) • ${userCompany}\nIEC, GSTIN & LUT Verified`}
-                  </Text>
-                </View>
-              )}
-
-              <TouchableOpacity style={{ marginTop: 12, alignItems: 'center' }} onPress={() => setModal(null)}>
-                <Text style={{ color: T.sub, fontSize: 12, fontWeight: '700' }}>Close</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
-        </View>
-      </Modal>
-
-      <Modal visible={!!commentPost} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-            <Text style={[styles.mHead, { color: T.text }]}>
-              Comments — {commentPost?.trader_name}
-            </Text>
-            {(commentPost?.comments || []).map((c, idx) => (
-              <Text key={idx} style={{ color: T.sub, fontSize: 12.5, marginBottom: 6 }}>
-                • {c}
-              </Text>
-            ))}
-            <TextInput
-              style={[styles.mInp, { backgroundColor: T.pill, color: T.text, borderColor: T.border }]}
-              placeholder="Write a comment or enquiry..."
-              placeholderTextColor={T.sub}
-              value={commentText}
-              onChangeText={setCommentText}
-            />
-            <TouchableOpacity
-              style={[styles.mBtn, { backgroundColor: T.accent }]}
-              onPress={() => {
-                if (!commentText.trim()) return;
-                setPosts(
-                  posts.map((p) =>
-                    p.id === commentPost.id
-                      ? { ...p, comments: [...(p.comments || []), `${userName}: ${commentText.trim()}`] }
-                      : p
-                  )
-                );
-                setCommentText('');
-                setCommentPost(null);
-              }}
-            >
-              <Text style={styles.mBtnTxt}>Post Comment</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={{ marginTop: 10, alignItems: 'center' }} onPress={() => setCommentPost(null)}>
-              <Text style={{ color: T.sub, fontSize: 12 }}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
