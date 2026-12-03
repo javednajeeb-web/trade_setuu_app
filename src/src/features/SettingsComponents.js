@@ -1,0 +1,357 @@
+// src/features/settings/SettingsComponents.js
+// Reusable UI components for Trade SETUU Account Control Center
+
+import React from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Switch,
+  Modal,
+  StyleSheet,
+} from 'react-native';
+import {
+  SETTING_CONTROL_TYPE,
+  SETTING_STATUS,
+  STATUS_META,
+} from './settingsSchema';
+
+export function ControlSectionHeader({ number, title, scope, accentColor, subtextColor }) {
+  return (
+    <View style={styles.sectionHeaderWrap}>
+      <View style={styles.sectionHeaderLeft}>
+        <Text style={[styles.sectionHeaderText, { color: accentColor }]}>
+          {number} · {title}
+        </Text>
+      </View>
+      {scope ? (
+        <View style={styles.scopePill}>
+          <Text style={[styles.scopePillTxt, { color: subtextColor }]}>{scope}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function StatusBadge({ status }) {
+  const meta = STATUS_META[status] || STATUS_META[SETTING_STATUS.UI_ONLY];
+  return (
+    <View
+      style={[
+        styles.statusBadge,
+        {
+          borderColor: meta.badgeColor,
+          backgroundColor: 'rgba(15, 23, 42, 0.35)',
+        },
+      ]}
+    >
+      <Text style={[styles.statusBadgeTxt, { color: meta.badgeColor }]}>
+        {meta.shortLabel}
+      </Text>
+    </View>
+  );
+}
+
+export function ControlSettingRow({
+  item,
+  value,
+  themeColors,
+  isDark = true,
+  isLast = false,
+  isHighlighted = false,
+  onToggleSwitch,
+  onOpenOptions,
+  onTriggerAction,
+}) {
+  const thumbTint = isDark ? '#E7EDF2' : '#F2F4F7';
+  const isSwitch = item.type === SETTING_CONTROL_TYPE.SWITCH;
+  const isOptions = item.type === SETTING_CONTROL_TYPE.OPTIONS;
+  const isAction = item.type === SETTING_CONTROL_TYPE.ACTION;
+
+  const displayValue =
+    isOptions || isSwitch
+      ? value !== undefined
+        ? value
+        : item.defaultValue
+      : item.defaultValue;
+
+  const handlePress = () => {
+    if (isOptions) {
+      onOpenOptions?.(item, displayValue);
+    } else if (isAction) {
+      onTriggerAction?.(item);
+    }
+  };
+
+  const content = (
+    <View
+      style={[
+        styles.rowWrap,
+        !isLast && {
+          borderBottomWidth: 1,
+          borderBottomColor: themeColors.divider,
+        },
+        isHighlighted && {
+          backgroundColor: themeColors.accentSoft,
+        },
+      ]}
+    >
+      <View style={styles.rowMainCol}>
+        <View style={styles.rowTitleLine}>
+          <Text
+            style={[styles.rowTitle, { color: themeColors.text }]}
+            numberOfLines={2}
+          >
+            {item.title}
+          </Text>
+          <StatusBadge status={item.status} />
+        </View>
+
+        {item.subtitle ? (
+          <Text style={[styles.rowSub, { color: themeColors.subtext }]}>
+            {item.subtitle}
+          </Text>
+        ) : null}
+      </View>
+
+      <View style={styles.rowRightCol}>
+        {isSwitch ? (
+          <Switch
+            value={Boolean(displayValue)}
+            onValueChange={(nextVal) => onToggleSwitch?.(item.id, nextVal)}
+            trackColor={{ false: themeColors.border, true: themeColors.accent }}
+            thumbColor={thumbTint}
+          />
+        ) : (
+          <>
+            {displayValue ? (
+              <Text
+                style={[
+                  styles.rowVal,
+                  {
+                    color:
+                      item.type === SETTING_CONTROL_TYPE.INFO
+                        ? themeColors.subtext
+                        : themeColors.accent,
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {String(displayValue)}
+              </Text>
+            ) : null}
+            {(isOptions || isAction) ? (
+              <Text style={[styles.chevron, { color: themeColors.subtext }]}>
+                {isOptions ? '▾' : '›'}
+              </Text>
+            ) : null}
+          </>
+        )}
+      </View>
+    </View>
+  );
+
+  if (isOptions || isAction) {
+    return (
+      <TouchableOpacity activeOpacity={0.74} onPress={handlePress}>
+        {content}
+      </TouchableOpacity>
+    );
+  }
+
+  return content;
+}
+
+/**
+ * Compact popup modal showing all choices together so user can pick in a single tap.
+ */
+export function OptionPickerModal({
+  visible = false,
+  title = '',
+  subtitle = '',
+  options = [],
+  selectedValue,
+  themeColors,
+  onSelectOption,
+  onClose,
+}) {
+  if (!visible || !themeColors) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <TouchableOpacity
+        activeOpacity={1}
+        onPress={onClose}
+        style={styles.backdrop}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => {}}
+          style={[
+            styles.pickerCard,
+            {
+              backgroundColor: themeColors.card,
+              borderColor: themeColors.border,
+            },
+          ]}
+        >
+          <View style={styles.pickerHeader}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={[styles.pickerTitle, { color: themeColors.text }]}>
+                {title}
+              </Text>
+              {subtitle ? (
+                <Text style={[styles.pickerSub, { color: themeColors.subtext }]}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            <TouchableOpacity
+              onPress={onClose}
+              style={[styles.closeBtn, { backgroundColor: themeColors.pillBg }]}
+            >
+              <Text style={{ color: themeColors.text, fontWeight: '800', fontSize: 13 }}>
+                ✕
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.optionsList}>
+            {options.map((opt) => {
+              const active = selectedValue === opt;
+              return (
+                <TouchableOpacity
+                  key={opt}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    onSelectOption?.(opt);
+                    onClose?.();
+                  }}
+                  style={[
+                    styles.optionRow,
+                    {
+                      backgroundColor: active ? themeColors.accentSoft : themeColors.pillBg,
+                      borderColor: active ? themeColors.accent : themeColors.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.optionLabel, { color: themeColors.text }]}>
+                    {opt}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.optionMark,
+                      { color: active ? themeColors.accent : themeColors.subtext },
+                    ]}
+                  >
+                    {active ? '● Selected' : '○'}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </TouchableOpacity>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  sectionHeaderWrap: {
+    marginTop: 14,
+    marginBottom: 7,
+    paddingHorizontal: 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionHeaderLeft: { flex: 1, paddingRight: 8 },
+  sectionHeaderText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.65,
+  },
+  scopePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    backgroundColor: 'rgba(148, 163, 184, 0.12)',
+  },
+  scopePillTxt: { fontSize: 10, fontWeight: '700' },
+
+  statusBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  statusBadgeTxt: { fontSize: 9.5, fontWeight: '800' },
+
+  rowWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    minHeight: 56,
+  },
+  rowMainCol: { flex: 1, paddingRight: 10 },
+  rowTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  rowTitle: { fontSize: 14, fontWeight: '700' },
+  rowSub: { fontSize: 11.5, marginTop: 2.5, lineHeight: 16.5 },
+  rowRightCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    maxWidth: '45%',
+  },
+  rowVal: { fontSize: 12, fontWeight: '700', marginRight: 5 },
+  chevron: { fontSize: 17, fontWeight: '700', lineHeight: 20 },
+
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(3, 8, 14, 0.72)',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+  },
+  pickerCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+  },
+  pickerTitle: { fontSize: 15.5, fontWeight: '900' },
+  pickerSub: { fontSize: 11.5, marginTop: 2, lineHeight: 16.5 },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionsList: { gap: 8, marginTop: 12 },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    borderRadius: 11,
+    borderWidth: 1,
+  },
+  optionLabel: { fontSize: 13, fontWeight: '700', flex: 1, paddingRight: 8 },
+  optionMark: { fontSize: 11.5, fontWeight: '800' },
+});
