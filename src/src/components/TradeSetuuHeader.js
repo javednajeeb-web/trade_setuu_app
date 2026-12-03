@@ -31,7 +31,9 @@ export default function TradeSetuuHeader({
         headerBg: '#0D1B2A',
         border: '#1E293B',
         logoBg: '#09131E',
-        logoBorder: 'rgba(20, 184, 166, 0.35)',
+        logoBorder: 'rgba(20, 184, 166, 0.45)',
+        menuTagBg: '#0D9488',
+        menuTagBorder: '#0D1B2A',
         searchBg: '#16263A',
         searchBorder: '#253952',
         text: '#FFFFFF',
@@ -44,7 +46,9 @@ export default function TradeSetuuHeader({
         headerBg: '#F2F4F7',
         border: '#C3CCD5',
         logoBg: '#E4E8EC',
-        logoBorder: 'rgba(15, 138, 128, 0.45)',
+        logoBorder: 'rgba(15, 138, 128, 0.5)',
+        menuTagBg: '#0F8A80',
+        menuTagBorder: '#F2F4F7',
         searchBg: '#FFFFFF',
         searchBorder: '#C3CCD5',
         text: '#1F2933',
@@ -54,21 +58,37 @@ export default function TradeSetuuHeader({
         badgeBg: '#0F8A80',
       };
 
-  const renderLogo = () => (
-    <View
-      style={[
-        styles.logoCircle,
-        {
-          backgroundColor: palette.logoBg,
-          borderColor: palette.logoBorder,
-        },
-      ]}
-    >
-      <Image
-        source={logoSource}
-        style={styles.logoImage}
-        resizeMode="contain"
-      />
+  const renderLogo = (showMenuIndicator = false) => (
+    <View style={styles.logoWrap}>
+      <View
+        style={[
+          styles.logoCircle,
+          {
+            backgroundColor: palette.logoBg,
+            borderColor: palette.logoBorder,
+          },
+        ]}
+      >
+        <Image
+          source={logoSource}
+          style={styles.logoImage}
+          resizeMode="contain"
+        />
+      </View>
+
+      {showMenuIndicator ? (
+        <View
+          style={[
+            styles.menuMiniTag,
+            {
+              backgroundColor: palette.menuTagBg,
+              borderColor: palette.menuTagBorder,
+            },
+          ]}
+        >
+          <Text style={styles.menuMiniTxt}>☰</Text>
+        </View>
+      ) : null}
     </View>
   );
 
@@ -94,7 +114,7 @@ export default function TradeSetuuHeader({
         </TouchableOpacity>
 
         <View style={styles.subCenter}>
-          {renderLogo()}
+          {renderLogo(false)}
           <Text
             style={[styles.subTitle, { color: palette.text }]}
             numberOfLines={1}
@@ -124,8 +144,12 @@ export default function TradeSetuuHeader({
         },
       ]}
     >
-      <TouchableOpacity onPress={onOpenMenu} activeOpacity={0.8}>
-        {renderLogo()}
+      <TouchableOpacity
+        onPress={onOpenMenu}
+        activeOpacity={0.8}
+        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      >
+        {renderLogo(true)}
       </TouchableOpacity>
 
       <View
@@ -196,6 +220,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#1E293B',
   },
+  logoWrap: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
   logoCircle: {
     width: 38,
     height: 38,
@@ -210,6 +241,23 @@ const styles = StyleSheet.create({
   logoImage: {
     width: 38,
     height: 38,
+  },
+  menuMiniTag: {
+    position: 'absolute',
+    bottom: -1,
+    right: -2,
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuMiniTxt: {
+    color: '#FFFFFF',
+    fontSize: 8,
+    fontWeight: '900',
+    lineHeight: 10,
   },
   searchBox: {
     flex: 1,
