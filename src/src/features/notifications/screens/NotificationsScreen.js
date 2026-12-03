@@ -6,6 +6,7 @@ import {
   Text,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   SafeAreaView,
   StyleSheet,
   Modal,
@@ -17,6 +18,7 @@ import {
   DEFAULT_NOTIFICATION_PREFS,
   NOTIFICATION_TYPES,
   fetchNotificationsSafe,
+  loadNotificationPrefsSafe,
   saveNotificationPrefsSafe,
 } from '../services/notificationService';
 
@@ -87,15 +89,24 @@ export default function NotificationsScreen({
   const [activeSirenAlert, setActiveSirenAlert] = useState(null);
 
   useEffect(() => {
+    if (!initialPrefs || typeof initialPrefs !== 'object') return;
     setPrefs((prev) => ({
       ...prev,
-      ...(initialPrefs || {}),
+      ...initialPrefs,
     }));
   }, [initialPrefs]);
 
   useEffect(() => {
     if (!visible) return;
     let mounted = true;
+
+    Promise.resolve(loadNotificationPrefsSafe())
+      .then((pRes) => {
+        if (mounted && pRes?.prefs && typeof pRes.prefs === 'object') {
+          setPrefs((prev) => ({ ...prev, ...pRes.prefs }));
+        }
+      })
+      .catch(() => {});
 
     if (typeof fetchNotificationsSafe === 'function') {
       Promise.resolve(fetchNotificationsSafe())
@@ -355,69 +366,75 @@ export default function NotificationsScreen({
                 </TouchableOpacity>
               </View>
 
-              {categoryRows.map((row) => (
-                <View key={row.key} style={styles.prefRow}>
-                  <Text style={styles.prefLabel}>{row.label}</Text>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ gap: 9, paddingBottom: 4 }}
+              >
+                {categoryRows.map((row) => (
+                  <View key={row.key} style={styles.prefRow}>
+                    <Text style={styles.prefLabel}>{row.label}</Text>
+                    <Switch
+                      value={Boolean(prefs[row.key])}
+                      onValueChange={() => togglePref(row.key)}
+                      trackColor={{ false: '#23384D', true: '#1AB3A6' }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+                ))}
+
+                <View style={styles.divider} />
+
+                <View style={styles.prefRow}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.prefLabel}>DGFT / EXIM Policy Siren Alert</Text>
+                    <Text style={styles.prefHint}>
+                      Highlight urgent trade/duty/policy announcements
+                    </Text>
+                  </View>
                   <Switch
-                    value={Boolean(prefs[row.key])}
-                    onValueChange={() => togglePref(row.key)}
+                    value={Boolean(prefs.sirenAlerts)}
+                    onValueChange={() => togglePref('sirenAlerts')}
+                    trackColor={{ false: '#23384D', true: '#F59E0B' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <Text style={styles.fieldLabel}>HSN Codes Watchlist (comma separated)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={prefs.watchHsnText}
+                  onChangeText={(txt) => persistPrefs({ ...prefs, watchHsnText: txt })}
+                  placeholder="e.g. 1006, 100590, 0908"
+                  placeholderTextColor="#6E8799"
+                />
+
+                <Text style={styles.fieldLabel}>Target Countries (comma separated)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={prefs.watchCountriesText}
+                  onChangeText={(txt) => persistPrefs({ ...prefs, watchCountriesText: txt })}
+                  placeholder="e.g. UAE, Senegal, Gambia, China"
+                  placeholderTextColor="#6E8799"
+                />
+
+                <View style={styles.prefRow}>
+                  <Text style={styles.prefLabel}>Show Only HSN / Country Radar Matches</Text>
+                  <Switch
+                    value={Boolean(prefs.radarOnly)}
+                    onValueChange={() => togglePref('radarOnly')}
                     trackColor={{ false: '#23384D', true: '#1AB3A6' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
-              ))}
 
-              <View style={styles.divider} />
-
-              <View style={styles.prefRow}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={styles.prefLabel}>DGFT / EXIM Policy Siren Alert</Text>
-                  <Text style={styles.prefHint}>
-                    Highlight urgent trade/duty/policy announcements
-                  </Text>
-                </View>
-                <Switch
-                  value={Boolean(prefs.sirenAlerts)}
-                  onValueChange={() => togglePref('sirenAlerts')}
-                  trackColor={{ false: '#23384D', true: '#F59E0B' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              <Text style={styles.fieldLabel}>HSN Codes Watchlist (comma separated)</Text>
-              <TextInput
-                style={styles.input}
-                value={prefs.watchHsnText}
-                onChangeText={(txt) => persistPrefs({ ...prefs, watchHsnText: txt })}
-                placeholder="e.g. 1006, 100590, 0908"
-                placeholderTextColor="#6E8799"
-              />
-
-              <Text style={styles.fieldLabel}>Target Countries (comma separated)</Text>
-              <TextInput
-                style={styles.input}
-                value={prefs.watchCountriesText}
-                onChangeText={(txt) => persistPrefs({ ...prefs, watchCountriesText: txt })}
-                placeholder="e.g. UAE, Senegal, Gambia, China"
-                placeholderTextColor="#6E8799"
-              />
-
-              <View style={styles.prefRow}>
-                <Text style={styles.prefLabel}>Show Only HSN / Country Radar Matches</Text>
-                <Switch
-                  value={Boolean(prefs.radarOnly)}
-                  onValueChange={() => togglePref('radarOnly')}
-                  trackColor={{ false: '#23384D', true: '#1AB3A6' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              <TouchableOpacity
-                onPress={() => setPrefsOpen(false)}
-                style={styles.doneBtn}
-              >
-                <Text style={styles.doneBtnTxt}>Save & Done</Text>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => setPrefsOpen(false)}
+                  style={styles.doneBtn}
+                >
+                  <Text style={styles.doneBtnTxt}>Save & Done</Text>
+                </TouchableOpacity>
+              </ScrollView>
             </View>
           </View>
         </Modal>
@@ -587,13 +604,13 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: '#233B52',
-    gap: 9,
+    maxHeight: '86%',
   },
   prefsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 2,
+    marginBottom: 8,
   },
   prefsTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
   prefRow: {
