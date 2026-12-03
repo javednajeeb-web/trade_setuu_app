@@ -1,11 +1,13 @@
 // src/features/settings/SettingsComponents.js
 // Reusable UI components for Trade SETUU Account Control Center
 
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
+  TextInput,
   TouchableOpacity,
+  ScrollView,
   Switch,
   Modal,
   StyleSheet,
@@ -98,17 +100,15 @@ export function ControlSettingRow({
   const isAction = item.type === SETTING_CONTROL_TYPE.ACTION;
 
   const displayValue =
-    isOptions || isSwitch
-      ? value !== undefined
-        ? value
-        : item.defaultValue
+    value !== undefined && value !== null && value !== ''
+      ? value
       : item.defaultValue;
 
   const handlePress = () => {
     if (isOptions) {
       onOpenOptions?.(item, displayValue);
     } else if (isAction) {
-      onTriggerAction?.(item);
+      onTriggerAction?.(item, displayValue);
     }
   };
 
@@ -199,8 +199,7 @@ export function ControlSettingRow({
 }
 
 /**
- * Compact popup modal showing all choices together so user can pick in a single tap.
- * Uses subtle Amber depth styling to distinguish quick sub-selection from base screen.
+ * Searchable & scrollable popup modal for option selection (supports 40+ global & Indian state languages).
  */
 export function OptionPickerModal({
   visible = false,
@@ -213,6 +212,22 @@ export function OptionPickerModal({
   onSelectOption,
   onClose,
 }) {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (!visible) {
+      setSearchQuery('');
+    }
+  }, [visible, title]);
+
+  const showSearch = options.length > 8;
+
+  const filteredOptions = useMemo(() => {
+    const q = String(searchQuery || '').trim().toLowerCase();
+    if (!q) return options;
+    return options.filter((opt) => String(opt || '').toLowerCase().includes(q));
+  }, [options, searchQuery]);
+
   if (!visible || !themeColors) return null;
   const { amber, amberSoft } = resolveAmberPalette(themeColors, isDark);
 
@@ -263,40 +278,82 @@ export function OptionPickerModal({
             </TouchableOpacity>
           </View>
 
-          <View style={styles.optionsList}>
-            {options.map((opt) => {
-              const active = selectedValue === opt;
-              return (
-                <TouchableOpacity
-                  key={opt}
-                  activeOpacity={0.8}
-                  onPress={() => {
-                    onSelectOption?.(opt);
-                    onClose?.();
-                  }}
-                  style={[
-                    styles.optionRow,
-                    {
-                      backgroundColor: active ? amberSoft : themeColors.pillBg,
-                      borderColor: active ? amber : themeColors.border,
-                    },
-                  ]}
-                >
-                  <Text style={[styles.optionLabel, { color: themeColors.text }]}>
-                    {opt}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.optionMark,
-                      { color: active ? amber : themeColors.subtext },
-                    ]}
-                  >
-                    {active ? '● Selected' : '○'}
+          {showSearch ? (
+            <View
+              style={[
+                styles.searchWrap,
+                {
+                  backgroundColor: themeColors.pillBg,
+                  borderColor: searchQuery ? amber : themeColors.border,
+                },
+              ]}
+            >
+              <Text style={{ fontSize: 12, marginRight: 6 }}>🔍</Text>
+              <TextInput
+                style={[styles.searchInput, { color: themeColors.text }]}
+                placeholder="Type to search any language or option..."
+                placeholderTextColor={themeColors.subtext}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoCorrect={false}
+              />
+              {searchQuery.length > 0 ? (
+                <TouchableOpacity onPress={() => setSearchQuery('')}>
+                  <Text style={{ color: themeColors.subtext, fontWeight: '800', fontSize: 12, paddingHorizontal: 4 }}>
+                    ✕
                   </Text>
                 </TouchableOpacity>
-              );
-            })}
-          </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          <ScrollView
+            style={styles.optionsScroll}
+            contentContainerStyle={styles.optionsList}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={true}
+          >
+            {filteredOptions.length === 0 ? (
+              <View style={styles.emptySearchBox}>
+                <Text style={{ color: themeColors.subtext, fontSize: 12.5 }}>
+                  No matching option found for "{searchQuery}"
+                </Text>
+              </View>
+            ) : (
+              filteredOptions.map((opt) => {
+                const active = selectedValue === opt;
+                return (
+                  <TouchableOpacity
+                    key={opt}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      onSelectOption?.(opt);
+                      onClose?.();
+                    }}
+                    style={[
+                      styles.optionRow,
+                      {
+                        backgroundColor: active ? amberSoft : themeColors.pillBg,
+                        borderColor: active ? amber : themeColors.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.optionLabel, { color: themeColors.text }]}>
+                      {opt}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.optionMark,
+                        { color: active ? amber : themeColors.subtext },
+                      ]}
+                    >
+                      {active ? '● Selected' : '○'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })
+            )}
+          </ScrollView>
         </TouchableOpacity>
       </TouchableOpacity>
     </Modal>
@@ -369,6 +426,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1.2,
     padding: 16,
+    maxHeight: '82%',
   },
   pickerHeader: {
     flexDirection: 'row',
@@ -390,7 +448,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  optionsList: { gap: 8, marginTop: 12 },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    height: 38,
+    marginTop: 12,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 12.5,
+    paddingVertical: 0,
+  },
+  optionsScroll: {
+    marginTop: 10,
+    maxHeight: 330,
+  },
+  optionsList: { gap: 8, paddingBottom: 4 },
+  emptySearchBox: {
+    paddingVertical: 18,
+    alignItems: 'center',
+  },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
