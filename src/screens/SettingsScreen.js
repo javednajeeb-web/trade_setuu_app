@@ -20,13 +20,13 @@ import {
   SETTING_CONTROL_TYPE,
   buildDefaultSettingsMap,
   searchSettingsCatalog,
-} from '../src/src/features/settingsSchema';
+} from '../src/features/settingsSchema';
 import {
   loadSettingsSafe,
   saveSettingsSafe,
   resetSettingsSafe,
-} from '../src/src/features/settingsStorage';
-import SettingsCategoryView from '../src/src/features/SettingsCategoryView';
+} from '../src/features/settingsStorage';
+import SettingsCategoryView from '../src/features/SettingsCategoryView';
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -98,7 +98,6 @@ export default function SettingsScreen({
   const [focusSettingId, setFocusSettingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Load persisted preferences safely on mount
   useEffect(() => {
     let mounted = true;
     loadSettingsSafe().then((res) => {
@@ -118,14 +117,12 @@ export default function SettingsScreen({
     };
   }, [onChangeThemeMode, onSettingsUpdated]);
 
-  // Keep themeMode in sync if changed externally
   useEffect(() => {
     if (themeMode && themeMode !== values.themeMode) {
       setValues((prev) => ({ ...prev, themeMode }));
     }
   }, [themeMode]);
 
-  // Hardware back button handling: Category sub-view -> Control Center Home -> Close
   useEffect(() => {
     const onBackPress = () => {
       if (activeCategoryId) {
@@ -238,7 +235,6 @@ export default function SettingsScreen({
         { backgroundColor: C.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 },
       ]}
     >
-      {/* Top Header */}
       <View
         style={[
           styles.header,
@@ -268,7 +264,6 @@ export default function SettingsScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Account & Trade Overview Summary */}
         <View
           style={[
             styles.overviewCard,
@@ -302,7 +297,6 @@ export default function SettingsScreen({
           </Text>
         </View>
 
-        {/* Search Settings */}
         <View
           style={[
             styles.searchBox,
@@ -324,7 +318,6 @@ export default function SettingsScreen({
           ) : null}
         </View>
 
-        {/* Search Results (Jump straight to category + setting) */}
         {searchQuery.trim().length > 0 ? (
           <View style={{ marginTop: 12 }}>
             <Text style={[styles.sectionLabel, { color: C.accent }]}>
@@ -391,7 +384,6 @@ export default function SettingsScreen({
           </View>
         ) : null}
 
-        {/* 9 Main Categories (Level 1) */}
         <Text style={[styles.sectionLabel, { color: C.accent, marginTop: 16 }]}>
           CONTROL CENTER SECTIONS (01 – 09)
         </Text>
@@ -455,7 +447,6 @@ export default function SettingsScreen({
           })}
         </View>
 
-        {/* Sign Out Action */}
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={handleSignOutPress}
