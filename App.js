@@ -105,6 +105,56 @@ try {
   logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
 }
 
+let SettingsSchemaModule = null;
+try {
+  SettingsSchemaModule = require('./src/src/features/settingsSchema');
+} catch (e) {
+  logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e);
+}
+
+let SettingsStorageModule = null;
+try {
+  SettingsStorageModule = require('./src/src/features/settingsStorage');
+} catch (e) {
+  logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e);
+}
+
+const FALLBACK_LANG_CODES = {
+  English: 'en',
+  हिन्दी: 'hi',
+  Hinglish: 'hi-Latn',
+  'العربية (Arabic)': 'ar',
+  '中文 (Chinese)': 'zh-CN',
+  'Français (French)': 'fr',
+  'Español (Spanish)': 'es',
+  'Português (Portuguese)': 'pt',
+  'Deutsch (German)': 'de',
+  'Bahasa Indonesia / Malay': 'id',
+  'Tiếng Việt (Vietnamese)': 'vi',
+  'Русский (Russian)': 'ru',
+  '日本語 (Japanese)': 'ja',
+  '한국어 (Korean)': 'ko',
+  'বাংলা (Bengali - West Bengal / Tripura)': 'bn',
+  'मराठी (Marathi - Maharashtra)': 'mr',
+  'ગુજરાતી (Gujarati - Gujarat / Dadra & Nagar Haveli and Daman & Diu)': 'gu',
+  'தமிழ் (Tamil - Tamil Nadu / Puducherry)': 'ta',
+  'తెలుగు (Telugu - Andhra Pradesh / Telangana)': 'te',
+  'कन्नड़ / ಕನ್ನಡ (Kannada - Karnataka)': 'kn',
+  'മലയാളം (Malayalam - Kerala / Lakshadweep)': 'ml',
+  'ਪੰਜਾਬੀ (Punjabi - Punjab / Chandigarh)': 'pa',
+  'ଓଡ଼ିଆ (Odia - Odisha)': 'or',
+  'অসমীয়া (Assamese - Assam)': 'as',
+};
+
+function getPreferredTranslateCode(contentLanguage, appLanguage) {
+  if (typeof SettingsSchemaModule?.resolveLanguageCode === 'function') {
+    return SettingsSchemaModule.resolveLanguageCode(contentLanguage, appLanguage);
+  }
+  const chosen =
+    !contentLanguage || contentLanguage === 'Same as App' ? appLanguage : contentLanguage;
+  return FALLBACK_LANG_CODES[chosen] || 'hi';
+}
+
 const FALLBACK_DARK = {
   bg: '#0C141D',
   card: '#151F29',
@@ -581,6 +631,10 @@ function TradeSetuuMainApp() {
   const systemScheme = useColorScheme();
   const [showSplash, setShowSplash] = useState(true);
   const [themeMode, setThemeMode] = useState('Dark');
+  const [appLanguage, setAppLanguage] = useState('English');
+  const [contentLanguage, setContentLanguage] = useState('Same as App');
+  const [aiDraftTone, setAiDraftTone] = useState('Professional Trade');
+  const [aiContextAwareness, setAiContextAwareness] = useState(true);
 
   // Auth & Role Onboarding
   const [isLoggedIn, setIsLoggedIn] = useState(true);
@@ -652,6 +706,43 @@ function TradeSetuuMainApp() {
   const [adTitle, setAdTitle] = useState('');
   const [adDesc, setAdDesc] = useState('');
   const [adBudget, setAdBudget] = useState(299);
+
+  const applySettingsValues = useCallback((vals) => {
+    if (!vals || typeof vals !== 'object') return;
+    if (vals.themeMode) setThemeMode(vals.themeMode);
+    if (vals.appLanguage) setAppLanguage(vals.appLanguage);
+    if (vals.contentLanguage) setContentLanguage(vals.contentLanguage);
+    if (vals.aiDraftTone) setAiDraftTone(vals.aiDraftTone);
+    if (typeof vals.aiContextAwareness === 'boolean') {
+      setAiContextAwareness(vals.aiContextAwareness);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof SettingsStorageModule?.loadSettingsSafe !== 'function') return;
+    let mounted = true;
+    SettingsStorageModule.loadSettingsSafe()
+      .then((res) => {
+        if (mounted && res?.values) {
+          applySettingsValues(res.values);
+        }
+      })
+      .catch((err) => logDiagnostic('warn', 'SettingsLoad', 'Failed loading settings', err));
+    return () => {
+      mounted = false;
+    };
+  }, [applySettingsValues]);
+
+  const preferredTranslateCode = useMemo(
+    () => getPreferredTranslateCode(contentLanguage, appLanguage),
+    [contentLanguage, appLanguage]
+  );
+
+  const preferredTranslateLabel = useMemo(() => {
+    const chosen =
+      !contentLanguage || contentLanguage === 'Same as App' ? appLanguage : contentLanguage;
+    return chosen || 'हिन्दी';
+  }, [contentLanguage, appLanguage]);
 
   const T = resolveThemeTokens(themeMode, systemScheme);
   const { isDark, themeString } = T;
@@ -741,7 +832,7 @@ function TradeSetuuMainApp() {
     }
 
     const scoped =
-      typeof MemoryEngineModule?.retrieveRelevantContext === 'function'
+      aiContextAwareness && typeof MemoryEngineModule?.retrieveRelevantContext === 'function'
         ? MemoryEngineModule.retrieveRelevantContext(appMemory, {
             screen: baseCtx.screenName,
             entityKey: baseCtx.entityKey,
@@ -764,6 +855,7 @@ function TradeSetuuMainApp() {
     userCompany,
     userRole,
     appMemory,
+    aiContextAwareness,
   ]);
 
   const recordScreenVisit = useCallback((screenLabel) => {
@@ -911,7 +1003,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const handleOpenCopilot = useCallback(() => {
-    setCopilotOpen(false);
+    setCopilotOpen(true);
   }, []);
 
   const handleTriggerPositionChange = useCallback((nextPos) => {
@@ -932,7 +1024,7 @@ function TradeSetuuMainApp() {
 
   const handleToggleTranslation = async (id, title, body, preferredLang) => {
     const current = translations[id];
-    const targetLang = preferredLang || current?.lang || 'en';
+    const targetLang = preferredLang || current?.lang || preferredTranslateCode;
 
     if (current?.visible && !preferredLang) {
       setTranslations((prev) => ({
@@ -973,36 +1065,44 @@ function TradeSetuuMainApp() {
 
   const renderTranslationBlock = (id, title, body) => {
     const tState = translations[id];
-    const activeLang = tState?.lang || 'en';
+    const activeLang = tState?.lang || preferredTranslateCode;
+    const chipList =
+      activeLang === 'en'
+        ? [{ code: 'en', label: 'EN' }]
+        : [
+            { code: activeLang, label: preferredTranslateLabel.split(' ')[0] || activeLang.toUpperCase() },
+            { code: 'en', label: 'EN' },
+          ];
 
     return (
       <View style={styles.transWrap}>
         <View style={styles.rowBetween}>
           <TouchableOpacity onPress={() => handleToggleTranslation(id, title, body)}>
             <Text style={[styles.transToggleTxt, { color: T.accent }]}>
-              {tState?.visible ? 'Hide Translation' : 'Translate'}
+              {tState?.visible ? 'Hide Translation' : `Translate (${chipList[0]?.label})`}
             </Text>
           </TouchableOpacity>
           <View style={{ flexDirection: 'row', gap: 6 }}>
-            {['en', 'hi'].map((code) => {
-              const selected = activeLang === code;
+            {chipList.map((chip) => {
+              const selected = activeLang === chip.code;
               return (
                 <TouchableOpacity
-                  key={code}
+                  key={chip.code}
                   style={[
                     styles.langChip,
                     { borderColor: T.border },
                     selected && { borderColor: T.accent, backgroundColor: T.accentSoft },
                   ]}
-                  onPress={() => handleToggleTranslation(id, title, body, code)}
+                  onPress={() => handleToggleTranslation(id, title, body, chip.code)}
                 >
                   <Text
                     style={[
                       styles.langChipTxt,
                       { color: selected ? T.accent : T.sub },
                     ]}
+                    numberOfLines={1}
                   >
-                    {code === 'en' ? 'EN' : 'हिंदी'}
+                    {chip.label}
                   </Text>
                 </TouchableOpacity>
               );
@@ -1213,6 +1313,7 @@ function TradeSetuuMainApp() {
             isDark={isDark}
             themeMode={themeMode}
             onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
+            onSettingsUpdated={applySettingsValues}
             onClose={() => setShowSettingsScreen(false)}
             onSignOut={() => {
               setShowSettingsScreen(false);
@@ -1473,7 +1574,7 @@ function TradeSetuuMainApp() {
             isDark={isDark}
             floatingWindow={copilotFloating}
             currentContext={currentAiContext}
-            writingStyle="Professional Trade"
+            writingStyle={aiDraftTone}
             onClose={handleCloseCopilot}
             onToggleExpand={() => setCopilotFloating((prev) => !prev)}
             onApplyDraftToScreen={(payload) => {
@@ -1607,7 +1708,7 @@ function TradeSetuuMainApp() {
               { id: 'custom_ad', label: '✨ Custom Ad Manager (Pro)' },
               { id: 'sub', label: '💎 Subscription Plans (Broker ₹11,499)' },
               { id: 'settings', label: '⚙️ Theme & Language Settings' },
-              { id: 'logout', label: '🚪 Switch Role / Logout' },
+              { id: 'logout', label: '🚪 Logout' },
             ].map((m) => (
               <TouchableOpacity
                 key={m.id}
