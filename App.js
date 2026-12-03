@@ -923,7 +923,6 @@ function TradeSetuuMainApp() {
   }, []);
 
   const handleOpenCopilot = useCallback(() => {
-    // Co-Pilot window is kept closed at this stage so it does not open on top of screens
     setCopilotOpen(false);
   }, []);
 
