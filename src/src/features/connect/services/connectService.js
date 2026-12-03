@@ -9,7 +9,12 @@ try {
     const modAlt = require('../../../lib/supabase');
     supabase = modAlt?.supabase || modAlt?.default || null;
   } catch (e2) {
-    supabase = null;
+    try {
+      const modRoot = require('../../../../../lib/supabase');
+      supabase = modRoot?.supabase || modRoot?.default || null;
+    } catch (e3) {
+      supabase = null;
+    }
   }
 }
 
@@ -18,100 +23,58 @@ export const DELIVERY_STATUS = {
   SENT: 'sent',
   SEEN: 'seen',
   FAILED: 'failed',
+  SCHEDULED: 'scheduled',
 };
 
-export const DEMO_CONVERSATIONS = [
-  {
-    id: 'demo-conv-1',
-    isDemo: true,
-    name: 'UA EXIM Overseas',
-    roleTag: 'Exporter • India',
-    category: 'buyers_sellers',
-    dealTag: 'Maize • 500 MT • CIF',
-    lastMessage: 'क्या आप 500 MT मक्का खरीदने में रुचि रखते हैं?',
-    translatedPreview: 'Are you interested in buying 500 MT of maize?',
-    timeLabel: '10:42 AM',
-    unreadCount: 1,
-    pinned: true,
-    online: true,
-  },
-  {
-    id: 'demo-conv-2',
-    isDemo: true,
-    name: 'Apex Bulk Freight',
-    roleTag: 'Logistics • Raipur → Vizag',
-    category: 'logistics',
-    dealTag: '22W Fleet • Port Slot',
-    lastMessage: 'Dispatch slot ready for tomorrow morning.',
-    translatedPreview: 'कल सुबह के लिए डिस्पैच स्लॉट तैयार है।',
-    timeLabel: '09:15 AM',
-    unreadCount: 0,
-    pinned: false,
-    online: true,
-  },
-  {
-    id: 'demo-conv-3',
-    isDemo: true,
-    name: 'Al Noor Agro Dubai',
-    roleTag: 'Importer • UAE',
-    category: 'buyers_sellers',
-    dealTag: '1121 Sella • COA Check',
-    lastMessage: 'Please share latest lab/COA report & FOB quote.',
-    translatedPreview: 'कृपया ताज़ा लैब/COA रिपोर्ट और FOB रेट साझा करें।',
-    timeLabel: 'Yesterday',
-    unreadCount: 2,
-    pinned: false,
-    online: false,
-  },
-];
+function formatTimeLabel(isoOrDate) {
+  try {
+    const d = isoOrDate ? new Date(isoOrDate) : new Date();
+    if (Number.isNaN(d.getTime())) return 'Now';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return 'Now';
+  }
+}
 
-export const INITIAL_DEMO_MESSAGES = {
-  'demo-conv-1': [
-    {
-      id: 'm-101',
-      sender: 'them',
-      text: 'नमस्ते, हमें 500 MT पीला मक्का (Yellow Maize) के ताज़ा ऑफ़र और लोडिंग टाइमलाइन की जानकारी चाहिए।',
-      translatedText: 'Hello, we need fresh offer details and loading timeline for 500 MT Yellow Maize.',
-      timeLabel: '10:35 AM',
-      status: DELIVERY_STATUS.SEEN,
-    },
-    {
-      id: 'm-102',
-      sender: 'me',
-      text: 'क्या आप 500 MT मक्का खरीदने में रुचि रखते हैं? क्वालिटी और रेट शेयर कर सकते हैं।',
-      translatedText: 'Are you interested in buying 500 MT of maize? We can share quality and rate.',
-      timeLabel: '10:42 AM',
-      status: DELIVERY_STATUS.SEEN,
-    },
-  ],
-  'demo-conv-2': [
-    {
-      id: 'm-201',
-      sender: 'them',
-      text: 'Dispatch slot ready for tomorrow morning.',
-      translatedText: 'कल सुबह के लिए डिस्पैच स्लॉट तैयार है।',
-      timeLabel: '09:15 AM',
-      status: DELIVERY_STATUS.SENT,
-    },
-  ],
-  'demo-conv-3': [
-    {
-      id: 'm-301',
-      sender: 'them',
-      text: 'Please share latest lab/COA report & FOB quote.',
-      translatedText: 'कृपया ताज़ा लैब/COA रिपोर्ट और FOB रेट साझा करें।',
-      timeLabel: 'Yesterday',
-      status: DELIVERY_STATUS.SENT,
-    },
-  ],
-};
+function normalizeConversationRow(row) {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    name: row.name || row.partner_name || 'Trade Partner',
+    roleTag: row.role_tag || row.roleTag || '',
+    category: row.category || 'buyers_sellers',
+    dealTag: row.deal_tag || row.dealTag || 'Active Desk Thread',
+    lastMessage: row.last_message || row.lastMessage || '',
+    timeLabel: row.updated_at ? formatTimeLabel(row.updated_at) : row.timeLabel || '',
+    unreadCount: Number(row.unread_count ?? row.unreadCount ?? 0),
+    pinned: Boolean(row.pinned),
+    online: Boolean(row.online),
+  };
+}
+
+function normalizeMessageRow(row, currentUserId = null) {
+  if (!row) return null;
+  const isMe =
+    row.sender === 'me' ||
+    (currentUserId && row.sender_id && String(row.sender_id) === String(currentUserId));
+
+  return {
+    id: String(row.id),
+    sender: isMe ? 'me' : 'them',
+    text: row.body || row.text || '',
+    translatedText: row.translated_text || row.translatedText || '',
+    timeLabel: row.created_at ? formatTimeLabel(row.created_at) : row.timeLabel || 'Now',
+    status: row.status || DELIVERY_STATUS.SENT,
+    messageType: row.message_type || 'text',
+  };
+}
 
 export async function fetchConversationsSafe() {
   try {
     if (!supabase) {
       return {
-        conversations: DEMO_CONVERSATIONS,
-        source: 'demo',
+        conversations: [],
+        source: 'beta_local',
       };
     }
 
@@ -119,50 +82,159 @@ export async function fetchConversationsSafe() {
       .from('connect_conversations')
       .select('*')
       .order('updated_at', { ascending: false })
-      .limit(40);
+      .limit(50);
 
-    if (error || !Array.isArray(data) || data.length === 0) {
+    if (error) {
       return {
-        conversations: DEMO_CONVERSATIONS,
-        source: 'demo',
+        conversations: [],
+        source: 'beta_local',
+        errorMessage: error.message,
       };
     }
 
+    const cleanList = Array.isArray(data)
+      ? data.map(normalizeConversationRow).filter(Boolean)
+      : [];
+
     return {
-      conversations: data,
+      conversations: cleanList,
       source: 'supabase',
     };
   } catch (e) {
     return {
-      conversations: DEMO_CONVERSATIONS,
-      source: 'demo',
+      conversations: [],
+      source: 'beta_local',
     };
   }
 }
 
-export async function sendMessageSafe({ conversationId, text, isDemo = false }) {
+export async function createOrGetConversationSafe({
+  partnerId,
+  partnerName,
+  roleTag = '',
+  category = 'buyers_sellers',
+  dealTag = 'Active Desk Thread',
+  welcomeText = '',
+}) {
+  const fallbackId = `conv-${partnerId || Date.now()}`;
+  const fallbackConv = {
+    id: fallbackId,
+    name: partnerName || 'Trade Partner',
+    roleTag,
+    category,
+    dealTag,
+    lastMessage: welcomeText || 'Connected on Setu Desk.',
+    timeLabel: 'Now',
+    unreadCount: 0,
+    pinned: false,
+    online: false,
+  };
+
+  if (!supabase) {
+    return { ok: true, conversation: fallbackConv, synced: false };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('connect_conversations')
+      .insert([
+        {
+          partner_id: partnerId || null,
+          partner_name: partnerName || 'Trade Partner',
+          role_tag: roleTag,
+          category,
+          deal_tag: dealTag,
+          last_message: welcomeText || 'Connected on Setu Desk.',
+          unread_count: 0,
+          pinned: false,
+        },
+      ])
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: true, conversation: fallbackConv, synced: false };
+    }
+
+    return {
+      ok: true,
+      conversation: normalizeConversationRow(data),
+      synced: true,
+    };
+  } catch (e) {
+    return { ok: true, conversation: fallbackConv, synced: false };
+  }
+}
+
+export async function fetchMessagesSafe(conversationId, currentUserId = null) {
+  if (!conversationId || !supabase) {
+    return { messages: [], source: 'beta_local' };
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('connect_messages')
+      .select('*')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true })
+      .limit(100);
+
+    if (error || !Array.isArray(data)) {
+      return { messages: [], source: 'beta_local' };
+    }
+
+    return {
+      messages: data.map((row) => normalizeMessageRow(row, currentUserId)).filter(Boolean),
+      source: 'supabase',
+    };
+  } catch (e) {
+    return { messages: [], source: 'beta_local' };
+  }
+}
+
+export async function sendMessageSafe({
+  conversationId,
+  text,
+  senderId = null,
+  messageType = 'text',
+}) {
   const cleanText = String(text || '').trim();
-  if (!cleanText) {
+  if (!cleanText || !conversationId) {
     return { ok: false, status: DELIVERY_STATUS.FAILED };
   }
 
-  // Demo threads stay local so sample data never pollutes live DB
-  if (isDemo || !supabase) {
+  const localMsg = {
+    id: `msg-${Date.now()}`,
+    sender: 'me',
+    text: cleanText,
+    timeLabel: formatTimeLabel(),
+    status: DELIVERY_STATUS.SENT,
+    messageType,
+  };
+
+  if (!supabase) {
     return {
       ok: true,
       status: DELIVERY_STATUS.SENT,
       synced: false,
+      message: localMsg,
     };
   }
 
   try {
-    const { error } = await supabase.from('connect_messages').insert([
-      {
-        conversation_id: conversationId,
-        body: cleanText,
-        status: DELIVERY_STATUS.SENT,
-      },
-    ]);
+    const payload = {
+      conversation_id: conversationId,
+      body: cleanText,
+      status: DELIVERY_STATUS.SENT,
+      message_type: messageType,
+    };
+    if (senderId) payload.sender_id = senderId;
+
+    const { data, error } = await supabase
+      .from('connect_messages')
+      .insert([payload])
+      .select()
+      .single();
 
     if (error) {
       return {
@@ -172,10 +244,20 @@ export async function sendMessageSafe({ conversationId, text, isDemo = false }) 
       };
     }
 
+    // Keep conversation preview & timestamp updated
+    await supabase
+      .from('connect_conversations')
+      .update({
+        last_message: cleanText,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', conversationId);
+
     return {
       ok: true,
       status: DELIVERY_STATUS.SENT,
       synced: true,
+      message: data ? normalizeMessageRow(data, senderId) : localMsg,
     };
   } catch (e) {
     return {
@@ -183,5 +265,71 @@ export async function sendMessageSafe({ conversationId, text, isDemo = false }) 
       status: DELIVERY_STATUS.FAILED,
       errorMessage: 'NETWORK_ERROR',
     };
+  }
+}
+
+export async function sendAutoWelcomeMessage({
+  conversationId,
+  partnerName = '',
+  customTemplate = '',
+  senderId = null,
+}) {
+  const welcomeBody =
+    String(customTemplate || '').trim() ||
+    `Welcome${partnerName ? ` ${partnerName}` : ''} to Setu Desk! Let’s discuss commodity specs, quantity, and port/logistics terms.`;
+
+  return sendMessageSafe({
+    conversationId,
+    text: welcomeBody,
+    senderId,
+    messageType: 'auto_welcome',
+  });
+}
+
+export async function scheduleFollowupMessage({
+  conversationId,
+  text,
+  scheduledForIso,
+  senderId = null,
+}) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText || !conversationId || !scheduledForIso) {
+    return { ok: false, errorMessage: 'MISSING_SCHEDULE_FIELDS' };
+  }
+
+  const localScheduled = {
+    id: `sched-${Date.now()}`,
+    conversationId,
+    text: cleanText,
+    scheduledFor: scheduledForIso,
+    status: DELIVERY_STATUS.SCHEDULED,
+  };
+
+  if (!supabase) {
+    return { ok: true, synced: false, scheduled: localScheduled };
+  }
+
+  try {
+    const payload = {
+      conversation_id: conversationId,
+      body: cleanText,
+      scheduled_for: scheduledForIso,
+      status: 'pending',
+    };
+    if (senderId) payload.sender_id = senderId;
+
+    const { data, error } = await supabase
+      .from('connect_scheduled_messages')
+      .insert([payload])
+      .select()
+      .single();
+
+    if (error) {
+      return { ok: true, synced: false, scheduled: localScheduled };
+    }
+
+    return { ok: true, synced: true, scheduled: data || localScheduled };
+  } catch (e) {
+    return { ok: true, synced: false, scheduled: localScheduled };
   }
 }
