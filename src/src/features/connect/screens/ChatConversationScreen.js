@@ -16,7 +16,12 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { DELIVERY_STATUS, sendMessageSafe } from '../services/connectService';
+import {
+  DELIVERY_STATUS,
+  fetchMessagesSafe,
+  sendMessageSafe,
+  scheduleFollowupMessage,
+} from '../services/connectService';
 
 let ExpoSpeechRecognitionModule = null;
 let useSpeechRecognitionEvent = () => {};
@@ -44,7 +49,26 @@ export default function ChatConversationScreen({
   const [isListening, setIsListening] = useState(false);
   const [showAttachBar, setShowAttachBar] = useState(false);
   const [showTradeCardBar, setShowTradeCardBar] = useState(false);
+  const [scheduledQueue, setScheduledQueue] = useState([]);
   const listRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    if (conversation?.id) {
+      fetchMessagesSafe?.(conversation.id).then((res) => {
+        if (!active || !res || !Array.isArray(res.messages)) return;
+        if (res.messages.length > 0) {
+          onMessagesChange?.((prev) => {
+            if (Array.isArray(prev) && prev.length > 0) return prev;
+            return res.messages;
+          });
+        }
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [conversation?.id]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -109,7 +133,6 @@ export default function ChatConversationScreen({
     const res = await sendMessageSafe({
       conversationId: conversation.id,
       text: msgObj.text,
-      isDemo: Boolean(conversation.isDemo),
     });
 
     const nextStatus = res.ok ? DELIVERY_STATUS.SENT : DELIVERY_STATUS.FAILED;
@@ -147,6 +170,33 @@ export default function ChatConversationScreen({
     setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
 
     await dispatchMessage(newMsg);
+  };
+
+  const handleScheduleFollowup = async (hoursAhead, label) => {
+    const clean = String(inputText || '').trim() || 'Follow-up on quote, specs & dispatch schedule.';
+    const targetTime = new Date(Date.now() + hoursAhead * 60 * 60 * 1000).toISOString();
+
+    const res = await scheduleFollowupMessage?.({
+      conversationId: conversation.id,
+      text: clean,
+      scheduledForIso: targetTime,
+    });
+
+    if (res?.ok) {
+      setInputText('');
+      setShowTradeCardBar(false);
+      setScheduledQueue((prev) => [
+        ...prev,
+        {
+          id: res.scheduled?.id || `sched-${Date.now()}`,
+          label,
+          text: clean,
+        },
+      ]);
+      Alert.alert('Follow-up Scheduled', `Scheduled for ${label}.`);
+    } else {
+      Alert.alert('Schedule Error', 'Could not schedule follow-up right now.');
+    }
   };
 
   const handleRetry = async (msg) => {
@@ -263,14 +313,9 @@ export default function ChatConversationScreen({
             <Text style={styles.nameTxt} numberOfLines={1}>
               {conversation.name}
             </Text>
-            {conversation.isDemo ? (
-              <View style={styles.demoBadge}>
-                <Text style={styles.demoBadgeTxt}>DEMO</Text>
-              </View>
-            ) : null}
           </View>
           <Text style={styles.roleTxt} numberOfLines={1}>
-            {conversation.roleTag}
+            {conversation.roleTag || 'Setu Desk Thread'}
           </Text>
         </View>
 
@@ -284,24 +329,26 @@ export default function ChatConversationScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Deal Context + Setuu VoiceBridge Strip */}
+      {/* Deal Context + Setu Desk Strip */}
       <View style={styles.contextStrip}>
         <View style={styles.dealPill}>
           <Text style={styles.dealPillTxt} numberOfLines={1}>
-            {conversation.dealTag || 'Active Trade Thread'}
+            {conversation.dealTag || 'Active Desk Thread'}
           </Text>
         </View>
 
         <TouchableOpacity
-          onPress={() =>
-            Alert.alert(
-              'Setuu VoiceBridge',
-              'Cross-language trade voice experience — Coming Soon.'
-            )
-          }
+          onPress={() => {
+            setShowAttachBar(false);
+            setShowTradeCardBar((v) => !v);
+          }}
           style={styles.voiceBridgePill}
         >
-          <Text style={styles.voiceBridgeTxt}>VoiceBridge • Coming Soon</Text>
+          <Text style={styles.voiceBridgeTxt}>
+            {scheduledQueue.length > 0
+              ? `Follow-ups (${scheduledQueue.length})`
+              : 'Schedule Follow-up'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -337,7 +384,7 @@ export default function ChatConversationScreen({
           />
         </View>
 
-        {/* Optional Attachment / Trade Card Drawer */}
+        {/* Attachment Drawer */}
         {showAttachBar ? (
           <View style={styles.drawerBar}>
             <TouchableOpacity onPress={handlePickImage} style={styles.drawerAction}>
@@ -354,25 +401,29 @@ export default function ChatConversationScreen({
               style={[styles.drawerAction, { borderColor: '#F59E0B' }]}
             >
               <Text style={[styles.drawerActionTxt, { color: '#F59E0B' }]}>
-                📊 Trade Card
+                📊 Trade & Schedule
               </Text>
             </TouchableOpacity>
           </View>
         ) : null}
 
+        {/* Trade Cards & Follow-up Scheduler Bar */}
         {showTradeCardBar ? (
           <View style={styles.drawerBar}>
             <TouchableOpacity
-              onPress={() =>
-                handleSend('Sharing Commodity Quote Card', {
-                  title: 'Yellow Maize • 500 MT',
-                  meta: 'FOB / CIF • Moisture <14% • Ready Dispatch',
-                })
-              }
+              onPress={() => handleScheduleFollowup(1, 'In 1 Hour')}
+              style={[styles.drawerAction, { borderColor: '#1AB3A6' }]}
+            >
+              <Text style={[styles.drawerActionTxt, { color: '#1AB3A6' }]}>
+                ⏰ +1h Follow-up
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleScheduleFollowup(24, 'Tomorrow')}
               style={[styles.drawerAction, { borderColor: '#F59E0B' }]}
             >
               <Text style={[styles.drawerActionTxt, { color: '#F59E0B' }]}>
-                + Send Offer Card
+                ⏰ Tomorrow
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -384,7 +435,7 @@ export default function ChatConversationScreen({
               }
               style={styles.drawerAction}
             >
-              <Text style={styles.drawerActionTxt}>+ Send RFQ Card</Text>
+              <Text style={styles.drawerActionTxt}>+ RFQ Card</Text>
             </TouchableOpacity>
           </View>
         ) : null}
@@ -404,7 +455,7 @@ export default function ChatConversationScreen({
           <TextInput
             value={inputText}
             onChangeText={setInputText}
-            placeholder={isListening ? 'Listening...' : 'Write trade message...'}
+            placeholder={isListening ? 'Listening...' : 'Write trade message or follow-up...'}
             placeholderTextColor="#7D95A6"
             style={styles.input}
             multiline
@@ -450,15 +501,6 @@ const styles = StyleSheet.create({
   headerInfo: { flex: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   nameTxt: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', flexShrink: 1 },
-  demoBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
-    borderWidth: 1,
-    borderColor: '#F59E0B',
-  },
-  demoBadgeTxt: { color: '#F59E0B', fontSize: 9, fontWeight: '900' },
   roleTxt: { color: '#8FA8B8', fontSize: 11, fontWeight: '600', marginTop: 1 },
   bridgeBtn: {
     paddingHorizontal: 10,
@@ -641,4 +683,3 @@ const styles = StyleSheet.create({
   },
   sendBtnTxt: { color: '#061318', fontSize: 16, fontWeight: '900' },
 });
-        
