@@ -12,12 +12,17 @@ import {
   Modal,
   BackHandler,
 } from 'react-native';
-import {
-  DEMO_CONVERSATIONS,
-  INITIAL_DEMO_MESSAGES,
-  fetchConversationsSafe,
-} from '../services/connectService';
+import { fetchConversationsSafe } from '../services/connectService';
 import ChatConversationScreen from './ChatConversationScreen';
+
+// Beta mode: all features open so users build the habit;
+// flip to 'LIVE_TIERED' before launch to gate selected features behind plans.
+export const SETU_DESK_MODE = 'BETA_ALL_FREE';
+
+export const SETU_DESK_FEATURES = {
+  scheduledFollowups: true,
+  autoWelcomeMessage: true,
+};
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
@@ -32,39 +37,53 @@ const INITIAL_NETWORK_LIST = [
     id: 'net-1',
     name: 'UA EXIM Overseas',
     role: 'Agri Exporter • Raipur, IN',
+    category: 'buyers_sellers',
+    dealTag: 'Agri Trade Desk',
     status: 'connected',
   },
   {
     id: 'net-2',
     name: 'Al Noor Agro Dubai',
     role: 'Commodity Importer • UAE',
+    category: 'buyers_sellers',
+    dealTag: 'Import Enquiry',
     status: 'connected',
   },
   {
     id: 'net-3',
     name: 'Dakar Grain Trading',
     role: 'Rice & Maize Buyer • Senegal',
+    category: 'buyers_sellers',
+    dealTag: 'Bulk Grain Desk',
     status: 'pending_request',
   },
 ];
 
 export default function ConnectHomeScreen({ visible = true, onClose }) {
-  const [conversations, setConversations] = useState(DEMO_CONVERSATIONS);
-  const [messagesByConv, setMessagesByConv] = useState(INITIAL_DEMO_MESSAGES);
+  const [conversations, setConversations] = useState([]);
+  const [messagesByConv, setMessagesByConv] = useState({});
   const [activeConvId, setActiveConvId] = useState(null);
   const [activeFilter, setActiveFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [dataSource, setDataSource] = useState('demo');
+  const [dataSource, setDataSource] = useState('beta');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [networkList, setNetworkList] = useState(INITIAL_NETWORK_LIST);
 
   useEffect(() => {
     let mounted = true;
-    fetchConversationsSafe().then((res) => {
-      if (!mounted) return;
-      if (res?.conversations) setConversations(res.conversations);
-      if (res?.source) setDataSource(res.source);
-    });
+    fetchConversationsSafe?.()
+      .then((res) => {
+        if (!mounted || !res) return;
+        if (Array.isArray(res.conversations)) {
+          setConversations(res.conversations);
+        }
+        if (res.source) {
+          setDataSource(res.source);
+        }
+      })
+      .catch(() => {
+        // Clean beta fallback without dummy threads
+      });
     return () => {
       mounted = false;
     };
@@ -93,7 +112,7 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
       if (activeFilter === 'buyers_sellers' && c.category !== 'buyers_sellers') return false;
       if (activeFilter === 'logistics' && c.category !== 'logistics') return false;
       if (activeFilter === 'pinned' && !c.pinned) return false;
-      if (activeFilter === 'unread' && !(c.unreadCount > 0)) return false;
+      if (activeFilter === 'unread' && !((c.unreadCount || 0) > 0)) return false;
 
       if (!q) return true;
       return (
@@ -117,9 +136,34 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
   };
 
   const handleAcceptRequest = (netId) => {
+    const target = networkList.find((n) => n.id === netId);
     setNetworkList((prev) =>
       prev.map((n) => (n.id === netId ? { ...n, status: 'connected' } : n))
     );
+
+    if (target) {
+      const convId = `conv-${target.id}`;
+      setConversations((prev) => {
+        if (prev.some((c) => c.id === convId)) return prev;
+        return [
+          {
+            id: convId,
+            name: target.name,
+            roleTag: target.role,
+            category: target.category || 'buyers_sellers',
+            dealTag: target.dealTag || 'Active Desk Thread',
+            lastMessage: SETU_DESK_FEATURES.autoWelcomeMessage
+              ? 'Connected on Setu Desk. Welcome message ready.'
+              : 'Connected on Setu Desk. Start your conversation.',
+            timeLabel: 'Now',
+            unreadCount: 0,
+            pinned: false,
+            online: false,
+          },
+          ...prev,
+        ];
+      });
+    }
   };
 
   if (activeConversation) {
@@ -138,7 +182,11 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
                 setConversations((cList) =>
                   cList.map((c) =>
                     c.id === activeConversation.id
-                      ? { ...c, lastMessage: last.text, timeLabel: last.timeLabel }
+                      ? {
+                          ...c,
+                          lastMessage: last.text || c.lastMessage,
+                          timeLabel: last.timeLabel || 'Just now',
+                        }
                       : c
                   )
                 );
@@ -163,15 +211,15 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text style={styles.title}>
-                Trade <Text style={{ color: '#1AB3A6' }}>SETUU</Text> Connect
+                Setu <Text style={{ color: '#1AB3A6' }}>Desk</Text>
               </Text>
               <View style={styles.modeTag}>
                 <Text style={styles.modeTagTxt}>
-                  {dataSource === 'supabase' ? 'LIVE' : 'DEMO MODE'}
+                  {dataSource === 'supabase' ? 'LIVE' : 'BETA'}
                 </Text>
               </View>
             </View>
-            <Text style={styles.subTitle}>Business & Trade Communication Hub</Text>
+            <Text style={styles.subTitle}>Trade & Logistics Conversation Table</Text>
           </View>
 
           {onClose ? (
@@ -222,14 +270,14 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No matching trade threads</Text>
+              <Text style={styles.emptyTitle}>No active conversations yet</Text>
               <Text style={styles.emptySub}>
-                Try clearing filters or connect with verified partners from the side drawer.
+                Open the menu to accept or start trade connections—your live chats will appear here.
               </Text>
             </View>
           }
           renderItem={({ item }) => {
-            const initials = String(item.name || 'TS')
+            const initials = String(item.name || 'SD')
               .split(' ')
               .slice(0, 2)
               .map((w) => w[0])
@@ -252,21 +300,23 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
                     <Text style={styles.threadName} numberOfLines={1}>
                       {item.name}
                     </Text>
-                    <Text style={styles.threadTime}>{item.timeLabel}</Text>
+                    {item.timeLabel ? (
+                      <Text style={styles.threadTime}>{item.timeLabel}</Text>
+                    ) : null}
                   </View>
 
                   <View style={styles.dealTagRow}>
                     <Text style={styles.dealTagTxt} numberOfLines={1}>
-                      {item.dealTag}
+                      {item.dealTag || 'Trade Thread'}
                     </Text>
                     {item.pinned ? <Text style={styles.pinTxt}>📌</Text> : null}
                   </View>
 
                   <View style={styles.threadBottom}>
                     <Text style={styles.lastMsgTxt} numberOfLines={1}>
-                      {item.lastMessage}
+                      {item.lastMessage || 'Start chatting'}
                     </Text>
-                    {item.unreadCount > 0 ? (
+                    {(item.unreadCount || 0) > 0 ? (
                       <View style={styles.unreadBadge}>
                         <Text style={styles.unreadTxt}>{item.unreadCount}</Text>
                       </View>
@@ -283,13 +333,13 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
           <View style={styles.drawerBackdrop}>
             <View style={styles.drawerPanel}>
               <View style={styles.drawerHeader}>
-                <Text style={styles.drawerTitle}>Connected Network</Text>
+                <Text style={styles.drawerTitle}>Setu Network</Text>
                 <TouchableOpacity onPress={() => setDrawerOpen(false)}>
                   <Text style={styles.closeTxt}>✕</Text>
                 </TouchableOpacity>
               </View>
               <Text style={styles.drawerSub}>
-                Verified Trade Connections & Pending Requests
+                Trade Connections & Pending Requests
               </Text>
 
               <FlatList
@@ -315,9 +365,9 @@ export default function ConnectHomeScreen({ visible = true, onClose }) {
               />
 
               <View style={styles.roadmapCard}>
-                <Text style={styles.roadmapTitle}>Setuu VoiceBridge</Text>
+                <Text style={styles.roadmapTitle}>Setu Desk Beta</Text>
                 <Text style={styles.roadmapSub}>
-                  Cross-language voice trade experience — Coming Soon
+                  Direct buyer, supplier & logistics threads ready for live testing
                 </Text>
               </View>
             </View>
@@ -362,11 +412,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
-    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+    backgroundColor: 'rgba(26, 179, 166, 0.16)',
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: '#1AB3A6',
   },
-  modeTagTxt: { color: '#F59E0B', fontSize: 9, fontWeight: '900' },
+  modeTagTxt: { color: '#1AB3A6', fontSize: 9, fontWeight: '900' },
   closeBtn: {
     width: 32,
     height: 32,
