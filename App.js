@@ -25,8 +25,11 @@ import ServiceHubScreen from './src/screens/ServiceHubScreen';
 import MarketPulseScreen from './src/screens/MarketPulseScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import ConnectHomeScreen from './src/src/features/connect/screens/ConnectHomeScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
+
+const TS_LOGO = require('./1795099375380.png');
 
 const DIAGNOSTIC_LOGS = [];
 function logDiagnostic(level, source, detail, err = null) {
@@ -62,14 +65,6 @@ try {
   HomeScreen = m?.default || m || null;
 } catch (e) {
   logDiagnostic('error', 'HomeScreen', 'Failed to load HomeScreen', e);
-}
-
-let ConnectHomeScreen = null;
-try {
-  const mConnect = require('./src/src/features/connect/screens/ConnectHomeScreen');
-  ConnectHomeScreen = mConnect?.default || mConnect || null;
-} catch (e) {
-  logDiagnostic('error', 'ConnectHomeScreen', 'Failed to load ConnectHomeScreen', e);
 }
 
 let NotificationsScreen = null;
@@ -108,13 +103,6 @@ try {
   FileSystemModule = require('expo-file-system');
 } catch (e) {
   logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
-}
-
-let TS_LOGO = null;
-try {
-  TS_LOGO = require('./1795099375380.png');
-} catch (e) {
-  logDiagnostic('warn', 'TS_LOGO', 'Logo asset not found', e);
 }
 
 const FALLBACK_DARK = {
@@ -705,7 +693,7 @@ function TradeSetuuMainApp() {
       baseCtx = {
         entityKey: 'module:connect',
         screenName: 'Connect',
-        title: 'Trade SETUU Connect',
+        title: 'Setu Desk',
         summary: 'Active trade & logistics messaging desk',
       };
     } else if (showNotificationsScreen) {
@@ -1092,15 +1080,11 @@ function TradeSetuuMainApp() {
             { backgroundColor: T.card, borderColor: T.accent },
           ]}
         >
-          {TS_LOGO ? (
-            <Image
-              source={TS_LOGO}
-              style={{ width: 32, height: 32, borderRadius: 16 }}
-              resizeMode="cover"
-            />
-          ) : (
-            <Text style={[hdr.tsFallbackTxt, { color: T.accent }]}>TS</Text>
-          )}
+          <Image
+            source={TS_LOGO}
+            style={{ width: 32, height: 32, borderRadius: 16 }}
+            resizeMode="cover"
+          />
         </View>
         <View style={hdr.brandTextCol}>
           <Text style={[hdr.brandTitle, { color: T.text }]} numberOfLines={1}>
@@ -1143,9 +1127,6 @@ function TradeSetuuMainApp() {
         }}
       >
         <Text style={[hdr.iconGlyph, { color: T.text }]}>💬</Text>
-        <View style={hdr.badge}>
-          <Text style={hdr.badgeTxt}>2</Text>
-        </View>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -1157,9 +1138,6 @@ function TradeSetuuMainApp() {
         }}
       >
         <Text style={[hdr.iconGlyph, { color: T.text }]}>🔔</Text>
-        <View style={hdr.badge}>
-          <Text style={hdr.badgeTxt}>3</Text>
-        </View>
       </TouchableOpacity>
 
       <TouchableOpacity
@@ -1184,9 +1162,7 @@ function TradeSetuuMainApp() {
       <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, justifyContent: 'center', padding: 20 }}>
         <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={T.bg} />
         <View style={{ alignItems: 'center', marginBottom: 24 }}>
-          {TS_LOGO ? (
-            <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
-          ) : null}
+          <Image source={TS_LOGO} style={{ width: 84, height: 84, borderRadius: 42, marginBottom: 12 }} />
           <Text style={{ color: T.text, fontSize: 22, fontWeight: '900' }}>Trade SETUU</Text>
           <Text style={{ color: T.accent, fontSize: 12, fontWeight: '700' }}>
             Global Trade & Logistics Ecosystem
@@ -1387,15 +1363,15 @@ function TradeSetuuMainApp() {
 
       {ConnectHomeScreen ? (
         <ModuleErrorBoundary
-          label="Connect"
+          label="Setu Desk"
           fallback={
             showConnectScreen ? (
               <Modal visible={showConnectScreen} transparent animationType="slide">
                 <View style={styles.modalOverlay}>
                   <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                    <Text style={[styles.mHead, { color: T.text }]}>Trade SETUU Connect</Text>
+                    <Text style={[styles.mHead, { color: T.text }]}>Setu Desk</Text>
                     <Text style={{ color: T.sub, fontSize: 13 }}>
-                      Connect view encountered a temporary issue. Please reopen or continue on Feed.
+                      Setu Desk encountered a temporary issue. Please reopen or continue on Feed.
                     </Text>
                     <TouchableOpacity
                       style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
@@ -1459,7 +1435,7 @@ function TradeSetuuMainApp() {
 
       {copilotOpen && SetuAiCopilotScreen ? (
         <ModuleErrorBoundary
-          label="SETU AI Co-Pilot"
+          label="Setu Workspace"
           onError={(err) =>
             logDiagnostic('error', 'SetuAiCopilotScreen', 'Copilot render failed', err)
           }
@@ -1467,9 +1443,9 @@ function TradeSetuuMainApp() {
             <Modal visible={copilotOpen} transparent animationType="fade">
               <View style={styles.modalOverlay}>
                 <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                  <Text style={[styles.mHead, { color: T.text }]}>SETU AI Co-Pilot</Text>
+                  <Text style={[styles.mHead, { color: T.text }]}>Setu Workspace</Text>
                   <Text style={{ color: T.sub, fontSize: 13, lineHeight: 19 }}>
-                    Co-Pilot window could not open right now.
+                    Workspace window could not open right now.
                   </Text>
                   <Text style={{ color: T.gold, fontSize: 11.5, marginTop: 8, lineHeight: 17 }}>
                     Diagnostic: {errorMessage || 'Unknown error'}
@@ -1518,7 +1494,7 @@ function TradeSetuuMainApp() {
       <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-            <Text style={[styles.mHead, { color: T.text }]}>SETU AI Draft Ready</Text>
+            <Text style={[styles.mHead, { color: T.text }]}>Setu Workspace Draft Ready</Text>
             <ScrollView style={{ maxHeight: 220, marginBottom: 10 }}>
               <Text style={{ color: T.sub, fontSize: 13, lineHeight: 20 }}>
                 {draftPreviewText}
@@ -1596,9 +1572,7 @@ function TradeSetuuMainApp() {
           <ScrollView style={styles.drawerPanel} contentContainerStyle={{ paddingBottom: 35 }}>
             <View style={styles.rowBetween}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                {TS_LOGO ? (
-                  <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
-                ) : null}
+                <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
                 <View>
                   <Text style={{ color: '#E7EDF2', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
                   <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '700' }}>
@@ -2002,10 +1976,6 @@ const hdr = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tsFallbackTxt: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
   brandTextCol: {
     marginLeft: 5,
     flexShrink: 1,
@@ -2058,24 +2028,6 @@ const hdr = StyleSheet.create({
   },
   iconGlyph: {
     fontSize: 12.5,
-  },
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -3,
-    backgroundColor: '#10B981',
-    minWidth: 15,
-    height: 15,
-    paddingHorizontal: 3,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeTxt: {
-    color: '#E7EDF2',
-    fontSize: 9,
-    fontWeight: '900',
-    lineHeight: 11,
   },
 });
 
