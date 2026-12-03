@@ -16,16 +16,44 @@ import {
   STATUS_META,
 } from './settingsSchema';
 
-export function ControlSectionHeader({ number, title, scope, accentColor, subtextColor }) {
+const DEFAULT_AMBER_DARK = '#F59E0B';
+const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.15)';
+const DEFAULT_AMBER_LIGHT = '#D97706';
+const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(217, 119, 6, 0.14)';
+
+function resolveAmberPalette(themeColors, isDark) {
+  const amber =
+    themeColors?.amber || (isDark ? DEFAULT_AMBER_DARK : DEFAULT_AMBER_LIGHT);
+  const amberSoft =
+    themeColors?.amberSoft ||
+    (isDark ? DEFAULT_AMBER_DARK_SOFT : DEFAULT_AMBER_LIGHT_SOFT);
+  return { amber, amberSoft };
+}
+
+export function ControlSectionHeader({
+  number,
+  title,
+  scope,
+  accentColor,
+  subtextColor,
+  isInnerDepth = false,
+  amberColor,
+}) {
+  const headerColor = isInnerDepth && amberColor ? amberColor : accentColor;
   return (
     <View style={styles.sectionHeaderWrap}>
       <View style={styles.sectionHeaderLeft}>
-        <Text style={[styles.sectionHeaderText, { color: accentColor }]}>
+        <Text style={[styles.sectionHeaderText, { color: headerColor }]}>
           {number} · {title}
         </Text>
       </View>
       {scope ? (
-        <View style={styles.scopePill}>
+        <View
+          style={[
+            styles.scopePill,
+            isInnerDepth && amberColor ? { borderColor: amberColor, borderWidth: 1 } : null,
+          ]}
+        >
           <Text style={[styles.scopePillTxt, { color: subtextColor }]}>{scope}</Text>
         </View>
       ) : null}
@@ -63,6 +91,7 @@ export function ControlSettingRow({
   onOpenOptions,
   onTriggerAction,
 }) {
+  const { amber, amberSoft } = resolveAmberPalette(themeColors, isDark);
   const thumbTint = isDark ? '#E7EDF2' : '#F2F4F7';
   const isSwitch = item.type === SETTING_CONTROL_TYPE.SWITCH;
   const isOptions = item.type === SETTING_CONTROL_TYPE.OPTIONS;
@@ -92,7 +121,9 @@ export function ControlSettingRow({
           borderBottomColor: themeColors.divider,
         },
         isHighlighted && {
-          backgroundColor: themeColors.accentSoft,
+          backgroundColor: amberSoft,
+          borderLeftWidth: 3,
+          borderLeftColor: amber,
         },
       ]}
     >
@@ -141,7 +172,12 @@ export function ControlSettingRow({
               </Text>
             ) : null}
             {(isOptions || isAction) ? (
-              <Text style={[styles.chevron, { color: themeColors.subtext }]}>
+              <Text
+                style={[
+                  styles.chevron,
+                  { color: isOptions ? amber : themeColors.subtext },
+                ]}
+              >
                 {isOptions ? '▾' : '›'}
               </Text>
             ) : null}
@@ -164,6 +200,7 @@ export function ControlSettingRow({
 
 /**
  * Compact popup modal showing all choices together so user can pick in a single tap.
+ * Uses subtle Amber depth styling to distinguish quick sub-selection from base screen.
  */
 export function OptionPickerModal({
   visible = false,
@@ -172,10 +209,12 @@ export function OptionPickerModal({
   options = [],
   selectedValue,
   themeColors,
+  isDark = true,
   onSelectOption,
   onClose,
 }) {
   if (!visible || !themeColors) return null;
+  const { amber, amberSoft } = resolveAmberPalette(themeColors, isDark);
 
   return (
     <Modal
@@ -196,12 +235,15 @@ export function OptionPickerModal({
             styles.pickerCard,
             {
               backgroundColor: themeColors.card,
-              borderColor: themeColors.border,
+              borderColor: amber,
             },
           ]}
         >
           <View style={styles.pickerHeader}>
             <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text style={[styles.pickerTag, { color: amber }]}>
+                SELECT OPTION
+              </Text>
               <Text style={[styles.pickerTitle, { color: themeColors.text }]}>
                 {title}
               </Text>
@@ -235,8 +277,8 @@ export function OptionPickerModal({
                   style={[
                     styles.optionRow,
                     {
-                      backgroundColor: active ? themeColors.accentSoft : themeColors.pillBg,
-                      borderColor: active ? themeColors.accent : themeColors.border,
+                      backgroundColor: active ? amberSoft : themeColors.pillBg,
+                      borderColor: active ? amber : themeColors.border,
                     },
                   ]}
                 >
@@ -246,7 +288,7 @@ export function OptionPickerModal({
                   <Text
                     style={[
                       styles.optionMark,
-                      { color: active ? themeColors.accent : themeColors.subtext },
+                      { color: active ? amber : themeColors.subtext },
                     ]}
                   >
                     {active ? '● Selected' : '○'}
@@ -325,13 +367,19 @@ const styles = StyleSheet.create({
   },
   pickerCard: {
     borderRadius: 16,
-    borderWidth: 1,
+    borderWidth: 1.2,
     padding: 16,
   },
   pickerHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+  },
+  pickerTag: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+    marginBottom: 2,
   },
   pickerTitle: { fontSize: 15.5, fontWeight: '900' },
   pickerSub: { fontSize: 11.5, marginTop: 2, lineHeight: 16.5 },
