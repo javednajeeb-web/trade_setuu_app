@@ -1,4 +1,3 @@
-// src/components/SideDrawer.js
 import React, { useEffect, useRef } from 'react';
 import {
   View,
@@ -7,16 +6,27 @@ import {
   ScrollView,
   SafeAreaView,
   StyleSheet,
-  Modal,
   Animated,
   Dimensions,
   BackHandler,
   Alert,
   Platform,
+  Image,
 } from 'react-native';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const DRAWER_WIDTH = Math.round(SCREEN_WIDTH * 0.78);
+
+let logoSource = null;
+try {
+  logoSource = require('../../../1795099375380.png');
+} catch (_e1) {
+  try {
+    logoSource = require('../../1795099375380.png');
+  } catch (_e2) {
+    logoSource = null;
+  }
+}
 
 const DEFAULT_PROFILE = {
   initials: 'NJ',
@@ -212,239 +222,241 @@ export default function SideDrawer({
   if (!visible) return null;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={handleClose}
-      statusBarTranslucent
-    >
-      <View style={styles.root}>
-        <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]}>
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={handleClose}
-          />
-        </Animated.View>
+    <View style={styles.root} pointerEvents="box-none">
+      <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={handleClose}
+        />
+      </Animated.View>
 
-        <Animated.View
-          style={[
-            styles.drawerPanel,
-            {
-              width: DRAWER_WIDTH,
-              transform: [{ translateX: slideAnim }],
-            },
-          ]}
-        >
-          <SafeAreaView style={styles.safeArea}>
-            {/* Top Brand Header */}
-            <View style={styles.topHeader}>
-              <View style={styles.logoRing}>
-                <View style={styles.logoInner}>
-                  <Text style={styles.logoTxt}>TS</Text>
-                </View>
+      <Animated.View
+        style={[
+          styles.drawerPanel,
+          {
+            width: DRAWER_WIDTH,
+            transform: [{ translateX: slideAnim }],
+          },
+        ]}
+      >
+        <SafeAreaView style={styles.safeArea}>
+          {/* Top Brand Header with Logo */}
+          <View style={styles.topHeader}>
+            <View style={styles.logoRing}>
+              <View style={styles.logoInner}>
+                {logoSource ? (
+                  <Image
+                    source={logoSource}
+                    style={styles.logoImage}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.logoTxt}>{user.initials}</Text>
+                )}
+              </View>
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.brandTitle}>
+                Trade <Text style={styles.brandAccent}>SETUU</Text>
+              </Text>
+              <Text style={styles.brandSub}>Global Trade OS</Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={handleClose}
+              style={styles.closeBtn}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.closeBtnTxt}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollBody}
+          >
+            {/* Profile Card */}
+            <TouchableOpacity
+              style={styles.profileCard}
+              activeOpacity={0.85}
+              onPress={() =>
+                handleMenuPress({ id: 'profile_business', title: 'Profile & Business' })
+              }
+            >
+              <View style={styles.avatarCircle}>
+                <Text style={styles.avatarTxt}>{user.initials}</Text>
               </View>
 
               <View style={{ flex: 1 }}>
-                <Text style={styles.brandTitle}>
-                  Trade <Text style={styles.brandAccent}>SETUU</Text>
+                <Text style={styles.userName} numberOfLines={1}>
+                  {user.name}
                 </Text>
-                <Text style={styles.brandSub}>Global Trade OS</Text>
+                <Text style={styles.userCompany} numberOfLines={1}>
+                  {user.company}
+                </Text>
+                {user.verified ? (
+                  <View style={styles.verifiedBadge}>
+                    <Text style={styles.verifiedTxt}>✓ Verified Business</Text>
+                  </View>
+                ) : null}
               </View>
 
+              <Text style={styles.cardChevron}>›</Text>
+            </TouchableOpacity>
+
+            {/* Wallet / Credits / Plan Strip */}
+            <View style={styles.statsCard}>
               <TouchableOpacity
-                onPress={handleClose}
-                style={styles.closeBtn}
-                activeOpacity={0.75}
+                style={styles.statCol}
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress({ id: 'wallet', title: 'Wallet' })}
               >
-                <Text style={styles.closeBtnTxt}>✕</Text>
+                <Text style={styles.statLabel}>Wallet</Text>
+                <Text style={styles.statValue}>{user.walletBalance}</Text>
+              </TouchableOpacity>
+
+              <View style={styles.statDivider} />
+
+              <TouchableOpacity
+                style={styles.statCol}
+                activeOpacity={0.8}
+                onPress={() =>
+                  handleMenuPress({ id: 'trade_credits', title: 'Trade Credits' })
+                }
+              >
+                <Text style={styles.statLabel}>Trade Credits</Text>
+                <Text style={styles.statValue}>{user.tradeCredits}</Text>
+              </TouchableOpacity>
+
+              <View style={styles.statDivider} />
+
+              <TouchableOpacity
+                style={styles.statCol}
+                activeOpacity={0.8}
+                onPress={() =>
+                  handleMenuPress({ id: 'subscription_plans', title: 'Plan' })
+                }
+              >
+                <Text style={styles.statLabel}>♛ Plan</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                  <Text style={styles.statPlanValue}>{user.planName}</Text>
+                  <Text style={styles.statChevron}>›</Text>
+                </View>
               </TouchableOpacity>
             </View>
 
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.scrollBody}
-            >
-              {/* Profile Card */}
-              <TouchableOpacity
-                style={styles.profileCard}
-                activeOpacity={0.85}
-                onPress={() =>
-                  handleMenuPress({ id: 'profile_business', title: 'Profile & Business' })
-                }
-              >
-                <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarTxt}>{user.initials}</Text>
-                </View>
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.userName} numberOfLines={1}>
-                    {user.name}
-                  </Text>
-                  <Text style={styles.userCompany} numberOfLines={1}>
-                    {user.company}
-                  </Text>
-                  {user.verified ? (
-                    <View style={styles.verifiedBadge}>
-                      <Text style={styles.verifiedTxt}>✓ Verified Business</Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                <Text style={styles.cardChevron}>›</Text>
-              </TouchableOpacity>
-
-              {/* Wallet / Credits / Plan Strip */}
-              <View style={styles.statsCard}>
+            {/* Main Menu List */}
+            <View style={styles.menuGroup}>
+              {MAIN_MENU_ITEMS.map((item) => (
                 <TouchableOpacity
-                  style={styles.statCol}
+                  key={item.id}
                   activeOpacity={0.8}
-                  onPress={() => handleMenuPress({ id: 'wallet', title: 'Wallet' })}
+                  onPress={() => handleMenuPress(item)}
+                  style={[
+                    styles.menuRow,
+                    item.highlighted && styles.menuRowHighlighted,
+                  ]}
                 >
-                  <Text style={styles.statLabel}>Wallet</Text>
-                  <Text style={styles.statValue}>{user.walletBalance}</Text>
-                </TouchableOpacity>
-
-                <View style={styles.statDivider} />
-
-                <TouchableOpacity
-                  style={styles.statCol}
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    handleMenuPress({ id: 'trade_credits', title: 'Trade Credits' })
-                  }
-                >
-                  <Text style={styles.statLabel}>Trade Credits</Text>
-                  <Text style={styles.statValue}>{user.tradeCredits}</Text>
-                </TouchableOpacity>
-
-                <View style={styles.statDivider} />
-
-                <TouchableOpacity
-                  style={styles.statCol}
-                  activeOpacity={0.8}
-                  onPress={() =>
-                    handleMenuPress({ id: 'subscription_plans', title: 'Plan' })
-                  }
-                >
-                  <Text style={styles.statLabel}>♛ Plan</Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                    <Text style={styles.statPlanValue}>{user.planName}</Text>
-                    <Text style={styles.statChevron}>›</Text>
-                  </View>
-                </TouchableOpacity>
-              </View>
-
-              {/* Main Menu List */}
-              <View style={styles.menuGroup}>
-                {MAIN_MENU_ITEMS.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    activeOpacity={0.8}
-                    onPress={() => handleMenuPress(item)}
+                  <View
                     style={[
-                      styles.menuRow,
-                      item.highlighted && styles.menuRowHighlighted,
+                      styles.menuIconWrap,
+                      item.highlighted && styles.menuIconWrapHighlighted,
                     ]}
                   >
-                    <View
-                      style={[
-                        styles.menuIconWrap,
-                        item.highlighted && styles.menuIconWrapHighlighted,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.menuIconTxt,
-                          item.highlighted && styles.menuIconTxtHighlighted,
-                        ]}
-                      >
-                        {item.icon}
-                      </Text>
-                    </View>
-
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <Text style={styles.menuTitle} numberOfLines={1}>
-                          {item.title}
-                        </Text>
-                        {item.badge ? (
-                          <View style={styles.aiPill}>
-                            <Text style={styles.aiPillTxt}>{item.badge}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                      <Text style={styles.menuSub} numberOfLines={1}>
-                        {item.subtitle}
-                      </Text>
-                    </View>
-
                     <Text
                       style={[
-                        styles.rowChevron,
-                        item.highlighted && { color: '#4DE8D4' },
+                        styles.menuIconTxt,
+                        item.highlighted && styles.menuIconTxtHighlighted,
                       ]}
                     >
-                      ›
+                      {item.icon}
                     </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                  </View>
 
-              <View style={styles.sectionRule} />
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Text style={styles.menuTitle} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      {item.badge ? (
+                        <View style={styles.aiPill}>
+                          <Text style={styles.aiPillTxt}>{item.badge}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text style={styles.menuSub} numberOfLines={1}>
+                      {item.subtitle}
+                    </Text>
+                  </View>
 
-              {/* Secondary Menu List */}
-              <View style={styles.secondaryGroup}>
-                {SECONDARY_MENU_ITEMS.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    activeOpacity={0.8}
-                    onPress={() => handleMenuPress(item)}
-                    style={styles.secondaryRow}
+                  <Text
+                    style={[
+                      styles.rowChevron,
+                      item.highlighted && { color: '#4DE8D4' },
+                    ]}
                   >
-                    <Text style={styles.secondaryIcon}>{item.icon}</Text>
-                    <Text style={styles.secondaryTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                    <Text style={styles.rowChevron}>›</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                    ›
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
 
-              {/* Logout Row */}
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleLogoutPress}
-                style={styles.logoutRow}
-              >
-                <Text style={styles.logoutIcon}>↪</Text>
-                <Text style={styles.logoutTxt}>Logout</Text>
-                <Text style={styles.versionTxt}>{user.version}</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </SafeAreaView>
-        </Animated.View>
-      </View>
-    </Modal>
+            <View style={styles.sectionRule} />
+
+            {/* Secondary Menu List */}
+            <View style={styles.secondaryGroup}>
+              {SECONDARY_MENU_ITEMS.map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  activeOpacity={0.8}
+                  onPress={() => handleMenuPress(item)}
+                  style={styles.secondaryRow}
+                >
+                  <Text style={styles.secondaryIcon}>{item.icon}</Text>
+                  <Text style={styles.secondaryTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.rowChevron}>›</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Logout Row */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={handleLogoutPress}
+              style={styles.logoutRow}
+            >
+              <Text style={styles.logoutIcon}>↪</Text>
+              <Text style={styles.logoutTxt}>Logout</Text>
+              <Text style={styles.versionTxt}>{user.version}</Text>
+            </TouchableOpacity>
+          </ScrollView>
+        </SafeAreaView>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 200,
+    elevation: 25,
     flexDirection: 'row',
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(2, 8, 14, 0.58)',
+    backgroundColor: 'rgba(2, 8, 14, 0.35)',
   },
   drawerPanel: {
     height: '100%',
-    backgroundColor: '#07131A',
+    backgroundColor: 'rgba(7, 19, 26, 0.93)',
     borderRightWidth: 1,
     borderRightColor: '#163842',
-    paddingTop: Platform.OS === 'android' ? 14 : 0,
+    paddingTop: Platform.OS === 'android' ? 10 : 0,
   },
   safeArea: {
     flex: 1,
@@ -473,19 +485,24 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
+    overflow: 'hidden',
     backgroundColor: '#0E2934',
     alignItems: 'center',
     justifyContent: 'center',
   },
+  logoImage: {
+    width: 34,
+    height: 34,
+  },
   logoTxt: {
     color: '#FFFFFF',
-    fontSize: 14.5,
+    fontSize: 13.5,
     fontWeight: '900',
     letterSpacing: 0.5,
   },
   brandTitle: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 17.5,
     fontWeight: '800',
     letterSpacing: 0.2,
   },
@@ -505,20 +522,18 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   closeBtnTxt: {
     color: '#C7D9E2',
     fontSize: 15,
     fontWeight: '700',
   },
-
   scrollBody: {
     paddingHorizontal: 10,
     paddingTop: 10,
     paddingBottom: 22,
   },
-
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -575,7 +590,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '600',
   },
-
   statsCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -620,7 +634,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 2,
   },
-
   menuGroup: {
     marginTop: 10,
     gap: 4,
@@ -685,13 +698,11 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
   },
-
   sectionRule: {
     height: 1,
     backgroundColor: '#132E38',
     marginVertical: 9,
   },
-
   secondaryGroup: {
     gap: 2,
   },
@@ -715,7 +726,6 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
-
   logoutRow: {
     flexDirection: 'row',
     alignItems: 'center',
