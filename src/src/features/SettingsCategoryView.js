@@ -1,7 +1,7 @@
 // src/features/settings/SettingsCategoryView.js
 // Level 2 Detailed Category Screen for Trade SETUU Account Control Center
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,53 @@ const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.14)';
 const DEFAULT_AMBER_LIGHT = '#D97706';
 const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(217, 119, 6, 0.12)';
 
+const CATEGORY_UI_STRINGS = {
+  English: {
+    sectionPrefix: 'SECTION',
+    controlSuffix: 'CONTROL',
+    saveBtn: (title) => `Save ${title}`,
+    savingBtn: 'Saving...',
+    savedTitle: 'Section Saved',
+    savedMsg: (title) => `${title} preferences have been saved.`,
+  },
+  हिन्दी: {
+    sectionPrefix: 'विभाग',
+    controlSuffix: 'कंट्रोल',
+    saveBtn: (title) => `${title} सेव करें`,
+    savingBtn: 'सेव हो रहा है...',
+    savedTitle: 'विभाग सेव हुआ',
+    savedMsg: (title) => `${title} की सेटिंग्स सेव हो गई हैं।`,
+  },
+  'বাংলা (Bengali - West Bengal / Tripura)': {
+    sectionPrefix: 'সেকশন',
+    controlSuffix: 'কন্ট্রোল',
+    saveBtn: (title) => `${title} সেভ করুন`,
+    savingBtn: 'সেভ হচ্ছে...',
+    savedTitle: 'সেকশন সেভ হয়েছে',
+    savedMsg: (title) => `${title} সেটিংস সেভ করা হয়েছে।`,
+  },
+  'Français (French)': {
+    sectionPrefix: 'SECTION',
+    controlSuffix: 'CONTRÔLE',
+    saveBtn: (title) => `Enregistrer · ${title}`,
+    savingBtn: 'Enregistrement...',
+    savedTitle: 'Section enregistrée',
+    savedMsg: (title) => `Les préférences de ${title} ont été enregistrées.`,
+  },
+  'العربية (Arabic)': {
+    sectionPrefix: 'القسم',
+    controlSuffix: 'تحكم',
+    saveBtn: (title) => `حفظ · ${title}`,
+    savingBtn: 'جارٍ الحفظ...',
+    savedTitle: 'تم حفظ القسم',
+    savedMsg: (title) => `تم حفظ إعدادات ${title}.`,
+  },
+};
+
+function getCategoryStrings(appLanguage) {
+  return CATEGORY_UI_STRINGS[appLanguage] || CATEGORY_UI_STRINGS.English;
+}
+
 export default function SettingsCategoryView({
   category,
   values = {},
@@ -29,6 +76,7 @@ export default function SettingsCategoryView({
   isDark = true,
   onBack,
   onChangeValue,
+  onSaveCategory,
   onResetAll,
   onOpenAiCopilot,
   onOpenNotifications,
@@ -44,6 +92,7 @@ export default function SettingsCategoryView({
   });
 
   const [highlightedId, setHighlightedId] = useState(focusSettingId);
+  const [savingSection, setSavingSection] = useState(false);
 
   useEffect(() => {
     setHighlightedId(focusSettingId);
@@ -53,6 +102,11 @@ export default function SettingsCategoryView({
     }, 2600);
     return () => clearTimeout(timer);
   }, [focusSettingId, category?.id]);
+
+  const strings = useMemo(
+    () => getCategoryStrings(values?.appLanguage),
+    [values?.appLanguage]
+  );
 
   if (!category || !themeColors) return null;
 
@@ -75,6 +129,27 @@ export default function SettingsCategoryView({
 
   const closePicker = () => {
     setPickerState((prev) => ({ ...prev, visible: false }));
+  };
+
+  const handleSaveSection = async () => {
+    setSavingSection(true);
+    try {
+      if (typeof onSaveCategory === 'function') {
+        await Promise.resolve(onSaveCategory(category.id, values));
+      } else if (typeof onChangeValue === 'function') {
+        const firstSetting = category?.groups?.[0]?.settings?.[0];
+        if (firstSetting?.id) {
+          await Promise.resolve(
+            onChangeValue(firstSetting.id, values[firstSetting.id])
+          );
+        }
+      }
+      Alert.alert(strings.savedTitle, strings.savedMsg(category.title));
+    } catch (_e) {
+      Alert.alert('Error', 'Could not save section preferences right now.');
+    } finally {
+      setSavingSection(false);
+    }
   };
 
   const handleActionItem = (item) => {
@@ -223,7 +298,9 @@ export default function SettingsCategoryView({
 
         <View style={styles.headerCol}>
           <Text style={[styles.catCode, { color: amber }]}>
-            SECTION {category.number} · {category.scope?.toUpperCase()} CONTROL
+            {`${strings.sectionPrefix} ${category.number} · ${
+              category.scope?.toUpperCase() || ''
+            } ${strings.controlSuffix}`}
           </Text>
           <Text style={[styles.catTitle, { color: themeColors.text }]}>
             {category.title}
@@ -287,6 +364,22 @@ export default function SettingsCategoryView({
             </View>
           </View>
         ))}
+
+        <TouchableOpacity
+          activeOpacity={0.82}
+          disabled={savingSection}
+          onPress={handleSaveSection}
+          style={[
+            styles.saveSectionBtn,
+            {
+              backgroundColor: themeColors.accent,
+            },
+          ]}
+        >
+          <Text style={styles.saveSectionBtnTxt}>
+            {savingSection ? strings.savingBtn : strings.saveBtn(category.title)}
+          </Text>
+        </TouchableOpacity>
       </ScrollView>
 
       <OptionPickerModal
@@ -329,7 +422,7 @@ const styles = StyleSheet.create({
   headerCol: { marginLeft: 12, flex: 1 },
   catCode: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.7 },
   catTitle: { fontSize: 17.5, fontWeight: '900', marginTop: 1 },
-  scrollContent: { padding: 14, paddingBottom: 32 },
+  scrollContent: { padding: 14, paddingBottom: 36 },
   bannerBox: {
     borderRadius: 12,
     borderWidth: 1,
@@ -338,4 +431,16 @@ const styles = StyleSheet.create({
   },
   bannerText: { fontSize: 12, lineHeight: 17 },
   card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
+  saveSectionBtn: {
+    marginTop: 18,
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveSectionBtnTxt: {
+    color: '#061318',
+    fontSize: 14,
+    fontWeight: '900',
+  },
 });
