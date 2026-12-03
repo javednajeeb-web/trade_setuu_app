@@ -67,6 +67,19 @@ try {
   logDiagnostic('error', 'HomeScreen', 'Failed to load HomeScreen', e);
 }
 
+let SideDrawer = null;
+try {
+  const m = require('./src/src/components/SideDrawer');
+  SideDrawer = m?.default || m || null;
+} catch (e1) {
+  try {
+    const mAlt = require('./src/components/SideDrawer');
+    SideDrawer = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('error', 'SideDrawer', 'Failed to load SideDrawer', e2);
+  }
+}
+
 let NotificationsScreen = null;
 try {
   const m = require('./src/features/notifications/screens/NotificationsScreen');
@@ -655,6 +668,7 @@ function TradeSetuuMainApp() {
   // Connect, Notifications & SETU AI Co-Pilot states
   const [showConnectScreen, setShowConnectScreen] = useState(false);
   const [showNotificationsScreen, setShowNotificationsScreen] = useState(false);
+  const [notifPrefs, setNotifPrefs] = useState(null);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotFloating, setCopilotFloating] = useState(true);
   const [draftPreviewText, setDraftPreviewText] = useState('');
@@ -1520,6 +1534,8 @@ function TradeSetuuMainApp() {
           <NotificationsScreen
             visible={showNotificationsScreen}
             onClose={() => setShowNotificationsScreen(false)}
+            initialPrefs={notifPrefs}
+            onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
             onNavigateTarget={(target) => {
               setShowNotificationsScreen(false);
               if (target?.module === 'connect' && ConnectHomeScreen) {
@@ -1668,73 +1684,62 @@ function TradeSetuuMainApp() {
         </SafeAreaView>
       </Modal>
 
-      <Modal visible={drawerOpen} transparent animationType="slide">
-        <View style={styles.drawerOverlay}>
-          <ScrollView style={styles.drawerPanel} contentContainerStyle={{ paddingBottom: 35 }}>
-            <View style={styles.rowBetween}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Image source={TS_LOGO} style={{ width: 42, height: 42, borderRadius: 21, marginRight: 10 }} />
-                <View>
-                  <Text style={{ color: '#E7EDF2', fontSize: 15, fontWeight: '900' }}>{userName}</Text>
-                  <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '700' }}>
-                    {userCompany} • {planLabel}
-                  </Text>
-                </View>
-              </View>
-              <TouchableOpacity onPress={() => setDrawerOpen(false)} style={styles.closeBtn}>
-                <Text style={{ color: '#E7EDF2', fontWeight: '900' }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.vaultCard}>
-              <View style={styles.rowBetween}>
-                <Text style={{ color: '#C9B89A', fontSize: 12, fontWeight: '800' }}>Setuu Vault</Text>
-                <Text style={{ color: '#1AB3A6', fontSize: 11, fontWeight: '800' }}>{loyaltyPts} Loyalty Pts</Text>
-              </View>
-              <View style={[styles.rowBetween, { marginTop: 4 }]}>
-                <Text style={{ color: '#E7EDF2', fontSize: 20, fontWeight: '900' }}>₹ {vaultBalance} +</Text>
-                <TouchableOpacity style={styles.vaultAddBtn} onPress={() => setVaultBalance((v) => v + 500)}>
-                  <Text style={{ color: '#E7EDF2', fontSize: 11, fontWeight: '800' }}>+ Add ₹500</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {[
-              { id: 'profile', label: '👤 My Profile & Storefront' },
-              { id: 'catalogue', label: '📦 Company Product Catalogue' },
-              { id: 'dashboard', label: '📈 Business Dashboard' },
-              { id: 'logistics', label: '🌐 Global Logistics Hub' },
-              { id: 'ad', label: '📢 Ad Manager (Setuu Vault)' },
-              { id: 'custom_ad', label: '✨ Custom Ad Manager (Pro)' },
-              { id: 'sub', label: '💎 Subscription Plans (Broker ₹11,499)' },
-              { id: 'settings', label: '⚙️ Theme & Language Settings' },
-              { id: 'logout', label: '🚪 Logout' },
-            ].map((m) => (
-              <TouchableOpacity
-                key={m.id}
-                style={styles.menuItem}
-                onPress={() => {
-                  setDrawerOpen(false);
-                  if (m.id === 'logistics') switchTab('logistics');
-                  else if (m.id === 'settings') {
-                    setShowCreatePostScreen(false);
-                    setShowSettingsScreen(true);
-                  } else if (m.id === 'logout') setIsLoggedIn(false);
-                  else if (m.id === 'custom_ad')
-                    Alert.alert('Custom Ad Manager', 'Available with Paid Subscription (Coming Soon).');
-                  else setModal(m.id);
-                }}
-              >
-                <Text style={{ color: '#E7EDF2', fontSize: 13, fontWeight: '700' }}>{m.label}</Text>
-              </TouchableOpacity>
-            ))}
-
-            <Text style={{ color: '#9AA8B6', fontSize: 11, fontWeight: '800', marginTop: 18 }}>
-              Powered by Apex Sync Technologies
-            </Text>
-          </ScrollView>
-        </View>
-      </Modal>
+      {SideDrawer ? (
+        <ModuleErrorBoundary
+          label="Side Drawer"
+          onError={(err) => logDiagnostic('error', 'SideDrawer', 'Drawer render error', err)}
+        >
+          <SideDrawer
+            visible={drawerOpen}
+            onClose={() => setDrawerOpen(false)}
+            profile={{
+              initials: (userName || 'NJ')
+                .split(' ')
+                .map((w) => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase(),
+              name: userName,
+              company: userCompany,
+              walletBalance: `₹ ${vaultBalance}.00`,
+              planName: planLabel,
+            }}
+            onOpenNotifications={() => {
+              if (NotificationsScreen) setShowNotificationsScreen(true);
+              else setModal('bell');
+            }}
+            onOpenSettings={() => {
+              setShowCreatePostScreen(false);
+              setShowSettingsScreen(true);
+            }}
+            onOpenAiCopilot={() => {
+              if (SetuAiCopilotScreen) setCopilotOpen(true);
+            }}
+            onSelectItem={(itemId, item) => {
+              if (itemId === 'freight_logistics' || itemId === 'logistics') {
+                switchTab('logistics');
+              } else if (itemId === 'market_mandi_watch') {
+                switchTab('mandi');
+              } else if (itemId === 'subscription_plans') {
+                setModal('sub');
+              } else if (itemId === 'profile_business') {
+                setModal('profile');
+              } else if (itemId === 'business_dashboard') {
+                setModal('dashboard');
+              } else {
+                Alert.alert(
+                  item?.title || itemId,
+                  'डमी सेक्शन — इसकी अलग फ़ाइल आगे जोड़ेंगे।'
+                );
+              }
+            }}
+            onLogout={() => {
+              setDrawerOpen(false);
+              setIsLoggedIn(false);
+            }}
+          />
+        </ModuleErrorBoundary>
+      ) : null}
 
       <Modal visible={!!modal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
@@ -2221,19 +2226,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
 
-  drawerOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', flexDirection: 'row' },
-  drawerPanel: { width: '83%', backgroundColor: '#0C141D', padding: 16, borderRightWidth: 1, borderRightColor: '#243547' },
   closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#1A2736', alignItems: 'center', justifyContent: 'center' },
-  vaultCard: {
-    backgroundColor: '#151F29',
-    borderRadius: 12,
-    padding: 12,
-    marginVertical: 12,
-    borderWidth: 1,
-    borderColor: '#C9B89A',
-  },
-  vaultAddBtn: { backgroundColor: '#1AB3A6', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  menuItem: { paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: '#243547' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 16 },
   modalBox: { borderRadius: 16, padding: 16, borderWidth: 1 },
   mHead: { fontSize: 16, fontWeight: '900', marginBottom: 10 },
