@@ -11,47 +11,127 @@ import {
   Modal,
   Switch,
   BackHandler,
+  TextInput,
 } from 'react-native';
 import {
-  DEMO_NOTIFICATIONS,
   DEFAULT_NOTIFICATION_PREFS,
   NOTIFICATION_TYPES,
   fetchNotificationsSafe,
+  saveNotificationPrefsSafe,
 } from '../services/notificationService';
+
+const TYPES = {
+  MESSAGES: NOTIFICATION_TYPES?.MESSAGES || 'messages',
+  TRADE_UPDATES: NOTIFICATION_TYPES?.TRADE_UPDATES || 'trade_updates',
+  MARKET_ALERTS: NOTIFICATION_TYPES?.MARKET_ALERTS || 'market_alerts',
+  NETWORK: NOTIFICATION_TYPES?.NETWORK || 'network',
+};
+
+const BASE_PREFS = {
+  [TYPES.MESSAGES]: true,
+  [TYPES.TRADE_UPDATES]: true,
+  [TYPES.MARKET_ALERTS]: true,
+  [TYPES.NETWORK]: true,
+  sirenAlerts: true,
+  radarOnly: false,
+  watchHsnText: '',
+  watchCountriesText: '',
+};
 
 const FILTER_TABS = [
   { id: 'all', label: 'All' },
-  { id: NOTIFICATION_TYPES.MESSAGES, label: 'Messages' },
-  { id: NOTIFICATION_TYPES.TRADE_UPDATES, label: 'Trade Updates' },
-  { id: NOTIFICATION_TYPES.MARKET_ALERTS, label: 'Market Alerts' },
-  { id: NOTIFICATION_TYPES.NETWORK, label: 'Network' },
+  { id: TYPES.MESSAGES, label: 'Messages' },
+  { id: TYPES.TRADE_UPDATES, label: 'Trade & Radar' },
+  { id: TYPES.MARKET_ALERTS, label: 'Market Alerts' },
+  { id: TYPES.NETWORK, label: 'Network' },
 ];
+
+function parseCsvList(raw = '') {
+  return String(raw || '')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter(Boolean);
+}
+
+function matchesRadar(notif, hsnList, countryList) {
+  if (!hsnList.length && !countryList.length) return false;
+  const hay = `${notif?.title || ''} ${notif?.body || ''} ${notif?.hsn || ''} ${
+    notif?.country || ''
+  }`.toUpperCase();
+
+  const hsnHit = hsnList.some((code) => hay.includes(code));
+  const countryHit = countryList.some((cty) => hay.includes(cty));
+  return hsnHit || countryHit;
+}
 
 export default function NotificationsScreen({
   visible = true,
   onClose,
   onNavigateTarget,
+  initialPrefs = null,
+  onPrefsChange,
 }) {
-  const [items, setItems] = useState(DEMO_NOTIFICATIONS);
+  const mergedDefaults = useMemo(
+    () => ({
+      ...BASE_PREFS,
+      ...(DEFAULT_NOTIFICATION_PREFS || {}),
+      ...(initialPrefs || {}),
+    }),
+    [initialPrefs]
+  );
+
+  const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState('all');
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const [prefs, setPrefs] = useState(DEFAULT_NOTIFICATION_PREFS);
+  const [prefs, setPrefs] = useState(mergedDefaults);
+  const [activeSirenAlert, setActiveSirenAlert] = useState(null);
 
   useEffect(() => {
+    setPrefs((prev) => ({
+      ...prev,
+      ...(initialPrefs || {}),
+    }));
+  }, [initialPrefs]);
+
+  useEffect(() => {
+    if (!visible) return;
     let mounted = true;
-    fetchNotificationsSafe().then((res) => {
-      if (mounted && Array.isArray(res?.items)) {
-        setItems(res.items);
-      }
-    });
+
+    if (typeof fetchNotificationsSafe === 'function') {
+      Promise.resolve(fetchNotificationsSafe())
+        .then((res) => {
+          if (!mounted || !res) return;
+          const list = Array.isArray(res.items) ? res.items : [];
+          setItems(list);
+
+          if (res.prefs && typeof res.prefs === 'object') {
+            setPrefs((prev) => ({ ...prev, ...res.prefs }));
+          }
+
+          const urgentItem = list.find(
+            (n) => !n.read && (n.isSiren || n.priority === 'urgent')
+          );
+          if (urgentItem) {
+            setActiveSirenAlert(urgentItem);
+          }
+        })
+        .catch(() => {
+          if (mounted) setItems([]);
+        });
+    }
+
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (activeSirenAlert) {
+        setActiveSirenAlert(null);
+        return true;
+      }
       if (prefsOpen) {
         setPrefsOpen(false);
         return true;
@@ -60,7 +140,16 @@ export default function NotificationsScreen({
       return true;
     });
     return () => sub.remove();
-  }, [visible, prefsOpen, onClose]);
+  }, [visible, activeSirenAlert, prefsOpen, onClose]);
+
+  const watchHsnList = useMemo(
+    () => parseCsvList(prefs.watchHsnText),
+    [prefs.watchHsnText]
+  );
+  const watchCountryList = useMemo(
+    () => parseCsvList(prefs.watchCountriesText),
+    [prefs.watchCountriesText]
+  );
 
   const unreadCount = useMemo(
     () => items.filter((n) => !n.read).length,
@@ -70,15 +159,39 @@ export default function NotificationsScreen({
   const visibleItems = useMemo(() => {
     return items.filter((n) => {
       if (prefs[n.type] === false) return false;
-      if (activeTab === 'all') return true;
-      return n.type === activeTab;
+      if ((n.isSiren || n.priority === 'urgent') && prefs.sirenAlerts === false) {
+        return false;
+      }
+      if (activeTab !== 'all' && n.type !== activeTab) {
+        return false;
+      }
+      if (prefs.radarOnly && (watchHsnList.length > 0 || watchCountryList.length > 0)) {
+        return matchesRadar(n, watchHsnList, watchCountryList);
+      }
+      return true;
     });
-  }, [items, activeTab, prefs]);
+  }, [items, activeTab, prefs, watchHsnList, watchCountryList]);
 
   if (!visible) return null;
 
+  const persistPrefs = (nextPrefs) => {
+    setPrefs(nextPrefs);
+    onPrefsChange?.(nextPrefs);
+    if (typeof saveNotificationPrefsSafe === 'function') {
+      Promise.resolve(saveNotificationPrefsSafe(nextPrefs)).catch(() => {});
+    }
+  };
+
+  const togglePref = (key) => {
+    persistPrefs({ ...prefs, [key]: !prefs[key] });
+  };
+
   const handleMarkAllRead = () => {
     setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+  };
+
+  const handleClearAll = () => {
+    setItems([]);
   };
 
   const handlePressItem = (notif) => {
@@ -90,9 +203,12 @@ export default function NotificationsScreen({
     }
   };
 
-  const togglePref = (key) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const categoryRows = [
+    { key: TYPES.MESSAGES, label: 'Messages & Replies' },
+    { key: TYPES.TRADE_UPDATES, label: 'Trade, Policy & Radar Updates' },
+    { key: TYPES.MARKET_ALERTS, label: 'Market & Price Alerts' },
+    { key: TYPES.NETWORK, label: 'Network & Connect Requests' },
+  ];
 
   return (
     <Modal visible={visible} animationType="slide">
@@ -114,7 +230,13 @@ export default function NotificationsScreen({
                 </View>
               ) : null}
             </View>
-            <Text style={styles.sub}>Trade, Messages, Market & Network Alerts</Text>
+            <Text style={styles.sub}>
+              {watchHsnList.length > 0 || watchCountryList.length > 0
+                ? `Radar Active: ${watchHsnList.join(', ') || 'All HSN'} • ${
+                    watchCountryList.join(', ') || 'All Countries'
+                  }`
+                : 'Trade, Policy Siren, Market & Network Alerts'}
+            </Text>
           </View>
 
           <TouchableOpacity onPress={() => setPrefsOpen(true)} style={styles.iconBtn}>
@@ -122,7 +244,7 @@ export default function NotificationsScreen({
           </TouchableOpacity>
         </View>
 
-        {/* Tabs + Mark All Read */}
+        {/* Filter Tabs */}
         <View style={styles.tabBar}>
           <FlatList
             horizontal
@@ -145,67 +267,95 @@ export default function NotificationsScreen({
           />
         </View>
 
+        {/* Action Strip */}
         <View style={styles.actionsStrip}>
           <Text style={styles.countNote}>
             Showing {visibleItems.length} alert{visibleItems.length === 1 ? '' : 's'}
           </Text>
-          <TouchableOpacity onPress={handleMarkAllRead}>
-            <Text style={styles.markReadTxt}>Mark all as read</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+            {items.length > 0 ? (
+              <>
+                <TouchableOpacity onPress={handleMarkAllRead}>
+                  <Text style={styles.markReadTxt}>Mark all read</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={handleClearAll}>
+                  <Text style={styles.clearTxt}>Clear</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </View>
         </View>
 
-        {/* Notifications List */}
+        {/* Alerts List */}
         <FlatList
           data={visibleItems}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No notifications here</Text>
+              <Text style={styles.emptyTitle}>No notifications yet</Text>
               <Text style={styles.emptySub}>
-                New trade enquiries, messages, and alerts will appear here.
+                DGFT/EXIM policy sirens, HSN radar alerts, messages, and price updates will
+                appear here.
               </Text>
             </View>
           }
-          renderItem={({ item }) => (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => handlePressItem(item)}
-              style={[styles.card, !item.read && styles.cardUnread]}
-            >
-              <View style={styles.cardTop}>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={styles.timeTxt}>{item.timeLabel}</Text>
-                  {!item.read ? <View style={styles.amberDot} /> : null}
+          renderItem={({ item }) => {
+            const isSiren = Boolean(item.isSiren || item.priority === 'urgent');
+            const isRadarHit = matchesRadar(item, watchHsnList, watchCountryList);
+            return (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => handlePressItem(item)}
+                style={[
+                  styles.card,
+                  !item.read && styles.cardUnread,
+                  isSiren && styles.cardSiren,
+                ]}
+              >
+                <View style={styles.cardTop}>
+                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    {isSiren ? (
+                      <View style={styles.sirenBadge}>
+                        <Text style={styles.sirenBadgeTxt}>🚨 POLICY SIREN</Text>
+                      </View>
+                    ) : null}
+                    {isRadarHit ? (
+                      <View style={styles.radarBadge}>
+                        <Text style={styles.radarBadgeTxt}>RADAR</Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.cardTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Text style={styles.timeTxt}>{item.timeLabel || ''}</Text>
+                    {!item.read ? <View style={styles.amberDot} /> : null}
+                  </View>
                 </View>
-              </View>
-              <Text style={styles.cardBody} numberOfLines={2}>
-                {item.body}
-              </Text>
-            </TouchableOpacity>
-          )}
+
+                <Text style={styles.cardBody} numberOfLines={2}>
+                  {item.body}
+                </Text>
+              </TouchableOpacity>
+            );
+          }}
         />
 
-        {/* Notification Preferences Modal */}
+        {/* Preferences & HSN Radar Modal */}
         <Modal visible={prefsOpen} transparent animationType="fade">
           <View style={styles.modalBackdrop}>
             <View style={styles.prefsBox}>
               <View style={styles.prefsHeader}>
-                <Text style={styles.prefsTitle}>Notification Preferences</Text>
+                <Text style={styles.prefsTitle}>Notification & Radar Preferences</Text>
                 <TouchableOpacity onPress={() => setPrefsOpen(false)}>
                   <Text style={styles.iconBtnTxt}>✕</Text>
                 </TouchableOpacity>
               </View>
 
-              {[
-                { key: 'messages', label: 'Messages & Replies' },
-                { key: 'trade_updates', label: 'Trade & Deal Updates' },
-                { key: 'market_alerts', label: 'Market & Price Alerts' },
-                { key: 'network', label: 'Network & Connect Requests' },
-              ].map((row) => (
+              {categoryRows.map((row) => (
                 <View key={row.key} style={styles.prefRow}>
                   <Text style={styles.prefLabel}>{row.label}</Text>
                   <Switch
@@ -217,10 +367,93 @@ export default function NotificationsScreen({
                 </View>
               ))}
 
-              <View style={styles.pushNote}>
-                <Text style={styles.pushNoteTxt}>
-                  Background Push Alerts: Ready in structure for next phase.
-                </Text>
+              <View style={styles.divider} />
+
+              <View style={styles.prefRow}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.prefLabel}>DGFT / EXIM Policy Siren Alert</Text>
+                  <Text style={styles.prefHint}>
+                    Highlight urgent trade/duty/policy announcements
+                  </Text>
+                </View>
+                <Switch
+                  value={Boolean(prefs.sirenAlerts)}
+                  onValueChange={() => togglePref('sirenAlerts')}
+                  trackColor={{ false: '#23384D', true: '#F59E0B' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <Text style={styles.fieldLabel}>HSN Codes Watchlist (comma separated)</Text>
+              <TextInput
+                style={styles.input}
+                value={prefs.watchHsnText}
+                onChangeText={(txt) => persistPrefs({ ...prefs, watchHsnText: txt })}
+                placeholder="e.g. 1006, 100590, 0908"
+                placeholderTextColor="#6E8799"
+              />
+
+              <Text style={styles.fieldLabel}>Target Countries (comma separated)</Text>
+              <TextInput
+                style={styles.input}
+                value={prefs.watchCountriesText}
+                onChangeText={(txt) => persistPrefs({ ...prefs, watchCountriesText: txt })}
+                placeholder="e.g. UAE, Senegal, Gambia, China"
+                placeholderTextColor="#6E8799"
+              />
+
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Show Only HSN / Country Radar Matches</Text>
+                <Switch
+                  value={Boolean(prefs.radarOnly)}
+                  onValueChange={() => togglePref('radarOnly')}
+                  trackColor={{ false: '#23384D', true: '#1AB3A6' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setPrefsOpen(false)}
+                style={styles.doneBtn}
+              >
+                <Text style={styles.doneBtnTxt}>Save & Done</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+
+        {/* Urgent DGFT / EXIM Siren Popup */}
+        <Modal visible={Boolean(activeSirenAlert)} transparent animationType="fade">
+          <View style={styles.modalBackdrop}>
+            <View style={styles.sirenModalBox}>
+              <Text style={styles.sirenModalTag}>🚨 URGENT TRADE & POLICY SIREN</Text>
+              <Text style={styles.sirenModalTitle}>
+                {activeSirenAlert?.title || 'Regulatory Announcement'}
+              </Text>
+              <Text style={styles.sirenModalBody}>
+                {activeSirenAlert?.body || ''}
+              </Text>
+
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+                <TouchableOpacity
+                  style={styles.sirenDismissBtn}
+                  onPress={() => setActiveSirenAlert(null)}
+                >
+                  <Text style={styles.sirenDismissTxt}>Dismiss</Text>
+                </TouchableOpacity>
+
+                {activeSirenAlert?.target && onNavigateTarget ? (
+                  <TouchableOpacity
+                    style={styles.sirenOpenBtn}
+                    onPress={() => {
+                      const target = activeSirenAlert.target;
+                      setActiveSirenAlert(null);
+                      onNavigateTarget(target);
+                    }}
+                  >
+                    <Text style={styles.sirenOpenTxt}>View Details</Text>
+                  </TouchableOpacity>
+                ) : null}
               </View>
             </View>
           </View>
@@ -286,7 +519,8 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   countNote: { color: '#839AA8', fontSize: 11, fontWeight: '700' },
-  markReadTxt: { color: '#F59E0B', fontSize: 11.5, fontWeight: '800' },
+  markReadTxt: { color: '#1AB3A6', fontSize: 11.5, fontWeight: '800' },
+  clearTxt: { color: '#F59E0B', fontSize: 11.5, fontWeight: '800' },
 
   listContent: { paddingHorizontal: 14, paddingBottom: 28, gap: 10 },
   card: {
@@ -298,7 +532,10 @@ const styles = StyleSheet.create({
   },
   cardUnread: {
     backgroundColor: '#142333',
-    borderColor: 'rgba(245, 158, 11, 0.55)',
+    borderColor: 'rgba(26, 179, 166, 0.55)',
+  },
+  cardSiren: {
+    borderColor: '#F59E0B',
   },
   cardTop: {
     flexDirection: 'row',
@@ -306,6 +543,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  sirenBadge: {
+    backgroundColor: 'rgba(245, 158, 11, 0.18)',
+    borderColor: '#F59E0B',
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  sirenBadgeTxt: { color: '#F59E0B', fontSize: 9.5, fontWeight: '900' },
+  radarBadge: {
+    backgroundColor: 'rgba(26, 179, 166, 0.18)',
+    borderColor: '#1AB3A6',
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  radarBadgeTxt: { color: '#1AB3A6', fontSize: 9.5, fontWeight: '900' },
   cardTitle: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '900', flex: 1 },
   timeTxt: { color: '#839AA8', fontSize: 10.5, fontWeight: '700' },
   amberDot: {
@@ -318,11 +573,11 @@ const styles = StyleSheet.create({
 
   emptyBox: { alignItems: 'center', paddingVertical: 44, paddingHorizontal: 20 },
   emptyTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
-  emptySub: { color: '#8FA8B8', fontSize: 12, textAlign: 'center', marginTop: 6 },
+  emptySub: { color: '#8FA8B8', fontSize: 12, textAlign: 'center', marginTop: 6, lineHeight: 18 },
 
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(4, 9, 14, 0.75)',
+    backgroundColor: 'rgba(4, 9, 14, 0.78)',
     justifyContent: 'center',
     padding: 18,
   },
@@ -332,27 +587,74 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: '#233B52',
-    gap: 12,
+    gap: 9,
   },
   prefsHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 2,
   },
-  prefsTitle: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '900' },
+  prefsTitle: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
   prefRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 4,
+    paddingVertical: 3,
   },
-  prefLabel: { color: '#D7E4EE', fontSize: 13, fontWeight: '700' },
-  pushNote: {
-    backgroundColor: 'rgba(26, 179, 166, 0.1)',
-    borderRadius: 10,
-    padding: 10,
+  prefLabel: { color: '#D7E4EE', fontSize: 12.5, fontWeight: '700' },
+  prefHint: { color: '#839AA8', fontSize: 10.5, marginTop: 1 },
+  divider: {
+    height: 1,
+    backgroundColor: '#20364B',
+    marginVertical: 2,
+  },
+  fieldLabel: { color: '#9BB2C2', fontSize: 11, fontWeight: '800', marginTop: 2 },
+  input: {
+    backgroundColor: '#0C141D',
     borderWidth: 1,
-    borderColor: 'rgba(26, 179, 166, 0.35)',
+    borderColor: '#253D52',
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    color: '#FFFFFF',
+    fontSize: 12,
   },
-  pushNoteTxt: { color: '#1AB3A6', fontSize: 11, fontWeight: '700' },
+  doneBtn: {
+    marginTop: 6,
+    backgroundColor: '#1AB3A6',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  doneBtnTxt: { color: '#061318', fontSize: 13, fontWeight: '900' },
+
+  sirenModalBox: {
+    backgroundColor: '#131C26',
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1.5,
+    borderColor: '#F59E0B',
+  },
+  sirenModalTag: { color: '#F59E0B', fontSize: 11, fontWeight: '900', letterSpacing: 0.4 },
+  sirenModalTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '900', marginTop: 6 },
+  sirenModalBody: { color: '#C8D6E0', fontSize: 13, lineHeight: 19, marginTop: 8 },
+  sirenDismissBtn: {
+    flex: 1,
+    backgroundColor: '#1A2736',
+    borderWidth: 1,
+    borderColor: '#2B4055',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  sirenDismissTxt: { color: '#D7E4EE', fontSize: 12.5, fontWeight: '800' },
+  sirenOpenBtn: {
+    flex: 1,
+    backgroundColor: '#F59E0B',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+  },
+  sirenOpenTxt: { color: '#091118', fontSize: 12.5, fontWeight: '900' },
 });
