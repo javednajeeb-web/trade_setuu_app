@@ -1,7 +1,7 @@
 // src/screens/SettingsScreen.js
 // Main Trade SETUU Account Control Center (Level 1 Home, Search & Level 2 Category Routing)
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -98,30 +98,37 @@ export default function SettingsScreen({
   const [focusSettingId, setFocusSettingId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const valuesRef = useRef(values);
+  valuesRef.current = values;
+
+  const onChangeThemeModeRef = useRef(onChangeThemeMode);
+  onChangeThemeModeRef.current = onChangeThemeMode;
+
+  const onSettingsUpdatedRef = useRef(onSettingsUpdated);
+  onSettingsUpdatedRef.current = onSettingsUpdated;
+
   useEffect(() => {
     let mounted = true;
-    loadSettingsSafe().then((res) => {
-      if (!mounted || !res?.values) return;
-      const merged = {
-        ...res.values,
-        themeMode: res.values.themeMode || themeMode || 'System',
-      };
-      setValues(merged);
-      onSettingsUpdated?.(merged);
-      if (merged.themeMode && typeof onChangeThemeMode === 'function') {
-        onChangeThemeMode(merged.themeMode);
-      }
-    });
+    loadSettingsSafe()
+      .then((res) => {
+        if (!mounted || !res?.values) return;
+        const defaults = buildDefaultSettingsMap();
+        const merged = {
+          ...defaults,
+          ...res.values,
+          themeMode: res.values.themeMode || themeMode || 'System',
+        };
+        setValues(merged);
+        onSettingsUpdatedRef.current?.(merged);
+        if (merged.themeMode && typeof onChangeThemeModeRef.current === 'function') {
+          onChangeThemeModeRef.current(merged.themeMode);
+        }
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, [onChangeThemeMode, onSettingsUpdated]);
-
-  useEffect(() => {
-    if (themeMode && themeMode !== values.themeMode) {
-      setValues((prev) => ({ ...prev, themeMode }));
-    }
-  }, [themeMode]);
+  }, []);
 
   useEffect(() => {
     const onBackPress = () => {
@@ -140,32 +147,40 @@ export default function SettingsScreen({
     return () => sub.remove();
   }, [activeCategoryId, onClose]);
 
-  const handleChangeValue = useCallback(
-    (settingId, nextVal) => {
-      setValues((prev) => {
-        const next = { ...prev, [settingId]: nextVal };
-        saveSettingsSafe(next).catch(() => {});
-        onSettingsUpdated?.(next);
-        if (settingId === 'themeMode' && typeof onChangeThemeMode === 'function') {
-          onChangeThemeMode(nextVal);
-        }
-        return next;
-      });
-    },
-    [onChangeThemeMode, onSettingsUpdated]
-  );
+  const handleChangeValue = useCallback((settingId, nextVal) => {
+    if (!settingId) return;
+    const next = {
+      ...valuesRef.current,
+      [settingId]: nextVal,
+    };
+    valuesRef.current = next;
+    setValues(next);
+
+    Promise.resolve(saveSettingsSafe(next)).catch(() => {});
+    onSettingsUpdatedRef.current?.(next);
+
+    if (settingId === 'themeMode' && typeof onChangeThemeModeRef.current === 'function') {
+      onChangeThemeModeRef.current(nextVal);
+    }
+  }, []);
 
   const handleResetAll = useCallback(() => {
-    resetSettingsSafe().then((res) => {
-      const clean = res?.values || buildDefaultSettingsMap();
-      setValues(clean);
-      onSettingsUpdated?.(clean);
-      if (typeof onChangeThemeMode === 'function') {
-        onChangeThemeMode(clean.themeMode || 'System');
-      }
-      Alert.alert('Preferences Reset', 'All preferences have been restored to defaults.');
-    });
-  }, [onChangeThemeMode, onSettingsUpdated]);
+    Promise.resolve(resetSettingsSafe())
+      .then((res) => {
+        const clean = {
+          ...buildDefaultSettingsMap(),
+          ...(res?.values || {}),
+        };
+        valuesRef.current = clean;
+        setValues(clean);
+        onSettingsUpdatedRef.current?.(clean);
+        if (typeof onChangeThemeModeRef.current === 'function') {
+          onChangeThemeModeRef.current(clean.themeMode || 'System');
+        }
+        Alert.alert('Preferences Reset', 'All preferences have been restored to defaults.');
+      })
+      .catch(() => {});
+  }, []);
 
   const activeMode = values.themeMode || themeMode || 'System';
   const effectiveIsDark =
@@ -286,7 +301,7 @@ export default function SettingsScreen({
               ]}
             >
               <Text style={[styles.roleBadgeTxt, { color: C.accent }]}>
-                {values.businessRole || 'Exporter'}
+                {values.tradeDirection || 'Both (Buy & Sell)'}
               </Text>
             </View>
           </View>
