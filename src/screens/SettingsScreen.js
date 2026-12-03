@@ -1,25 +1,32 @@
 // src/screens/SettingsScreen.js
+// Main Trade SETUU Account Control Center (Level 1 Home, Search & Level 2 Category Routing)
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
-  Switch,
   SafeAreaView,
+  TextInput,
   Alert,
   BackHandler,
   StyleSheet,
   Platform,
 } from 'react-native';
 import * as ThemeMod from '../src/theme/tradeSetuuTheme';
-
-const THEME_MODES = ['System', 'Dark', 'Light'];
-const LANGUAGES = ['English', 'हिन्दी', 'Hinglish'];
-const AI_STYLES = ['Professional Trade', 'Short & Direct', 'Detailed Brief'];
-const ALERT_SENSITIVITIES = ['Significant Changes Only', 'All Market Updates'];
-const QUIET_WINDOWS = ['10:00 PM – 07:00 AM', '11:00 PM – 06:30 AM', '09:30 PM – 07:30 AM'];
+import {
+  SETTINGS_CATEGORIES,
+  SETTING_CONTROL_TYPE,
+  buildDefaultSettingsMap,
+  searchSettingsCatalog,
+} from '../src/src/features/settingsSchema';
+import {
+  loadSettingsSafe,
+  saveSettingsSafe,
+  resetSettingsSafe,
+} from '../src/src/features/settingsStorage';
+import SettingsCategoryView from '../src/src/features/SettingsCategoryView';
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -72,144 +79,60 @@ function resolveColors(effectiveIsDark) {
   };
 }
 
-function SectionHeader({ number, title, color }) {
-  return (
-    <View style={styles.sectionHeaderWrap}>
-      <Text style={[styles.sectionHeaderText, { color }]}>
-        {number} · {title}
-      </Text>
-    </View>
-  );
-}
-
-function SettingRow({
-  title,
-  subtitle,
-  valueText,
-  onPress,
-  rightComponent,
-  themeColors,
-  isLast = false,
-}) {
-  const RowContent = (
-    <View
-      style={[
-        styles.rowContainer,
-        !isLast && { borderBottomWidth: 1, borderBottomColor: themeColors.divider },
-      ]}
-    >
-      <View style={styles.rowTextCol}>
-        <Text style={[styles.rowTitle, { color: themeColors.text }]}>{title}</Text>
-        {subtitle ? (
-          <Text style={[styles.rowSubtitle, { color: themeColors.subtext }]}>{subtitle}</Text>
-        ) : null}
-      </View>
-
-      <View style={styles.rowRightCol}>
-        {valueText ? (
-          <Text style={[styles.rowValue, { color: themeColors.accent }]} numberOfLines={1}>
-            {valueText}
-          </Text>
-        ) : null}
-        {rightComponent ? (
-          rightComponent
-        ) : onPress ? (
-          <Text style={[styles.chevron, { color: themeColors.subtext }]}>›</Text>
-        ) : null}
-      </View>
-    </View>
-  );
-
-  if (onPress) {
-    return (
-      <TouchableOpacity activeOpacity={0.72} onPress={onPress}>
-        {RowContent}
-      </TouchableOpacity>
-    );
-  }
-  return RowContent;
-}
-
-function SegmentedPills({ options, selected, onSelect, themeColors, activeTextColor }) {
-  return (
-    <View style={styles.pillsWrap}>
-      {options.map((opt) => {
-        const active = selected === opt;
-        return (
-          <TouchableOpacity
-            key={opt}
-            activeOpacity={0.8}
-            onPress={() => onSelect(opt)}
-            style={[
-              styles.pill,
-              {
-                backgroundColor: active ? themeColors.accent : themeColors.pillBg,
-                borderColor: active ? themeColors.accent : themeColors.border,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.pillText,
-                { color: active ? activeTextColor : themeColors.text },
-              ]}
-            >
-              {opt}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </View>
-  );
-}
-
 export default function SettingsScreen({
   isDark = true,
   themeMode = 'System',
   onChangeThemeMode,
   onClose,
   onOpenAiCopilot,
+  onOpenNotifications,
   onOpenLegalDoc,
+  onSettingsUpdated,
   onSignOut,
 }) {
-  const [localThemeMode, setLocalThemeMode] = useState(themeMode);
+  const [values, setValues] = useState(() => ({
+    ...buildDefaultSettingsMap(),
+    themeMode: themeMode || 'System',
+  }));
+  const [activeCategoryId, setActiveCategoryId] = useState(null);
+  const [focusSettingId, setFocusSettingId] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // 01 · APPEARANCE & LANGUAGE
-  const [language, setLanguage] = useState('Hinglish');
-
-  // 02 · ACCOUNT & SECURITY
-  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
-  const [blockedUsersCount, setBlockedUsersCount] = useState(2);
-  const [activeSessionsCount, setActiveSessionsCount] = useState(2);
-
-  // 03 · SECURITY & PRIVACY
-  const [hideContactUntilApproved, setHideContactUntilApproved] = useState(true);
-  const [blockUnsafeLinks, setBlockUnsafeLinks] = useState(true);
-
-  // 04 · SETU AI CONTEXT PERMISSION & PREFERENCES
-  const [aiAskFirstContext, setAiAskFirstContext] = useState(true);
-  const [aiManualApproval, setAiManualApproval] = useState(true);
-  const [aiWritingStyle, setAiWritingStyle] = useState('Professional Trade');
-
-  // 05 · MARKET INTELLIGENCE & NOTIFICATIONS
-  const [marketAlerts, setMarketAlerts] = useState(true);
-  const [alertSensitivity, setAlertSensitivity] = useState('Significant Changes Only');
-  const [corridorAlerts, setCorridorAlerts] = useState(true);
-  const [currencyDisplay, setCurrencyDisplay] = useState('INR / USD');
-  const [pushEnabled, setPushEnabled] = useState(true);
-  const [quietHours, setQuietHours] = useState(true);
-  const [quietWindow, setQuietWindow] = useState('10:00 PM – 07:00 AM');
-
-  // 06 · PAYMENTS, WALLET & ESCROW
-  const [escrowAlerts, setEscrowAlerts] = useState(true);
-  const [autoDeductScope, setAutoDeductScope] = useState('Manual Approval Only');
-
+  // Load persisted preferences safely on mount
   useEffect(() => {
-    setLocalThemeMode(themeMode);
+    let mounted = true;
+    loadSettingsSafe().then((res) => {
+      if (!mounted || !res?.values) return;
+      const merged = {
+        ...res.values,
+        themeMode: res.values.themeMode || themeMode || 'System',
+      };
+      setValues(merged);
+      onSettingsUpdated?.(merged);
+      if (merged.themeMode && typeof onChangeThemeMode === 'function') {
+        onChangeThemeMode(merged.themeMode);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [onChangeThemeMode, onSettingsUpdated]);
+
+  // Keep themeMode in sync if changed externally
+  useEffect(() => {
+    if (themeMode && themeMode !== values.themeMode) {
+      setValues((prev) => ({ ...prev, themeMode }));
+    }
   }, [themeMode]);
 
+  // Hardware back button handling: Category sub-view -> Control Center Home -> Close
   useEffect(() => {
     const onBackPress = () => {
+      if (activeCategoryId) {
+        setActiveCategoryId(null);
+        setFocusSettingId(null);
+        return true;
+      }
       if (typeof onClose === 'function') {
         onClose();
         return true;
@@ -218,83 +141,53 @@ export default function SettingsScreen({
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
     return () => sub.remove();
-  }, [onClose]);
+  }, [activeCategoryId, onClose]);
 
-  const activeMode = localThemeMode || themeMode;
+  const handleChangeValue = useCallback(
+    (settingId, nextVal) => {
+      setValues((prev) => {
+        const next = { ...prev, [settingId]: nextVal };
+        saveSettingsSafe(next).catch(() => {});
+        onSettingsUpdated?.(next);
+        if (settingId === 'themeMode' && typeof onChangeThemeMode === 'function') {
+          onChangeThemeMode(nextVal);
+        }
+        return next;
+      });
+    },
+    [onChangeThemeMode, onSettingsUpdated]
+  );
+
+  const handleResetAll = useCallback(() => {
+    resetSettingsSafe().then((res) => {
+      const clean = res?.values || buildDefaultSettingsMap();
+      setValues(clean);
+      onSettingsUpdated?.(clean);
+      if (typeof onChangeThemeMode === 'function') {
+        onChangeThemeMode(clean.themeMode || 'System');
+      }
+      Alert.alert('Preferences Reset', 'All preferences have been restored to defaults.');
+    });
+  }, [onChangeThemeMode, onSettingsUpdated]);
+
+  const activeMode = values.themeMode || themeMode || 'System';
   const effectiveIsDark =
     activeMode === 'Dark' ? true : activeMode === 'Light' ? false : isDark;
   const C = resolveColors(effectiveIsDark);
-  const thumbTint = effectiveIsDark ? '#E7EDF2' : '#F2F4F7';
-  const activePillText = effectiveIsDark ? '#E7EDF2' : '#F2F4F7';
 
-  const handleSelectTheme = (mode) => {
-    setLocalThemeMode(mode);
-    if (typeof onChangeThemeMode === 'function') {
-      onChangeThemeMode(mode);
-    }
-  };
+  const searchResults = useMemo(() => {
+    return searchSettingsCatalog(searchQuery);
+  }, [searchQuery]);
 
-  const cycleAlertSensitivity = () => {
-    const next =
-      ALERT_SENSITIVITIES[
-        (ALERT_SENSITIVITIES.indexOf(alertSensitivity) + 1) % ALERT_SENSITIVITIES.length
-      ];
-    setAlertSensitivity(next);
-  };
+  const selectedCategory = useMemo(() => {
+    if (!activeCategoryId) return null;
+    return SETTINGS_CATEGORIES.find((c) => c.id === activeCategoryId) || null;
+  }, [activeCategoryId]);
 
-  const cycleQuietWindow = () => {
-    const next =
-      QUIET_WINDOWS[(QUIET_WINDOWS.indexOf(quietWindow) + 1) % QUIET_WINDOWS.length];
-    setQuietWindow(next);
-  };
-
-  const cycleCurrency = () => {
-    const list = ['INR / USD', 'INR Only', 'USD Only'];
-    setCurrencyDisplay(list[(list.indexOf(currencyDisplay) + 1) % list.length]);
-  };
-
-  const cycleAutoDeduct = () => {
-    const list = ['Manual Approval Only', 'Verified Escrow Milestones'];
-    setAutoDeductScope(list[(list.indexOf(autoDeductScope) + 1) % list.length]);
-  };
-
-  const handleManageBlockedUsers = () => {
-    Alert.alert(
-      'Blocked / Restricted Users',
-      `Currently ${blockedUsersCount} restricted/blocked account(s) on your trade feed.`,
-      [
-        {
-          text: 'Clear 1 Restriction',
-          onPress: () => setBlockedUsersCount((c) => Math.max(0, c - 1)),
-        },
-        { text: 'OK', style: 'cancel' },
-      ]
-    );
-  };
-
-  const handleManageSessions = () => {
-    Alert.alert(
-      'Active Sessions',
-      `Current device + ${Math.max(0, activeSessionsCount - 1)} other active session(s).`,
-      [
-        {
-          text: 'Sign Out Other Sessions',
-          onPress: () => {
-            setActiveSessionsCount(1);
-            Alert.alert('Sessions Updated', 'Other sessions have been signed out.');
-          },
-        },
-        { text: 'Keep Active', style: 'cancel' },
-      ]
-    );
-  };
-
-  const handleOpenLegal = (docKey, title) => {
-    if (typeof onOpenLegalDoc === 'function') {
-      onOpenLegalDoc(docKey, title);
-    } else {
-      Alert.alert(title, `${title} for Trade SETUU.`);
-    }
+  const openCategoryWithFocus = (categoryId, settingId = null) => {
+    setActiveCategoryId(categoryId);
+    setFocusSettingId(settingId);
+    setSearchQuery('');
   };
 
   const handleSignOutPress = () => {
@@ -310,6 +203,34 @@ export default function SettingsScreen({
     ]);
   };
 
+  if (selectedCategory) {
+    return (
+      <SafeAreaView
+        style={[
+          styles.safeArea,
+          { backgroundColor: C.bg, paddingTop: Platform.OS === 'android' ? 4 : 0 },
+        ]}
+      >
+        <SettingsCategoryView
+          category={selectedCategory}
+          values={values}
+          focusSettingId={focusSettingId}
+          themeColors={C}
+          isDark={effectiveIsDark}
+          onBack={() => {
+            setActiveCategoryId(null);
+            setFocusSettingId(null);
+          }}
+          onChangeValue={handleChangeValue}
+          onResetAll={handleResetAll}
+          onOpenAiCopilot={onOpenAiCopilot}
+          onOpenNotifications={onOpenNotifications}
+          onOpenLegalDoc={onOpenLegalDoc}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView
       style={[
@@ -318,18 +239,26 @@ export default function SettingsScreen({
       ]}
     >
       {/* Top Header */}
-      <View style={[styles.header, { backgroundColor: C.bg, borderBottomColor: C.divider }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: C.bg, borderBottomColor: C.divider },
+        ]}
+      >
         <TouchableOpacity
           activeOpacity={0.75}
           onPress={onClose}
-          style={[styles.backBtn, { backgroundColor: C.card, borderColor: C.border }]}
+          style={[
+            styles.backBtn,
+            { backgroundColor: C.card, borderColor: C.border },
+          ]}
         >
           <Text style={[styles.backArrow, { color: C.accent }]}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleCol}>
           <Text style={[styles.headerTitle, { color: C.text }]}>Settings</Text>
           <Text style={[styles.headerSub, { color: C.subtext }]}>
-            Trade SETUU · Preferences & Controls
+            Trade SETUU · Account Control Center
           </Text>
         </View>
       </View>
@@ -337,297 +266,206 @@ export default function SettingsScreen({
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {/* 01 · APPEARANCE & LANGUAGE */}
-        <SectionHeader number="01" title="APPEARANCE & LANGUAGE" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <View style={[styles.blockPad, { borderBottomWidth: 1, borderBottomColor: C.divider }]}>
-            <Text style={[styles.rowTitle, { color: C.text }]}>Theme Mode</Text>
-            <Text style={[styles.rowSubtitle, { color: C.subtext, marginBottom: 10 }]}>
-              System follows device theme; Dark or Light overrides manually
-            </Text>
-            <SegmentedPills
-              options={THEME_MODES}
-              selected={activeMode}
-              onSelect={handleSelectTheme}
-              themeColors={C}
-              activeTextColor={activePillText}
-            />
+        {/* Account & Trade Overview Summary */}
+        <View
+          style={[
+            styles.overviewCard,
+            { backgroundColor: C.card, borderColor: C.border },
+          ]}
+        >
+          <View style={styles.overviewTop}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.overviewTag, { color: C.accent }]}>
+                TRADE CONTROL CENTER · BETA
+              </Text>
+              <Text style={[styles.overviewTitle, { color: C.text }]}>
+                Identity, Trade, Documents & Financial Controls
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.roleBadge,
+                { backgroundColor: C.accentSoft, borderColor: C.accent },
+              ]}
+            >
+              <Text style={[styles.roleBadgeTxt, { color: C.accent }]}>
+                {values.businessRole || 'Exporter'}
+              </Text>
+            </View>
           </View>
 
-          <View style={styles.blockPad}>
-            <Text style={[styles.rowTitle, { color: C.text }]}>App & Feed Language</Text>
-            <Text style={[styles.rowSubtitle, { color: C.subtext, marginBottom: 10 }]}>
-              Choose preferred language for labels and trade summaries
+          <Text style={[styles.overviewMeta, { color: C.subtext }]}>
+            Theme: {activeMode} · Language: {values.appLanguage || 'English'} · Currency:{' '}
+            {values.currencyDisplay || 'INR / USD'}
+          </Text>
+        </View>
+
+        {/* Search Settings */}
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: C.card, borderColor: C.border },
+          ]}
+        >
+          <Text style={[styles.searchIcon, { color: C.subtext }]}>⌕</Text>
+          <TextInput
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search settings (e.g. Escrow, HSN, Document, 2FA, AI, Theme)..."
+            placeholderTextColor={C.subtext}
+            style={[styles.searchInput, { color: C.text }]}
+          />
+          {searchQuery.length > 0 ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Text style={[styles.clearSearchTxt, { color: C.accent }]}>Clear</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Search Results (Jump straight to category + setting) */}
+        {searchQuery.trim().length > 0 ? (
+          <View style={{ marginTop: 12 }}>
+            <Text style={[styles.sectionLabel, { color: C.accent }]}>
+              SEARCH MATCHES ({searchResults.length})
             </Text>
-            <SegmentedPills
-              options={LANGUAGES}
-              selected={language}
-              onSelect={setLanguage}
-              themeColors={C}
-              activeTextColor={activePillText}
-            />
+            <View
+              style={[
+                styles.card,
+                { backgroundColor: C.card, borderColor: C.border },
+              ]}
+            >
+              {searchResults.length === 0 ? (
+                <View style={styles.emptySearch}>
+                  <Text style={[styles.emptySearchTxt, { color: C.subtext }]}>
+                    No matching setting found for "{searchQuery}".
+                  </Text>
+                </View>
+              ) : (
+                searchResults.map((item, idx) => {
+                  const val =
+                    item.type === SETTING_CONTROL_TYPE.SWITCH
+                      ? Boolean(values[item.id])
+                        ? 'ON'
+                        : 'OFF'
+                      : values[item.id] ?? item.defaultValue;
+
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      activeOpacity={0.75}
+                      onPress={() => openCategoryWithFocus(item.categoryId, item.id)}
+                      style={[
+                        styles.searchResultRow,
+                        idx < searchResults.length - 1 && {
+                          borderBottomWidth: 1,
+                          borderBottomColor: C.divider,
+                        },
+                      ]}
+                    >
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={[styles.catRefTxt, { color: C.accent }]}>
+                          {item.categoryNumber} · {item.categoryTitle}
+                        </Text>
+                        <Text style={[styles.resultTitle, { color: C.text }]}>
+                          {item.title}
+                        </Text>
+                        {item.subtitle ? (
+                          <Text
+                            style={[styles.resultSub, { color: C.subtext }]}
+                            numberOfLines={1}
+                          >
+                            {item.subtitle}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.resultVal, { color: C.accent }]}>
+                        {String(val)} ›
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </View>
           </View>
+        ) : null}
+
+        {/* 9 Main Categories (Level 1) */}
+        <Text style={[styles.sectionLabel, { color: C.accent, marginTop: 16 }]}>
+          CONTROL CENTER SECTIONS (01 – 09)
+        </Text>
+
+        <View
+          style={[
+            styles.card,
+            { backgroundColor: C.card, borderColor: C.border },
+          ]}
+        >
+          {SETTINGS_CATEGORIES.map((cat, idx) => {
+            const totalItems = (cat.groups || []).reduce(
+              (acc, g) => acc + (g.settings?.length || 0),
+              0
+            );
+            return (
+              <TouchableOpacity
+                key={cat.id}
+                activeOpacity={0.75}
+                onPress={() => openCategoryWithFocus(cat.id, null)}
+                style={[
+                  styles.categoryRow,
+                  idx < SETTINGS_CATEGORIES.length - 1 && {
+                    borderBottomWidth: 1,
+                    borderBottomColor: C.divider,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.numBox,
+                    { backgroundColor: C.pillBg, borderColor: C.border },
+                  ]}
+                >
+                  <Text style={[styles.numTxt, { color: C.accent }]}>{cat.number}</Text>
+                </View>
+
+                <View style={styles.catTextCol}>
+                  <View style={styles.catTitleRow}>
+                    <Text style={[styles.catTitle, { color: C.text }]}>{cat.title}</Text>
+                    <Text style={[styles.scopeTag, { color: C.subtext }]}>
+                      {cat.scope}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.catSub, { color: C.subtext }]}
+                    numberOfLines={2}
+                  >
+                    {cat.subtitle}
+                  </Text>
+                </View>
+
+                <View style={styles.catRightCol}>
+                  <Text style={[styles.countTxt, { color: C.subtext }]}>
+                    {totalItems}
+                  </Text>
+                  <Text style={[styles.chevron, { color: C.subtext }]}>›</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* 02 · ACCOUNT & SECURITY */}
-        <SectionHeader number="02" title="ACCOUNT & SECURITY" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Two-Factor Protection"
-            subtitle="Extra verification for sensitive account changes"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={twoFactorAuth}
-                onValueChange={setTwoFactorAuth}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Blocked / Restricted Users"
-            subtitle="Manage restricted counterparties on your feed"
-            valueText={`${blockedUsersCount} Active`}
-            themeColors={C}
-            onPress={handleManageBlockedUsers}
-          />
-          <SettingRow
-            title="Active Sessions"
-            subtitle="Review devices currently signed in"
-            valueText={`${activeSessionsCount} Device(s)`}
-            themeColors={C}
-            onPress={handleManageSessions}
-            isLast
-          />
-        </View>
-
-        {/* 03 · SECURITY & PRIVACY */}
-        <SectionHeader number="03" title="SECURITY & PRIVACY" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Protect Direct Contact Info"
-            subtitle="Keep contact details controlled until inquiry approval"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={hideContactUntilApproved}
-                onValueChange={setHideContactUntilApproved}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="External Link Safety Filter"
-            subtitle="Warn or block suspicious or shortened links in posts"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={blockUnsafeLinks}
-                onValueChange={setBlockUnsafeLinks}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-            isLast
-          />
-        </View>
-
-        {/* 04 · SETU AI CONTEXT PERMISSION & PREFERENCES */}
-        <SectionHeader number="04" title="SETU AI CONTEXT & PREFERENCES" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Ask Before Attaching Context"
-            subtitle="Always ask permission before reading active screen/item"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={aiAskFirstContext}
-                onValueChange={setAiAskFirstContext}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Manual Approval Before Using Drafts"
-            subtitle="AI never posts or sends messages automatically"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={aiManualApproval}
-                onValueChange={setAiManualApproval}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="SETU AI · Draft Tone"
-            subtitle="Default style for trade replies & summaries"
-            valueText={aiWritingStyle}
-            themeColors={C}
-            onPress={() => {
-              const next =
-                AI_STYLES[(AI_STYLES.indexOf(aiWritingStyle) + 1) % AI_STYLES.length];
-              setAiWritingStyle(next);
-            }}
-          />
-          <SettingRow
-            title="Open SETU AI Co-Pilot"
-            subtitle="Launch central trade co-pilot workspace"
-            valueText="Open"
-            themeColors={C}
-            onPress={() => {
-              if (typeof onOpenAiCopilot === 'function') onOpenAiCopilot();
-            }}
-            isLast
-          />
-        </View>
-
-        {/* 05 · MARKET INTELLIGENCE & NOTIFICATIONS */}
-        <SectionHeader number="05" title="MARKET & NOTIFICATIONS" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Market & Commodity Alerts"
-            subtitle="Price & trade updates on tracked commodities"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={marketAlerts}
-                onValueChange={setMarketAlerts}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Alert Sensitivity"
-            subtitle="Control how frequently market updates notify you"
-            valueText={alertSensitivity}
-            themeColors={C}
-            onPress={cycleAlertSensitivity}
-          />
-          <SettingRow
-            title="Corridor & Freight Updates"
-            subtitle="Route & logistics movement notifications"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={corridorAlerts}
-                onValueChange={setCorridorAlerts}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Display Currency"
-            subtitle="Preferred rate & quote display format"
-            valueText={currencyDisplay}
-            themeColors={C}
-            onPress={cycleCurrency}
-          />
-          <SettingRow
-            title="Push Notifications"
-            subtitle="Inquiries, trade activity & system alerts"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={pushEnabled}
-                onValueChange={setPushEnabled}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Quiet Hours"
-            subtitle={
-              quietHours
-                ? `Muted during ${quietWindow} (tap to change time)`
-                : 'Off — alerts allowed anytime'
-            }
-            valueText={quietHours ? quietWindow : 'Off'}
-            themeColors={C}
-            onPress={cycleQuietWindow}
-            rightComponent={
-              <Switch
-                value={quietHours}
-                onValueChange={setQuietHours}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-            isLast
-          />
-        </View>
-
-        {/* 06 · PAYMENTS, WALLET & ESCROW */}
-        <SectionHeader number="06" title="PAYMENTS, WALLET & ESCROW" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Escrow Status & Release Alerts"
-            subtitle="Notify on milestone lock, verification & release"
-            themeColors={C}
-            rightComponent={
-              <Switch
-                value={escrowAlerts}
-                onValueChange={setEscrowAlerts}
-                trackColor={{ false: C.border, true: C.accent }}
-                thumbColor={thumbTint}
-              />
-            }
-          />
-          <SettingRow
-            title="Payment & Deduction Approval"
-            subtitle="Manual confirmation required before fund actions"
-            valueText={autoDeductScope}
-            themeColors={C}
-            onPress={cycleAutoDeduct}
-            isLast
-          />
-        </View>
-
-        {/* 07 · LEGAL, SUPPORT & ACCOUNT ACTIONS */}
-        <SectionHeader number="07" title="LEGAL, SUPPORT & ACCOUNT ACTIONS" color={C.accent} />
-        <View style={[styles.card, { backgroundColor: C.card, borderColor: C.border }]}>
-          <SettingRow
-            title="Terms of Use"
-            themeColors={C}
-            onPress={() => handleOpenLegal('terms', 'Terms of Use')}
-          />
-          <SettingRow
-            title="Privacy Policy"
-            themeColors={C}
-            onPress={() => handleOpenLegal('privacy', 'Privacy Policy')}
-          />
-          <SettingRow
-            title="Trade & Escrow Disclaimer"
-            themeColors={C}
-            onPress={() => handleOpenLegal('disclaimer', 'Trade & Escrow Disclaimer')}
-          />
-          <SettingRow
-            title="Help & Support"
-            subtitle="Contact Trade SETUU support"
-            themeColors={C}
-            onPress={() =>
-              Alert.alert(
-                'Help & Support',
-                'For trade, verification, or app assistance, reach out via official Trade SETUU support channels.'
-              )
-            }
-          />
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={handleSignOutPress}
-            style={styles.signOutRow}
-          >
-            <Text style={[styles.signOutText, { color: C.danger }]}>Sign Out</Text>
-          </TouchableOpacity>
-        </View>
+        {/* Sign Out Action */}
+        <TouchableOpacity
+          activeOpacity={0.75}
+          onPress={handleSignOutPress}
+          style={[
+            styles.signOutCard,
+            { backgroundColor: C.card, borderColor: C.border },
+          ]}
+        >
+          <Text style={[styles.signOutTxt, { color: C.danger }]}>Sign Out</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -654,33 +492,106 @@ const styles = StyleSheet.create({
   headerTitleCol: { marginLeft: 12, flex: 1 },
   headerTitle: { fontSize: 18, fontWeight: '900' },
   headerSub: { fontSize: 12, marginTop: 1 },
-  scrollContent: { padding: 14, paddingBottom: 32 },
-  sectionHeaderWrap: { marginTop: 14, marginBottom: 7, paddingHorizontal: 2 },
-  sectionHeaderText: { fontSize: 11.5, fontWeight: '800', letterSpacing: 0.7 },
+
+  scrollContent: { padding: 14, paddingBottom: 34 },
+
+  overviewCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+  },
+  overviewTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  overviewTag: { fontSize: 10, fontWeight: '800', letterSpacing: 0.7 },
+  overviewTitle: { fontSize: 15, fontWeight: '900', marginTop: 3, lineHeight: 20 },
+  roleBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  roleBadgeTxt: { fontSize: 10.5, fontWeight: '800' },
+  overviewMeta: { fontSize: 11.5, marginTop: 8, fontWeight: '600' },
+
+  searchBox: {
+    marginTop: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchIcon: { fontSize: 17, fontWeight: '800' },
+  searchInput: { flex: 1, fontSize: 13, paddingVertical: 2 },
+  clearSearchTxt: { fontSize: 12, fontWeight: '800' },
+
+  sectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.65,
+    marginBottom: 7,
+    paddingHorizontal: 2,
+  },
+
   card: { borderRadius: 14, borderWidth: 1, overflow: 'hidden' },
-  blockPad: { padding: 14 },
-  rowContainer: {
+
+  emptySearch: { padding: 16, alignItems: 'center' },
+  emptySearchTxt: { fontSize: 12.5 },
+
+  searchResultRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingVertical: 13,
-    minHeight: 54,
+    paddingVertical: 11,
   },
-  rowTextCol: { flex: 1, paddingRight: 10 },
-  rowTitle: { fontSize: 14.5, fontWeight: '700' },
-  rowSubtitle: { fontSize: 12, marginTop: 2, lineHeight: 17 },
-  rowRightCol: { flexDirection: 'row', alignItems: 'center', maxWidth: '46%' },
-  rowValue: { fontSize: 12.5, fontWeight: '700', marginRight: 6 },
-  chevron: { fontSize: 20, fontWeight: '600', lineHeight: 22 },
-  pillsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
+  catRefTxt: { fontSize: 10, fontWeight: '800' },
+  resultTitle: { fontSize: 13.5, fontWeight: '800', marginTop: 1 },
+  resultSub: { fontSize: 11.5, marginTop: 1 },
+  resultVal: { fontSize: 12, fontWeight: '800' },
+
+  categoryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    gap: 11,
+  },
+  numBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  pillText: { fontSize: 12.5, fontWeight: '700' },
-  signOutRow: { paddingHorizontal: 14, paddingVertical: 15, alignItems: 'center' },
-  signOutText: { fontSize: 14.5, fontWeight: '800' },
+  numTxt: { fontSize: 12, fontWeight: '900' },
+  catTextCol: { flex: 1 },
+  catTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  catTitle: { fontSize: 14, fontWeight: '800', flex: 1 },
+  scopeTag: { fontSize: 10.5, fontWeight: '700' },
+  catSub: { fontSize: 11.5, marginTop: 2, lineHeight: 16 },
+  catRightCol: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  countTxt: { fontSize: 11, fontWeight: '700' },
+  chevron: { fontSize: 20, fontWeight: '700', lineHeight: 22 },
+
+  signOutCard: {
+    marginTop: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 14,
+    alignItems: 'center',
+  },
+  signOutTxt: { fontSize: 14.5, fontWeight: '800' },
 });
