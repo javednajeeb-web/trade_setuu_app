@@ -1,10 +1,6 @@
 /**
  * Trade SETUU — Profile & Business Edit Screen
  * File: src/src/features/profile/screens/ProfileEditScreen.js
- *
- * Full-screen editor for personal/business details, identity mode,
- * logo & personal photo picker, visibility & storefront toggles,
- * product quick-add/management, and SETU AI draft/polish support.
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -36,8 +32,8 @@ const EDIT_STRINGS = {
     modeBoth: 'Personal + Business',
     modePersonal: 'Personal Only',
     modeBusiness: 'Business Only',
-    mediaTitle: 'Logo & Profile Photo',
-    pickLogo: 'Choose Logo',
+    mediaTitle: 'Cover & Profile Photo',
+    pickCover: 'Choose Cover',
     pickPhoto: 'Choose Photo',
     showPhotoLabel: 'Show Personal Photo on Profile',
     personalTitle: 'Personal Details',
@@ -49,7 +45,6 @@ const EDIT_STRINGS = {
     taglineLabel: 'Tagline',
     descriptionLabel: 'Business Overview / About',
     cityLabel: 'City',
-    stateLabel: 'State',
     countryLabel: 'Country',
     websiteLabel: 'Website',
     aiDraftBtn: 'SETU AI Draft',
@@ -62,11 +57,11 @@ const EDIT_STRINGS = {
     showContactLabel: 'Show Contact Details in Storefront',
     publicEmailLabel: 'Make Business Email Public',
     publicPhoneLabel: 'Make Business Phone Public',
-    businessEmailLabel: 'Business Email',
-    businessPhoneLabel: 'Business Phone',
     productsTitle: 'Products in Catalog',
     productNamePh: 'Product name (e.g., 1121 Sella Rice)',
     productMoqPh: 'MOQ (e.g., 25 MT)',
+    pickProdImg: 'Product Image',
+    changeProdImg: 'Change Image',
     addProductBtn: '+ Add Product',
     removeBtn: 'Remove',
   },
@@ -78,8 +73,8 @@ const EDIT_STRINGS = {
     modeBoth: 'पर्सनल + बिज़नेस',
     modePersonal: 'सिर्फ़ पर्सनल',
     modeBusiness: 'सिर्फ़ बिज़नेस',
-    mediaTitle: 'लोगो और प्रोफ़ाइल फ़ोटो',
-    pickLogo: 'लोगो चुनें',
+    mediaTitle: 'कवर और प्रोफ़ाइल फ़ोटो',
+    pickCover: 'कवर चुनें',
     pickPhoto: 'फ़ोटो चुनें',
     showPhotoLabel: 'प्रोफ़ाइल पर पर्सनल फ़ोटो दिखाएँ',
     personalTitle: 'व्यक्तिगत विवरण',
@@ -91,7 +86,6 @@ const EDIT_STRINGS = {
     taglineLabel: 'टैगलाइन',
     descriptionLabel: 'बिज़नेस ओवरव्यू / परिचय',
     cityLabel: 'शहर',
-    stateLabel: 'राज्य',
     countryLabel: 'देश',
     websiteLabel: 'वेबसाइट',
     aiDraftBtn: 'SETU AI ड्राफ़्ट',
@@ -104,11 +98,11 @@ const EDIT_STRINGS = {
     showContactLabel: 'स्टोरफ़्रंट में कॉन्टैक्ट दिखाएँ',
     publicEmailLabel: 'बिज़नेस ईमेल पब्लिक करें',
     publicPhoneLabel: 'बिज़नेस फ़ोन पब्लिक करें',
-    businessEmailLabel: 'बिज़नेस ईमेल',
-    businessPhoneLabel: 'बिज़नेस फ़ोन',
     productsTitle: 'कैटलॉग प्रोडक्ट्स',
     productNamePh: 'प्रोडक्ट नाम (जैसे 1121 Sella Rice)',
     productMoqPh: 'MOQ (जैसे 25 MT)',
+    pickProdImg: 'प्रोडक्ट इमेज',
+    changeProdImg: 'इमेज बदलें',
     addProductBtn: '+ प्रोडक्ट जोड़ें',
     removeBtn: 'हटाएँ',
   },
@@ -126,6 +120,7 @@ export default function ProfileEditScreen({
   fontScale = 1,
   onCancel,
   onSave,
+  onProfileChange,
   onAskSetuAi,
 }) {
   const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
@@ -143,59 +138,108 @@ export default function ProfileEditScreen({
 
   const [newProdName, setNewProdName] = useState('');
   const [newProdMoq, setNewProdMoq] = useState('');
+  const [newProdImageUrl, setNewProdImageUrl] = useState(null);
   const [aiDraft, setAiDraft] = useState('');
 
   const palette = useMemo(() => {
-    if (themeColors) return themeColors;
+    if (themeColors) {
+      return {
+        teal: themeColors.accent || '#14B8A6',
+        tealSoft: themeColors.accentSoft || 'rgba(20, 184, 166, 0.16)',
+        amber: themeColors.gold || '#F59E0B',
+        amberSoft: 'rgba(245, 158, 11, 0.16)',
+        ...themeColors,
+        accent: themeColors.accent || '#14B8A6',
+        accentSoft: themeColors.accentSoft || 'rgba(20, 184, 166, 0.16)',
+      };
+    }
     return isDark
       ? {
-          bg: '#0B131C',
-          card: '#151F29',
-          surface: '#101923',
-          border: '#243547',
-          text: '#E7EDF2',
-          subtext: '#9AA8B6',
-          accent: '#1AB3A6',
-          accentSoft: 'rgba(26, 179, 166, 0.16)',
+          bg: '#06121C',
+          card: '#0C1E2C',
+          surface: '#091722',
+          border: '#1B3A4E',
+          text: '#F0F6FA',
+          subtext: '#95AEC0',
+          accent: '#14B8A6',
+          accentSoft: 'rgba(20, 184, 166, 0.16)',
+          teal: '#14B8A6',
+          tealSoft: 'rgba(20, 184, 166, 0.16)',
+          amber: '#F59E0B',
+          amberSoft: 'rgba(245, 158, 11, 0.16)',
         }
       : {
-          bg: '#F7F9FB',
-          card: '#F2F4F7',
-          surface: '#ECEFF2',
-          border: '#C3CCD5',
-          text: '#1F2933',
-          subtext: '#52606D',
+          bg: '#F4F7FA',
+          card: '#FFFFFF',
+          surface: '#E9EEF3',
+          border: '#CBD5E1',
+          text: '#0F172A',
+          subtext: '#475569',
           accent: '#0F8A80',
           accentSoft: 'rgba(15, 138, 128, 0.14)',
+          teal: '#0F8A80',
+          tealSoft: 'rgba(15, 138, 128, 0.14)',
+          amber: '#D97706',
+          amberSoft: 'rgba(217, 119, 6, 0.14)',
         };
   }, [themeColors, isDark]);
 
-  const pickImageFor = useCallback(async (target) => {
-    try {
-      const ImagePicker = await import('expo-image-picker');
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm?.granted) {
-        Alert.alert(strings.mediaTitle, 'Media permission is required.');
-        return;
-      }
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions?.Images || ['images'],
-        allowsEditing: true,
-        aspect: target === 'logo' ? [1, 1] : [4, 4],
-        quality: 0.85,
-      });
-      if (!res?.canceled && res?.assets?.[0]?.uri) {
-        const uri = res.assets[0].uri;
-        if (target === 'logo') {
-          setBusiness((prev) => ({ ...prev, logoUrl: uri }));
-        } else {
-          setPersonal((prev) => ({ ...prev, photoUrl: uri }));
+  const pickImageUri = useCallback(
+    async (aspect = [1, 1]) => {
+      try {
+        const ImagePicker = await import('expo-image-picker');
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm?.granted) {
+          Alert.alert(strings.mediaTitle, 'Media permission is required.');
+          return null;
         }
+        const res = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ImagePicker.MediaTypeOptions?.Images || ['images'],
+          allowsEditing: true,
+          aspect,
+          quality: 0.85,
+        });
+        if (!res?.canceled && res?.assets?.[0]?.uri) {
+          return res.assets[0].uri;
+        }
+        return null;
+      } catch (_e) {
+        Alert.alert(strings.mediaTitle, 'Unable to open image picker.');
+        return null;
       }
-    } catch (_e) {
-      Alert.alert(strings.mediaTitle, 'Unable to open image picker.');
-    }
-  }, [strings]);
+    },
+    [strings.mediaTitle]
+  );
+
+  const pickImageFor = useCallback(
+    async (target) => {
+      const uri = await pickImageUri(target === 'cover' ? [16, 9] : [1, 1]);
+      if (!uri) return;
+      if (target === 'cover') {
+        setBusiness((prev) => ({ ...prev, coverImageUrl: uri }));
+      } else if (target === 'new_product') {
+        setNewProdImageUrl(uri);
+      } else {
+        setPersonal((prev) => ({ ...prev, photoUrl: uri }));
+      }
+    },
+    [pickImageUri]
+  );
+
+  const handlePickProductImage = useCallback(
+    async (prodId) => {
+      const uri = await pickImageUri([4, 3]);
+      if (!uri) return;
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === prodId
+            ? { ...p, imageUrl: uri, images: [uri] }
+            : p
+        )
+      );
+    },
+    [pickImageUri]
+  );
 
   const handleAiAction = useCallback(
     async (mode) => {
@@ -234,11 +278,14 @@ export default function ProfileEditScreen({
       id: `prod_${Date.now()}`,
       productName: trimmed,
       minimumOrderQuantity: newProdMoq.trim(),
+      imageUrl: newProdImageUrl || null,
+      images: newProdImageUrl ? [newProdImageUrl] : [],
     };
     setProducts((prev) => [...prev, item]);
     setNewProdName('');
     setNewProdMoq('');
-  }, [newProdName, newProdMoq]);
+    setNewProdImageUrl(null);
+  }, [newProdName, newProdMoq, newProdImageUrl]);
 
   const handleRemoveProduct = useCallback((id) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
@@ -261,7 +308,20 @@ export default function ProfileEditScreen({
     if (typeof onSave === 'function') {
       onSave(updated);
     }
-  }, [initial, identityMode, personal, business, visibility, storefront, products, onSave]);
+    if (typeof onProfileChange === 'function') {
+      onProfileChange(updated);
+    }
+  }, [
+    initial,
+    identityMode,
+    personal,
+    business,
+    visibility,
+    storefront,
+    products,
+    onSave,
+    onProfileChange,
+  ]);
 
   const inputStyle = [
     styles.input,
@@ -280,7 +340,6 @@ export default function ProfileEditScreen({
         backgroundColor={palette.bg}
       />
 
-      {/* Header */}
       <View
         style={[
           styles.topBar,
@@ -307,7 +366,7 @@ export default function ProfileEditScreen({
 
         <TouchableOpacity
           onPress={handleSavePress}
-          style={[styles.savePill, { backgroundColor: palette.accent }]}
+          style={[styles.savePill, { backgroundColor: palette.amber }]}
         >
           <Text style={[styles.saveTxt, { fontSize: fs(12.5) }]}>
             {strings.saveBtn}
@@ -321,7 +380,7 @@ export default function ProfileEditScreen({
       >
         {/* Identity Mode */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.identityModeTitle}
           </Text>
           <View style={styles.modeRow}>
@@ -338,14 +397,14 @@ export default function ProfileEditScreen({
                   style={[
                     styles.modeChip,
                     {
-                      backgroundColor: active ? palette.accentSoft : palette.surface,
-                      borderColor: active ? palette.accent : palette.border,
+                      backgroundColor: active ? palette.amberSoft : palette.surface,
+                      borderColor: active ? palette.amber : palette.border,
                     },
                   ]}
                 >
                   <Text
                     style={{
-                      color: active ? palette.accent : palette.text,
+                      color: active ? palette.amber : palette.text,
                       fontSize: fs(11.5),
                       fontWeight: '800',
                     }}
@@ -359,26 +418,26 @@ export default function ProfileEditScreen({
           </View>
         </View>
 
-        {/* Logo & Personal Photo */}
+        {/* Cover & Profile Photo */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.mediaTitle}
           </Text>
           <View style={styles.mediaRow}>
             <View style={styles.mediaBox}>
-              {business.logoUrl ? (
-                <Image source={{ uri: business.logoUrl }} style={styles.thumb} />
+              {business.coverImageUrl ? (
+                <Image source={{ uri: business.coverImageUrl }} style={styles.thumb} />
               ) : (
                 <View style={[styles.thumbPlaceholder, { backgroundColor: palette.surface }]}>
-                  <Text style={{ color: palette.subtext, fontSize: fs(11) }}>Logo</Text>
+                  <Text style={{ color: palette.subtext, fontSize: fs(11) }}>Cover</Text>
                 </View>
               )}
               <TouchableOpacity
-                onPress={() => pickImageFor('logo')}
-                style={[styles.smallBtn, { borderColor: palette.border, backgroundColor: palette.surface }]}
+                onPress={() => pickImageFor('cover')}
+                style={[styles.smallBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
               >
-                <Text style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '700' }}>
-                  {strings.pickLogo}
+                <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '700' }}>
+                  {strings.pickCover}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -393,9 +452,9 @@ export default function ProfileEditScreen({
               )}
               <TouchableOpacity
                 onPress={() => pickImageFor('photo')}
-                style={[styles.smallBtn, { borderColor: palette.border, backgroundColor: palette.surface }]}
+                style={[styles.smallBtn, { borderColor: palette.teal, backgroundColor: palette.tealSoft }]}
               >
-                <Text style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '700' }}>
+                <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '700' }}>
                   {strings.pickPhoto}
                 </Text>
               </TouchableOpacity>
@@ -411,14 +470,14 @@ export default function ProfileEditScreen({
               onValueChange={(val) =>
                 setPersonal((prev) => ({ ...prev, showPersonalPhoto: val }))
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{ false: palette.border, true: palette.teal }}
             />
           </View>
         </View>
 
         {/* Personal Details */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.personalTitle}
           </Text>
           <Text style={[styles.label, { color: palette.subtext, fontSize: fs(11.5) }]}>
@@ -443,7 +502,7 @@ export default function ProfileEditScreen({
 
         {/* Business Details + SETU AI */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.businessTitle}
           </Text>
 
@@ -491,17 +550,17 @@ export default function ProfileEditScreen({
           <View style={styles.aiRow}>
             <TouchableOpacity
               onPress={() => handleAiAction('draft')}
-              style={[styles.aiBtn, { borderColor: palette.accent }]}
+              style={[styles.aiBtn, { borderColor: palette.teal, backgroundColor: palette.tealSoft }]}
             >
-              <Text style={{ color: palette.accent, fontSize: fs(11.5), fontWeight: '800' }}>
+              <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
                 {`🤖 ${strings.aiDraftBtn}`}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleAiAction('polish')}
-              style={[styles.aiBtn, { borderColor: palette.accent }]}
+              style={[styles.aiBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
             >
-              <Text style={{ color: palette.accent, fontSize: fs(11.5), fontWeight: '800' }}>
+              <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
                 {`✨ ${strings.aiPolishBtn}`}
               </Text>
             </TouchableOpacity>
@@ -511,10 +570,10 @@ export default function ProfileEditScreen({
             <View
               style={[
                 styles.aiBox,
-                { backgroundColor: palette.surface, borderColor: palette.accent },
+                { backgroundColor: palette.surface, borderColor: palette.amber },
               ]}
             >
-              <Text style={{ color: palette.accent, fontSize: fs(11.5), fontWeight: '800' }}>
+              <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
                 {strings.aiReadyLabel}
               </Text>
               <Text style={{ color: palette.text, fontSize: fs(12), marginTop: 4 }}>
@@ -525,7 +584,7 @@ export default function ProfileEditScreen({
                   setBusiness((b) => ({ ...b, description: aiDraft }));
                   setAiDraft('');
                 }}
-                style={[styles.applyBtn, { backgroundColor: palette.accent }]}
+                style={[styles.applyBtn, { backgroundColor: palette.teal }]}
               >
                 <Text style={{ color: '#061318', fontSize: fs(11.5), fontWeight: '900' }}>
                   {strings.applyBtn}
@@ -567,9 +626,9 @@ export default function ProfileEditScreen({
           />
         </View>
 
-        {/* Products Quick Manager */}
+        {/* Products Quick Manager + Product Image Picker */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.productsTitle}
           </Text>
           <View style={styles.twoCol}>
@@ -588,45 +647,85 @@ export default function ProfileEditScreen({
               style={[...inputStyle, { flex: 1 }]}
             />
           </View>
+
+          <View style={styles.prodImgPickerRow}>
+            {newProdImageUrl ? (
+              <Image source={{ uri: newProdImageUrl }} style={styles.prodThumb} />
+            ) : (
+              <View style={[styles.prodThumbEmpty, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+                <Text style={{ color: palette.subtext, fontSize: fs(10) }}>Img</Text>
+              </View>
+            )}
+            <TouchableOpacity
+              onPress={() => pickImageFor('new_product')}
+              style={[styles.smallBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
+            >
+              <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
+                {newProdImageUrl ? strings.changeProdImg : strings.pickProdImg}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <TouchableOpacity
             onPress={handleAddProduct}
-            style={[styles.addBtn, { backgroundColor: palette.accent }]}
+            style={[styles.addBtn, { backgroundColor: palette.teal }]}
           >
             <Text style={{ color: '#061318', fontSize: fs(12), fontWeight: '900' }}>
               {strings.addProductBtn}
             </Text>
           </TouchableOpacity>
 
-          {products.map((p, i) => (
-            <View
-              key={p.id || `p_${i}`}
-              style={[
-                styles.prodRow,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '700' }}>
-                  {p.productName || p.name}
-                </Text>
-                {p.minimumOrderQuantity ? (
-                  <Text style={{ color: palette.subtext, fontSize: fs(11) }}>
-                    {`MOQ: ${p.minimumOrderQuantity}`}
+          {products.map((p, i) => {
+            const pImg = p.imageUrl || (Array.isArray(p.images) && p.images[0]) || null;
+            return (
+              <View
+                key={p.id || `p_${i}`}
+                style={[
+                  styles.prodRow,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                {pImg ? (
+                  <Image source={{ uri: pImg }} style={styles.prodThumb} />
+                ) : (
+                  <View style={[styles.prodThumbEmpty, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                    <Text style={{ color: palette.subtext, fontSize: fs(10) }}>Img</Text>
+                  </View>
+                )}
+
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '700' }}>
+                    {p.productName || p.name}
                   </Text>
-                ) : null}
+                  {p.minimumOrderQuantity ? (
+                    <Text style={{ color: palette.subtext, fontSize: fs(11) }}>
+                      {`MOQ: ${p.minimumOrderQuantity}`}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <TouchableOpacity
+                  onPress={() => handlePickProductImage(p.id)}
+                  style={{ marginRight: 8 }}
+                >
+                  <Text style={{ color: palette.amber, fontSize: fs(11), fontWeight: '800' }}>
+                    {strings.changeProdImg}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity onPress={() => handleRemoveProduct(p.id)}>
+                  <Text style={{ color: '#F87171', fontSize: fs(11.5), fontWeight: '800' }}>
+                    {strings.removeBtn}
+                  </Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity onPress={() => handleRemoveProduct(p.id)}>
-                <Text style={{ color: '#F87171', fontSize: fs(11.5), fontWeight: '800' }}>
-                  {strings.removeBtn}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         {/* Storefront & Privacy */}
         <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-          <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(14) }]}>
+          <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(14) }]}>
             {strings.storefrontTitle}
           </Text>
 
@@ -648,7 +747,7 @@ export default function ProfileEditScreen({
               onValueChange={(val) =>
                 setStorefront((s) => ({ ...s, showProductPrices: val }))
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{ false: palette.border, true: palette.teal }}
             />
           </View>
 
@@ -661,7 +760,7 @@ export default function ProfileEditScreen({
               onValueChange={(val) =>
                 setStorefront((s) => ({ ...s, showContactDetails: val }))
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{ false: palette.border, true: palette.teal }}
             />
           </View>
 
@@ -677,7 +776,7 @@ export default function ProfileEditScreen({
                   businessEmail: val ? 'public' : 'private',
                 }))
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{ false: palette.border, true: palette.teal }}
             />
           </View>
 
@@ -693,7 +792,7 @@ export default function ProfileEditScreen({
                   businessPhone: val ? 'public' : 'private',
                 }))
               }
-              trackColor={{ false: palette.border, true: palette.accent }}
+              trackColor={{ false: palette.border, true: palette.teal }}
             />
           </View>
         </View>
@@ -844,6 +943,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  prodImgPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 2,
+  },
+  prodThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+  },
+  prodThumbEmpty: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   addBtn: {
     paddingVertical: 9,
     borderRadius: 10,
@@ -854,9 +972,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 10,
+    padding: 9,
     borderRadius: 10,
     borderWidth: 1,
     marginTop: 4,
+    gap: 8,
   },
 });
