@@ -16,29 +16,49 @@ import {
   Platform,
 } from 'react-native';
 
-function safeRequire(paths = []) {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod) return mod;
-    } catch (_e) {}
-  }
-  return null;
+let ImagePicker = null;
+try {
+  ImagePicker = require('expo-image-picker');
+} catch (_e) {
+  ImagePicker = null;
 }
 
-const ImagePicker = safeRequire(['expo-image-picker']);
-const DocumentPicker = safeRequire(['expo-document-picker']);
+let DocumentPicker = null;
+try {
+  DocumentPicker = require('expo-document-picker');
+} catch (_e) {
+  DocumentPicker = null;
+}
 
-let VoiceModule = safeRequire(['@react-native-voice/voice']);
-if (VoiceModule?.default) VoiceModule = VoiceModule.default;
+let VoiceModule = null;
+try {
+  VoiceModule = require('@react-native-voice/voice');
+  if (VoiceModule?.default) VoiceModule = VoiceModule.default;
+} catch (_e) {
+  VoiceModule = null;
+}
 
-const ExpoSpeechRecognition = safeRequire(['expo-speech-recognition']);
+let ExpoSpeechRecognition = null;
+try {
+  ExpoSpeechRecognition = require('expo-speech-recognition');
+} catch (_e) {
+  ExpoSpeechRecognition = null;
+}
 
-const ThemeMod = safeRequire([
-  '../src/theme/tradeSetuuTheme',
-  '../../src/src/theme/tradeSetuuTheme',
-  '../theme/tradeSetuuTheme',
-]);
+let ThemeMod = null;
+try {
+  ThemeMod = require('../src/theme/tradeSetuuTheme');
+} catch (_e1) {
+  try {
+    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
+  } catch (_e2) {
+    try {
+      ThemeMod = require('../theme/tradeSetuuTheme');
+    } catch (_e3) {
+      ThemeMod = null;
+    }
+  }
+}
 
 const POST_TYPE_OPTIONS = [
   { key: 'Sell Offer', labels: { English: 'Sell Offer', हिन्दी: 'बिक्री ऑफ़र' } },
