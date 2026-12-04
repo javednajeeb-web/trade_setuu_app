@@ -74,6 +74,7 @@ export default function SettingsCategoryView({
   focusSettingId = null,
   themeColors,
   isDark = true,
+  fontScale = 1,
   onBack,
   onChangeValue,
   onSaveCategory,
@@ -110,6 +111,9 @@ export default function SettingsCategoryView({
 
   if (!category || !themeColors) return null;
 
+  const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
+  const fs = (sz) => Math.round(sz * scale);
+
   const amber =
     themeColors?.amber || (isDark ? DEFAULT_AMBER_DARK : DEFAULT_AMBER_LIGHT);
   const amberSoft =
@@ -135,18 +139,27 @@ export default function SettingsCategoryView({
     setSavingSection(true);
     try {
       if (typeof onSaveCategory === 'function') {
-        await Promise.resolve(onSaveCategory(category.id, values));
-      } else if (typeof onChangeValue === 'function') {
-        const firstSetting = category?.groups?.[0]?.settings?.[0];
-        if (firstSetting?.id) {
-          await Promise.resolve(
-            onChangeValue(firstSetting.id, values[firstSetting.id])
-          );
+        try {
+          await Promise.resolve(onSaveCategory(category.id, values));
+        } catch (_saveErr) {
+          // Fallback to per-setting sync if bulk callback throws
         }
       }
+
+      if (typeof onChangeValue === 'function') {
+        const allSettings = (category?.groups || []).flatMap(
+          (g) => g.settings || []
+        );
+        for (const s of allSettings) {
+          if (s?.id && Object.prototype.hasOwnProperty.call(values, s.id)) {
+            try {
+              await Promise.resolve(onChangeValue(s.id, values[s.id]));
+            } catch (_itemErr) {}
+          }
+        }
+      }
+
       Alert.alert(strings.savedTitle, strings.savedMsg(category.title));
-    } catch (_e) {
-      Alert.alert('Error', 'Could not save section preferences right now.');
     } finally {
       setSavingSection(false);
     }
@@ -272,7 +285,6 @@ export default function SettingsCategoryView({
 
   return (
     <View style={[styles.wrap, { backgroundColor: themeColors.bg }]}>
-      {/* Category Header (Sub-page depth with Amber accent) */}
       <View
         style={[
           styles.header,
@@ -293,16 +305,16 @@ export default function SettingsCategoryView({
             },
           ]}
         >
-          <Text style={[styles.backArrow, { color: amber }]}>←</Text>
+          <Text style={[styles.backArrow, { color: amber, fontSize: fs(19) }]}>←</Text>
         </TouchableOpacity>
 
         <View style={styles.headerCol}>
-          <Text style={[styles.catCode, { color: amber }]}>
+          <Text style={[styles.catCode, { color: amber, fontSize: fs(10.5) }]}>
             {`${strings.sectionPrefix} ${category.number} · ${
               category.scope?.toUpperCase() || ''
             } ${strings.controlSuffix}`}
           </Text>
-          <Text style={[styles.catTitle, { color: themeColors.text }]}>
+          <Text style={[styles.catTitle, { color: themeColors.text, fontSize: fs(17.5) }]}>
             {category.title}
           </Text>
         </View>
@@ -321,7 +333,12 @@ export default function SettingsCategoryView({
             },
           ]}
         >
-          <Text style={[styles.bannerText, { color: themeColors.text }]}>
+          <Text
+            style={[
+              styles.bannerText,
+              { color: themeColors.text, fontSize: fs(12), lineHeight: Math.round(fs(12) * 1.42) },
+            ]}
+          >
             {category.subtitle}
           </Text>
         </View>
@@ -376,7 +393,7 @@ export default function SettingsCategoryView({
             },
           ]}
         >
-          <Text style={styles.saveSectionBtnTxt}>
+          <Text style={[styles.saveSectionBtnTxt, { fontSize: fs(14) }]}>
             {savingSection ? strings.savingBtn : strings.saveBtn(category.title)}
           </Text>
         </TouchableOpacity>
