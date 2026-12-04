@@ -14,19 +14,75 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
-import * as ThemeMod from '../src/theme/tradeSetuuTheme';
-import {
-  SETTINGS_CATEGORIES,
-  SETTING_CONTROL_TYPE,
-  buildDefaultSettingsMap,
-  searchSettingsCatalog,
-} from '../src/features/settingsSchema';
-import {
-  loadSettingsSafe,
-  saveSettingsSafe,
-  resetSettingsSafe,
-} from '../src/features/settingsStorage';
-import SettingsCategoryView from '../src/features/SettingsCategoryView';
+
+function safeRequire(paths = []) {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod) return mod;
+    } catch (_e) {}
+  }
+  return null;
+}
+
+const ThemeMod =
+  safeRequire(['../src/theme/tradeSetuuTheme', '../../src/theme/tradeSetuuTheme']) || {};
+
+const SchemaMod =
+  safeRequire([
+    '../src/features/settingsSchema',
+    '../../src/features/settingsSchema',
+  ]) || {};
+
+const StorageMod =
+  safeRequire([
+    '../src/features/settingsStorage',
+    '../../src/features/settingsStorage',
+  ]) || {};
+
+const CategoryViewMod =
+  safeRequire([
+    '../src/features/settings/SettingsCategoryView',
+    '../src/features/SettingsCategoryView',
+    '../../src/features/settings/SettingsCategoryView',
+  ]) || {};
+
+const SettingsCategoryView = CategoryViewMod?.default || CategoryViewMod || null;
+
+const SETTINGS_CATEGORIES = Array.isArray(SchemaMod?.SETTINGS_CATEGORIES)
+  ? SchemaMod.SETTINGS_CATEGORIES
+  : [];
+
+const SETTING_CONTROL_TYPE = SchemaMod?.SETTING_CONTROL_TYPE || {
+  SWITCH: 'switch',
+  SELECT: 'select',
+  ACTION: 'action',
+};
+
+const buildDefaultSettingsMap =
+  typeof SchemaMod?.buildDefaultSettingsMap === 'function'
+    ? SchemaMod.buildDefaultSettingsMap
+    : () => ({});
+
+const searchSettingsCatalog =
+  typeof SchemaMod?.searchSettingsCatalog === 'function'
+    ? SchemaMod.searchSettingsCatalog
+    : () => [];
+
+const loadSettingsSafe =
+  typeof StorageMod?.loadSettingsSafe === 'function'
+    ? StorageMod.loadSettingsSafe
+    : async () => ({ values: {} });
+
+const saveSettingsSafe =
+  typeof StorageMod?.saveSettingsSafe === 'function'
+    ? StorageMod.saveSettingsSafe
+    : async (vals) => ({ values: vals });
+
+const resetSettingsSafe =
+  typeof StorageMod?.resetSettingsSafe === 'function'
+    ? StorageMod.resetSettingsSafe
+    : async () => ({ values: buildDefaultSettingsMap() });
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -181,6 +237,7 @@ function resolveColors(effectiveIsDark) {
 export default function SettingsScreen({
   isDark = true,
   themeMode = 'System',
+  fontScale = 1,
   onChangeThemeMode,
   onClose,
   onOpenAiCopilot,
@@ -206,9 +263,12 @@ export default function SettingsScreen({
   const onSettingsUpdatedRef = useRef(onSettingsUpdated);
   onSettingsUpdatedRef.current = onSettingsUpdated;
 
+  const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
+  const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
+
   useEffect(() => {
     let mounted = true;
-    loadSettingsSafe()
+    Promise.resolve(loadSettingsSafe())
       .then((res) => {
         if (!mounted || !res?.values) return;
         const defaults = buildDefaultSettingsMap();
@@ -272,17 +332,24 @@ export default function SettingsScreen({
         ? latestSectionValues
         : {}),
     };
-    const res = await Promise.resolve(saveSettingsSafe(merged));
-    const clean = {
-      ...merged,
-      ...(res?.values || {}),
-    };
-    valuesRef.current = clean;
-    setValues(clean);
-    onSettingsUpdatedRef.current?.(clean);
+    valuesRef.current = merged;
+    setValues(merged);
+    onSettingsUpdatedRef.current?.(merged);
 
-    if (clean.themeMode && typeof onChangeThemeModeRef.current === 'function') {
-      onChangeThemeModeRef.current(clean.themeMode);
+    if (merged.themeMode && typeof onChangeThemeModeRef.current === 'function') {
+      onChangeThemeModeRef.current(merged.themeMode);
+    }
+
+    try {
+      const res = await Promise.resolve(saveSettingsSafe(merged));
+      if (res?.values && typeof res.values === 'object') {
+        const clean = { ...merged, ...res.values };
+        valuesRef.current = clean;
+        setValues(clean);
+        onSettingsUpdatedRef.current?.(clean);
+      }
+    } catch (_err) {
+      // Keep in-memory & parent state updated even if local storage write throws
     }
   }, []);
 
@@ -340,7 +407,7 @@ export default function SettingsScreen({
     ]);
   };
 
-  if (selectedCategory) {
+  if (selectedCategory && SettingsCategoryView) {
     return (
       <SafeAreaView
         style={[
@@ -354,6 +421,7 @@ export default function SettingsScreen({
           focusSettingId={focusSettingId}
           themeColors={C}
           isDark={effectiveIsDark}
+          fontScale={scale}
           onBack={() => {
             setActiveCategoryId(null);
             setFocusSettingId(null);
@@ -390,13 +458,13 @@ export default function SettingsScreen({
             { backgroundColor: C.card, borderColor: C.border },
           ]}
         >
-          <Text style={[styles.backArrow, { color: C.accent }]}>←</Text>
+          <Text style={[styles.backArrow, { color: C.accent, fontSize: fs(19) }]}>←</Text>
         </TouchableOpacity>
         <View style={styles.headerTitleCol}>
-          <Text style={[styles.headerTitle, { color: C.text }]}>
+          <Text style={[styles.headerTitle, { color: C.text, fontSize: fs(18) }]}>
             {strings.settingsTitle}
           </Text>
-          <Text style={[styles.headerSub, { color: C.subtext }]}>
+          <Text style={[styles.headerSub, { color: C.subtext, fontSize: fs(12) }]}>
             {strings.settingsSub}
           </Text>
         </View>
@@ -415,10 +483,15 @@ export default function SettingsScreen({
         >
           <View style={styles.overviewTop}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.overviewTag, { color: C.accent }]}>
+              <Text style={[styles.overviewTag, { color: C.accent, fontSize: fs(10) }]}>
                 {strings.centerTag}
               </Text>
-              <Text style={[styles.overviewTitle, { color: C.text }]}>
+              <Text
+                style={[
+                  styles.overviewTitle,
+                  { color: C.text, fontSize: fs(15), lineHeight: Math.round(fs(15) * 1.33) },
+                ]}
+              >
                 {strings.overviewTitle}
               </Text>
             </View>
@@ -428,13 +501,13 @@ export default function SettingsScreen({
                 { backgroundColor: C.accentSoft, borderColor: C.accent },
               ]}
             >
-              <Text style={[styles.roleBadgeTxt, { color: C.accent }]}>
+              <Text style={[styles.roleBadgeTxt, { color: C.accent, fontSize: fs(10.5) }]}>
                 {values.tradeDirection || 'Both (Buy & Sell)'}
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.overviewMeta, { color: C.subtext }]}>
+          <Text style={[styles.overviewMeta, { color: C.subtext, fontSize: fs(11.5) }]}>
             {strings.metaLine({
               theme: activeMode,
               lang: currentLang,
@@ -449,17 +522,17 @@ export default function SettingsScreen({
             { backgroundColor: C.card, borderColor: C.border },
           ]}
         >
-          <Text style={[styles.searchIcon, { color: C.subtext }]}>⌕</Text>
+          <Text style={[styles.searchIcon, { color: C.subtext, fontSize: fs(17) }]}>⌕</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder={strings.searchPlaceholder}
             placeholderTextColor={C.subtext}
-            style={[styles.searchInput, { color: C.text }]}
+            style={[styles.searchInput, { color: C.text, fontSize: fs(13) }]}
           />
           {searchQuery.length > 0 ? (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={[styles.clearSearchTxt, { color: C.accent }]}>
+              <Text style={[styles.clearSearchTxt, { color: C.accent, fontSize: fs(12) }]}>
                 {strings.clear}
               </Text>
             </TouchableOpacity>
@@ -468,7 +541,7 @@ export default function SettingsScreen({
 
         {searchQuery.trim().length > 0 ? (
           <View style={{ marginTop: 12 }}>
-            <Text style={[styles.sectionLabel, { color: C.accent }]}>
+            <Text style={[styles.sectionLabel, { color: C.accent, fontSize: fs(11.5) }]}>
               {`${strings.searchMatchesPrefix} (${searchResults.length})`}
             </Text>
             <View
@@ -479,7 +552,7 @@ export default function SettingsScreen({
             >
               {searchResults.length === 0 ? (
                 <View style={styles.emptySearch}>
-                  <Text style={[styles.emptySearchTxt, { color: C.subtext }]}>
+                  <Text style={[styles.emptySearchTxt, { color: C.subtext, fontSize: fs(12.5) }]}>
                     {`${strings.noMatchPrefix} "${searchQuery}".`}
                   </Text>
                 </View>
@@ -506,22 +579,22 @@ export default function SettingsScreen({
                       ]}
                     >
                       <View style={{ flex: 1, paddingRight: 10 }}>
-                        <Text style={[styles.catRefTxt, { color: C.accent }]}>
+                        <Text style={[styles.catRefTxt, { color: C.accent, fontSize: fs(10) }]}>
                           {item.categoryNumber} · {item.categoryTitle}
                         </Text>
-                        <Text style={[styles.resultTitle, { color: C.text }]}>
+                        <Text style={[styles.resultTitle, { color: C.text, fontSize: fs(13.5) }]}>
                           {item.title}
                         </Text>
                         {item.subtitle ? (
                           <Text
-                            style={[styles.resultSub, { color: C.subtext }]}
+                            style={[styles.resultSub, { color: C.subtext, fontSize: fs(11.5) }]}
                             numberOfLines={1}
                           >
                             {item.subtitle}
                           </Text>
                         ) : null}
                       </View>
-                      <Text style={[styles.resultVal, { color: C.accent }]}>
+                      <Text style={[styles.resultVal, { color: C.accent, fontSize: fs(12) }]}>
                         {String(val)} ›
                       </Text>
                     </TouchableOpacity>
@@ -532,7 +605,7 @@ export default function SettingsScreen({
           </View>
         ) : null}
 
-        <Text style={[styles.sectionLabel, { color: C.accent, marginTop: 16 }]}>
+        <Text style={[styles.sectionLabel, { color: C.accent, marginTop: 16, fontSize: fs(11.5) }]}>
           {strings.sectionsHeading}
         </Text>
 
@@ -566,18 +639,25 @@ export default function SettingsScreen({
                     { backgroundColor: C.pillBg, borderColor: C.border },
                   ]}
                 >
-                  <Text style={[styles.numTxt, { color: C.accent }]}>{cat.number}</Text>
+                  <Text style={[styles.numTxt, { color: C.accent, fontSize: fs(12) }]}>
+                    {cat.number}
+                  </Text>
                 </View>
 
                 <View style={styles.catTextCol}>
                   <View style={styles.catTitleRow}>
-                    <Text style={[styles.catTitle, { color: C.text }]}>{cat.title}</Text>
-                    <Text style={[styles.scopeTag, { color: C.subtext }]}>
+                    <Text style={[styles.catTitle, { color: C.text, fontSize: fs(14) }]}>
+                      {cat.title}
+                    </Text>
+                    <Text style={[styles.scopeTag, { color: C.subtext, fontSize: fs(10.5) }]}>
                       {cat.scope}
                     </Text>
                   </View>
                   <Text
-                    style={[styles.catSub, { color: C.subtext }]}
+                    style={[
+                      styles.catSub,
+                      { color: C.subtext, fontSize: fs(11.5), lineHeight: Math.round(fs(11.5) * 1.38) },
+                    ]}
                     numberOfLines={2}
                   >
                     {cat.subtitle}
@@ -585,10 +665,10 @@ export default function SettingsScreen({
                 </View>
 
                 <View style={styles.catRightCol}>
-                  <Text style={[styles.countTxt, { color: C.subtext }]}>
+                  <Text style={[styles.countTxt, { color: C.subtext, fontSize: fs(11) }]}>
                     {totalItems}
                   </Text>
-                  <Text style={[styles.chevron, { color: C.subtext }]}>›</Text>
+                  <Text style={[styles.chevron, { color: C.subtext, fontSize: fs(20) }]}>›</Text>
                 </View>
               </TouchableOpacity>
             );
@@ -603,7 +683,7 @@ export default function SettingsScreen({
             { backgroundColor: C.card, borderColor: C.border },
           ]}
         >
-          <Text style={[styles.signOutTxt, { color: C.danger }]}>
+          <Text style={[styles.signOutTxt, { color: C.danger, fontSize: fs(14.5) }]}>
             {strings.signOut}
           </Text>
         </TouchableOpacity>
