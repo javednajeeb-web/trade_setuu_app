@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -25,7 +25,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'PI, LOI, PO, CI & PL drafts with separate document fields',
     category: 'Documentation',
     badge: 'READY',
-    accent: '#2DD4BF',
+    accentKind: 'teal',
     actionType: 'DOC_FORGE',
   },
   {
@@ -35,7 +35,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Export Shipping Bill & Import BOE clearance brief with attached docs',
     category: 'Compliance',
     badge: 'NEW',
-    accent: '#F3D27A',
+    accentKind: 'gold',
     actionType: 'CHA_CUSTOMS',
   },
   {
@@ -45,7 +45,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Packing credit & post-shipment finance brief',
     category: 'Trade Finance',
     badge: 'NEW',
-    accent: '#2DD4BF',
+    accentKind: 'teal',
     actionType: 'PRE_POST_CREDIT',
   },
   {
@@ -55,7 +55,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Buyer limit & policy/claim brief • Coming Soon live sync',
     category: 'Credit Risk',
     badge: 'BETA',
-    accent: '#F3D27A',
+    accentKind: 'gold',
     actionType: 'ECG_CREDIT_COVER',
   },
   {
@@ -65,7 +65,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Cargo cover & claim brief • Coming Soon live policy',
     category: 'Cargo Insurance',
     badge: 'BETA',
-    accent: '#2DD4BF',
+    accentKind: 'teal',
     actionType: 'MARINE_INSURANCE',
   },
   {
@@ -75,7 +75,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'LC, BG/SBLC, buyer/supply credit & partner brief',
     category: 'Trade Finance',
     badge: 'BETA',
-    accent: '#2DD4BF',
+    accentKind: 'teal',
     actionType: 'TRADE_FINANCE_DESK',
   },
   {
@@ -85,7 +85,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Protected deal workspace',
     category: 'Deal Room',
     badge: 'SOON',
-    accent: '#F3D27A',
+    accentKind: 'gold',
     actionType: 'BLIND_DEAL_ROOM',
     enabled: true,
   },
@@ -96,7 +96,7 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Setu CalcPro Suite • 7×3 (21 Tools)',
     category: 'Calculators',
     badge: 'NEW',
-    accent: '#2DD4BF',
+    accentKind: 'teal',
     actionType: 'SETU_CALCPRO_SUITE',
   },
   {
@@ -106,13 +106,86 @@ const ACTIVE_HUB_TILES = [
     subtitle: 'Global lab testing, inspection & sample express',
     category: 'Quality & Labs',
     badge: 'BETA',
-    accent: '#38BDF8',
+    accentKind: 'teal',
     actionType: 'SETU_VERIFY',
   },
 ];
 
-export default function ServiceHubScreen({ onOpenService }) {
+const HUB_STRINGS = {
+  English: {
+    kicker: 'TRADE SETUU ECOSYSTEM',
+    titlePrefix: 'Service ',
+    titleAccent: 'Hub',
+    subtitle: 'Modular service screens — building tiles step by step',
+    showingPrefix: 'Showing',
+    showingSuffix: 'prepared service tiles',
+    openLabel: 'Open →',
+  },
+  हिन्दी: {
+    kicker: 'TRADE SETUU इकोसिस्टम',
+    titlePrefix: 'सर्विस ',
+    titleAccent: 'हब',
+    subtitle: 'मॉड्यूलर सर्विस स्क्रीन्स — चरणबद्ध ट्रेड टूल्स',
+    showingPrefix: 'दिखाए जा रहे हैं',
+    showingSuffix: 'तैयार सर्विस टाइल्स',
+    openLabel: 'खोलें →',
+  },
+};
+
+function getHubStrings(appLanguage) {
+  return HUB_STRINGS[appLanguage] || HUB_STRINGS.English;
+}
+
+export default function ServiceHubScreen({
+  onOpenService,
+  isDark = true,
+  theme,
+  appLanguage = 'English',
+  fontScale = 1,
+}) {
   const [openScreenKey, setOpenScreenKey] = useState(null);
+
+  const effectiveDark =
+    typeof isDark === 'boolean' ? isDark : theme !== 'light';
+
+  const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
+  const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
+
+  const strings = useMemo(() => getHubStrings(appLanguage), [appLanguage]);
+
+  const palette = useMemo(
+    () =>
+      effectiveDark
+        ? {
+            bg: '#0C141D',
+            card: '#151F29',
+            borderTeal: 'rgba(26, 179, 166, 0.32)',
+            borderGold: 'rgba(201, 184, 154, 0.32)',
+            teal: '#1AB3A6',
+            tealSoft: 'rgba(26, 179, 166, 0.16)',
+            gold: '#C9B89A',
+            goldSoft: 'rgba(201, 184, 154, 0.16)',
+            text: '#E7EDF2',
+            subtext: '#9AA8B6',
+            muted: '#6F8092',
+            divider: 'rgba(154, 168, 182, 0.14)',
+          }
+        : {
+            bg: '#E4E8EC',
+            card: '#F2F4F7',
+            borderTeal: 'rgba(15, 138, 128, 0.34)',
+            borderGold: 'rgba(156, 133, 92, 0.36)',
+            teal: '#0F8A80',
+            tealSoft: 'rgba(15, 138, 128, 0.14)',
+            gold: '#9C855C',
+            goldSoft: 'rgba(156, 133, 92, 0.14)',
+            text: '#1F2933',
+            subtext: '#52606D',
+            muted: '#64748B',
+            divider: 'rgba(82, 96, 109, 0.16)',
+          },
+    [effectiveDark]
+  );
 
   const handleTilePress = (tile) => {
     if (!tile || !tile.actionType) return;
@@ -151,34 +224,49 @@ export default function ServiceHubScreen({ onOpenService }) {
   }
 
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="#050811" />
+    <View style={[styles.root, { backgroundColor: palette.bg }]}>
+      <StatusBar
+        barStyle={effectiveDark ? 'light-content' : 'dark-content'}
+        backgroundColor={palette.bg}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.kicker}>TRADE SETUU ECOSYSTEM</Text>
+          <Text style={[styles.kicker, { color: palette.gold, fontSize: fs(11) }]}>
+            {strings.kicker}
+          </Text>
           <View style={styles.titleRow}>
-            <Text style={styles.titleMain}>Service </Text>
-            <Text style={styles.titleGold}>Hub</Text>
+            <Text style={[styles.titleMain, { color: palette.text, fontSize: fs(28) }]}>
+              {strings.titlePrefix}
+            </Text>
+            <Text style={[styles.titleAccent, { color: palette.teal, fontSize: fs(28) }]}>
+              {strings.titleAccent}
+            </Text>
           </View>
-          <Text style={styles.subtitle}>
-            Modular service screens — building tiles step by step
+          <Text style={[styles.subtitle, { color: palette.subtext, fontSize: fs(13) }]}>
+            {strings.subtitle}
           </Text>
         </View>
 
         <View style={styles.metaRow}>
-          <Text style={styles.metaText}>
-            Showing {ACTIVE_HUB_TILES.length} prepared service tiles
+          <Text style={[styles.metaText, { color: palette.muted, fontSize: fs(12) }]}>
+            {`${strings.showingPrefix} ${ACTIVE_HUB_TILES.length} ${strings.showingSuffix}`}
           </Text>
-          <Text style={styles.metaBrand}>Apex Sync</Text>
+          <Text style={[styles.metaBrand, { color: palette.gold, fontSize: fs(12) }]}>
+            Apex Sync
+          </Text>
         </View>
 
         <View style={styles.grid}>
           {ACTIVE_HUB_TILES.map((tile) => {
-            const isGold = tile.accent === '#F3D27A';
+            const isGold = tile.accentKind === 'gold';
+            const accentColor = isGold ? palette.gold : palette.teal;
+            const badgeBg = isGold ? palette.goldSoft : palette.tealSoft;
+            const borderColor = isGold ? palette.borderGold : palette.borderTeal;
+
             return (
               <TouchableOpacity
                 key={tile.id}
@@ -187,58 +275,50 @@ export default function ServiceHubScreen({ onOpenService }) {
                 style={[
                   styles.tileCard,
                   {
-                    borderColor: isGold
-                      ? 'rgba(243, 210, 122, 0.28)'
-                      : 'rgba(45, 212, 191, 0.24)',
+                    backgroundColor: palette.card,
+                    borderColor,
                   },
                 ]}
               >
                 <View style={styles.tileTopRow}>
-                  <Text
-                    style={[
-                      styles.tileCode,
-                      { color: isGold ? '#F3D27A' : '#2DD4BF' },
-                    ]}
-                  >
+                  <Text style={[styles.tileCode, { color: accentColor, fontSize: fs(12) }]}>
                     #{tile.code}
                   </Text>
-                  <View
-                    style={[
-                      styles.badge,
-                      {
-                        backgroundColor: isGold
-                          ? 'rgba(212, 175, 55, 0.16)'
-                          : 'rgba(45, 212, 191, 0.14)',
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.badgeText,
-                        { color: isGold ? '#F3D27A' : '#2DD4BF' },
-                      ]}
-                    >
+                  <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+                    <Text style={[styles.badgeText, { color: accentColor, fontSize: fs(10) }]}>
                       {tile.badge}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.tileTitle} numberOfLines={2}>
+                <Text
+                  style={[styles.tileTitle, { color: palette.text, fontSize: fs(15) }]}
+                  numberOfLines={2}
+                >
                   {tile.title}
                 </Text>
-                <Text style={styles.tileSubtitle} numberOfLines={3}>
+                <Text
+                  style={[
+                    styles.tileSubtitle,
+                    {
+                      color: palette.subtext,
+                      fontSize: fs(11.5),
+                      lineHeight: Math.round(fs(11.5) * 1.4),
+                    },
+                  ]}
+                  numberOfLines={3}
+                >
                   {tile.subtitle}
                 </Text>
 
-                <View style={styles.tileFooter}>
-                  <Text style={styles.tileCategory}>{tile.category}</Text>
+                <View style={[styles.tileFooter, { borderTopColor: palette.divider }]}>
                   <Text
-                    style={[
-                      styles.openArrow,
-                      { color: isGold ? '#F3D27A' : '#2DD4BF' },
-                    ]}
+                    style={[styles.tileCategory, { color: palette.muted, fontSize: fs(10.5) }]}
                   >
-                    Open →
+                    {tile.category}
+                  </Text>
+                  <Text style={[styles.openArrow, { color: accentColor, fontSize: fs(11.5) }]}>
+                    {strings.openLabel}
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -253,7 +333,6 @@ export default function ServiceHubScreen({ onOpenService }) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#050811',
   },
   scrollContent: {
     paddingTop: 18,
@@ -264,8 +343,6 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   kicker: {
-    color: '#D4AF37',
-    fontSize: 11,
     fontWeight: '700',
     letterSpacing: 1.5,
     marginBottom: 4,
@@ -275,18 +352,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   titleMain: {
-    color: '#F8FAFC',
-    fontSize: 28,
     fontWeight: '800',
   },
-  titleGold: {
-    color: '#F3D27A',
-    fontSize: 28,
+  titleAccent: {
     fontWeight: '900',
   },
   subtitle: {
-    color: '#94A3B8',
-    fontSize: 13,
     marginTop: 4,
   },
   metaRow: {
@@ -295,13 +366,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 12,
   },
-  metaText: {
-    color: '#64748B',
-    fontSize: 12,
-  },
+  metaText: {},
   metaBrand: {
-    color: '#D4AF37',
-    fontSize: 12,
     fontWeight: '700',
   },
   grid: {
@@ -311,7 +377,6 @@ const styles = StyleSheet.create({
   },
   tileCard: {
     width: '48.5%',
-    backgroundColor: '#0B1120',
     borderWidth: 1,
     borderRadius: 14,
     padding: 12,
@@ -326,7 +391,6 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   tileCode: {
-    fontSize: 12,
     fontWeight: '800',
   },
   badge: {
@@ -335,21 +399,14 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   badgeText: {
-    fontSize: 10,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   tileTitle: {
-    color: '#F8FAFC',
-    fontSize: 15,
     fontWeight: '800',
     marginBottom: 4,
   },
-  tileSubtitle: {
-    color: '#94A3B8',
-    fontSize: 11.5,
-    lineHeight: 16,
-  },
+  tileSubtitle: {},
   tileFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -357,15 +414,11 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(148, 163, 184, 0.12)',
   },
   tileCategory: {
-    color: '#64748B',
-    fontSize: 10.5,
     fontWeight: '600',
   },
   openArrow: {
-    fontSize: 11.5,
     fontWeight: '700',
   },
 });
