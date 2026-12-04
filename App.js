@@ -82,11 +82,11 @@ try {
 
 let ProfileBusinessScreen = null;
 try {
-  const m = require('./src/features/profile/screens/ProfileBusinessScreen');
+  const m = require('./src/src/features/profile/screens/ProfileBusinessScreen');
   ProfileBusinessScreen = m?.default || m || null;
 } catch (e1) {
   try {
-    const mAlt = require('./src/src/features/profile/screens/ProfileBusinessScreen');
+    const mAlt = require('./src/features/profile/screens/ProfileBusinessScreen');
     ProfileBusinessScreen = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileBusinessScreen not found yet', e2);
@@ -95,11 +95,11 @@ try {
 
 let ProfileEditScreen = null;
 try {
-  const m = require('./src/features/profile/screens/ProfileEditScreen');
+  const m = require('./src/src/features/profile/screens/ProfileEditScreen');
   ProfileEditScreen = m?.default || m || null;
 } catch (e1) {
   try {
-    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
+    const mAlt = require('./src/features/profile/screens/ProfileEditScreen');
     ProfileEditScreen = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
@@ -802,6 +802,7 @@ function TradeSetuuMainApp() {
 
   const [profileScreenOpen, setProfileScreenOpen] = useState(false);
   const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [profileSaved, setProfileSaved] = useState(false);
   const [profileRecord, setProfileRecord] = useState(() => ({
     personal: {
       fullName: 'Najeeb Javed',
@@ -942,6 +943,11 @@ function TradeSetuuMainApp() {
     [profileRecord, userName, userRole, userCompany, isPaid]
   );
 
+  const openDirectProfile = useCallback(() => {
+    setProfileEditOpen(false);
+    setProfileScreenOpen(true);
+  }, []);
+
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
     setProfileRecord(updatedProfile);
@@ -954,7 +960,9 @@ function TradeSetuuMainApp() {
     if (updatedProfile?.personal?.designation) {
       setUserRole(updatedProfile.personal.designation);
     }
+    setProfileSaved(true);
     setProfileEditOpen(false);
+    setProfileScreenOpen(true);
   }, []);
 
   useEffect(() => {
@@ -1153,6 +1161,7 @@ function TradeSetuuMainApp() {
       }
       if (profileEditOpen) {
         setProfileEditOpen(false);
+        setProfileScreenOpen(true);
         return true;
       }
       if (profileScreenOpen) {
@@ -1698,10 +1707,10 @@ function TradeSetuuMainApp() {
         </>
       )}
 
-      {/* Full-Screen Profile & Business Module */}
+      {/* Direct Profile & Business Screen (Opened first; never opens EditScreen automatically) */}
       {ProfileBusinessScreen ? (
         <Modal
-          visible={profileScreenOpen}
+          visible={profileScreenOpen && !profileEditOpen}
           animationType="slide"
           onRequestClose={() => setProfileScreenOpen(false)}
         >
@@ -1713,6 +1722,8 @@ function TradeSetuuMainApp() {
           >
             <ProfileBusinessScreen
               profile={syncedProfile}
+              isOwnProfile={true}
+              isSaved={profileSaved}
               isDark={isDark}
               appLanguage={appLanguage}
               fontScale={fontScale}
@@ -1730,12 +1741,15 @@ function TradeSetuuMainApp() {
         </Modal>
       ) : null}
 
-      {/* Separate Full-Screen Edit Profile */}
+      {/* Edit Profile Screen (Opened only when Edit is triggered from ProfileBusinessScreen) */}
       {ProfileEditScreen ? (
         <Modal
           visible={profileEditOpen}
           animationType="slide"
-          onRequestClose={() => setProfileEditOpen(false)}
+          onRequestClose={() => {
+            setProfileEditOpen(false);
+            setProfileScreenOpen(true);
+          }}
         >
           <ModuleErrorBoundary
             label="Edit Profile"
@@ -1748,7 +1762,10 @@ function TradeSetuuMainApp() {
               isDark={isDark}
               appLanguage={appLanguage}
               fontScale={fontScale}
-              onCancel={() => setProfileEditOpen(false)}
+              onCancel={() => {
+                setProfileEditOpen(false);
+                setProfileScreenOpen(true);
+              }}
               onSave={handleProfileSaved}
             />
           </ModuleErrorBoundary>
@@ -2246,7 +2263,7 @@ function TradeSetuuMainApp() {
             }}
             onOpenProfile={() => {
               if (ProfileBusinessScreen) {
-                setProfileScreenOpen(true);
+                openDirectProfile();
               } else {
                 setModal('dashboard');
               }
@@ -2265,7 +2282,7 @@ function TradeSetuuMainApp() {
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
                 if (ProfileBusinessScreen) {
-                  setProfileScreenOpen(true);
+                  openDirectProfile();
                 } else {
                   setModal('dashboard');
                 }
