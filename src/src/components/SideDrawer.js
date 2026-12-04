@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -12,10 +12,17 @@ import {
   Alert,
   Platform,
   Image,
+  Modal,
+  Share,
 } from 'react-native';
+import { PROFILE_IDENTITY_MODES } from '../features/profile/data/profileSchema';
+import {
+  VerificationInlineTicks,
+  deriveBadgeStates,
+} from '../features/profile/components/ProfileBadges';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
-const DRAWER_WIDTH = Math.round(SCREEN_WIDTH * 0.78);
+const DRAWER_WIDTH = Math.round(SCREEN_WIDTH * 0.8);
 
 let logoSource = null;
 try {
@@ -32,90 +39,19 @@ const DEFAULT_PROFILE = {
   initials: 'NJ',
   name: 'Najeeb Javed',
   company: 'UA EXIM Overseas',
+  slug: 'ua-exim-overseas',
   verified: true,
   walletBalance: '₹ 500.00',
-  tradeCredits: '1,250',
+  escrowStatus: 'No Active Hold',
   planName: 'Free',
   version: 'v1.0.0',
 };
 
-const MAIN_MENU_ITEMS = [
-  {
-    id: 'business_dashboard',
-    icon: '◔',
-    title: 'Business Dashboard',
-    subtitle: 'Your trade activity, leads, posts, insights',
-    highlighted: true,
-  },
-  {
-    id: 'my_posts',
-    icon: '◫',
-    title: 'My Posts & Listings',
-    subtitle: 'Manage buy/sell offers, requirements',
-  },
-  {
-    id: 'saved_shortlist',
-    icon: '⚑',
-    title: 'Saved & Shortlist',
-    subtitle: 'Saved buyers, sellers, products, posts',
-  },
-  {
-    id: 'trade_network',
-    icon: '◎',
-    title: 'Trade Network',
-    subtitle: 'Connections, followers, invitations',
-  },
-  {
-    id: 'smart_alerts',
-    icon: '🔔',
-    title: 'Smart Alerts & Subscriptions',
-    subtitle: 'Product, price, buyer, country & HSN alerts',
-  },
-  {
-    id: 'freight_logistics',
-    icon: '⇄',
-    title: 'Freight & Logistics Desk',
-    subtitle: 'Port stuffing, containers, bulk transport & lanes',
-  },
-  {
-    id: 'market_mandi_watch',
-    icon: '▥',
-    title: 'Market & Mandi Watch',
-    subtitle: 'Live prices, mandi updates, commodity trends',
-  },
-  {
-    id: 'trade_calculators',
-    icon: '⊞',
-    title: 'Trade Calculators',
-    subtitle: 'FOB, CIF, CBM, duty, landed cost & more',
-  },
-  {
-    id: 'document_center',
-    icon: '▤',
-    title: 'Document Center',
-    subtitle: 'Create & download trade documents (PI, CI, PL)',
-  },
-  {
-    id: 'compliance_iec',
-    icon: '◈',
-    title: 'IEC & Compliance Vault',
-    subtitle: 'Buyer verification, HS codes & export checklists',
-  },
-  {
-    id: 'setu_ai',
-    icon: '🤖',
-    title: 'SETU AI Assistant',
-    subtitle: 'Write, draft, analyze, translate & trade guidance',
-    badge: 'AI',
-  },
-];
-
-const SECONDARY_MENU_ITEMS = [
-  { id: 'subscription_plans', icon: '♛', title: 'Subscription & Plans' },
-  { id: 'rewards_earn', icon: '◉', title: 'Rewards & Earn' },
-  { id: 'settings', icon: '⚙', title: 'Settings' },
-  { id: 'help_support', icon: '🎧', title: 'Help & Support' },
-  { id: 'about_trade_setuu', icon: 'ⓘ', title: 'About Trade SETUU' },
+const QUICK_TOOLS_LIST = [
+  { id: 'incoterms_guide', title: 'Incoterms Quick Guide', desc: 'EXW, FOB, CIF, DDP आदि के नियम' },
+  { id: 'hs_code_finder', title: 'HS Code Finder', desc: 'संभावित HS Code खोजने में मदद (आधिकारिक पुष्टि आवश्यक)' },
+  { id: 'country_port_dir', title: 'Country & Port Directory', desc: 'देशों, प्रमुख ports और उनके codes की जानकारी' },
+  { id: 'trade_terms_dict', title: 'Trade Terms Dictionary', desc: 'MOQ, FCL, LCL, BL, LC, TT आदि के अर्थ' },
 ];
 
 export default function SideDrawer({
@@ -123,6 +59,7 @@ export default function SideDrawer({
   onClose,
   profile = null,
   onSelectItem,
+  onOpenProfile,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -130,8 +67,41 @@ export default function SideDrawer({
 }) {
   const slideAnim = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
   const backdropAnim = useRef(new Animated.Value(0)).current;
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [quickToolsExpanded, setQuickToolsExpanded] = useState(false);
 
-  const user = { ...DEFAULT_PROFILE, ...(profile || {}) };
+  const user = useMemo(() => {
+    const merged = { ...DEFAULT_PROFILE, ...(profile || {}) };
+    const rawSlug =
+      profile?.storefront?.slug ||
+      merged.slug ||
+      String(profile?.business?.companyName || merged.company || merged.name || 'user')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') ||
+      'user';
+    return { ...merged, slug: rawSlug };
+  }, [profile]);
+
+  const uniqueQrValue = `https://tradesetuu.com/store/${user.slug}`;
+
+  const mode = profile?.identityMode || PROFILE_IDENTITY_MODES.BOTH;
+  const displayName =
+    profile?.business?.companyName && mode === PROFILE_IDENTITY_MODES.BUSINESS
+      ? profile.business.companyName
+      : profile?.personal?.fullName || user.name;
+  const displayCompany = profile?.business?.companyName || user.company;
+
+  const { hasGoldRing } = useMemo(
+    () =>
+      deriveBadgeStates({
+        verification: profile?.verification || null,
+        subscription: profile?.subscription || null,
+        responsePerformance: profile?.responsePerformance || null,
+      }),
+    [profile]
+  );
 
   useEffect(() => {
     if (visible) {
@@ -150,17 +120,22 @@ export default function SideDrawer({
     } else {
       slideAnim.setValue(-DRAWER_WIDTH);
       backdropAnim.setValue(0);
+      setQrModalVisible(false);
     }
   }, [visible, slideAnim, backdropAnim]);
 
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose?.();
+      if (qrModalVisible) {
+        setQrModalVisible(false);
+        return true;
+      }
+      handleClose();
       return true;
     });
     return () => sub.remove();
-  }, [visible, onClose]);
+  }, [visible, qrModalVisible]);
 
   const handleClose = () => {
     Animated.parallel([
@@ -179,28 +154,43 @@ export default function SideDrawer({
     });
   };
 
-  const handleMenuPress = (item) => {
+  const handleMenuPress = (itemId, title, extraPayload = null) => {
     handleClose();
 
     setTimeout(() => {
-      if (item.id === 'settings' && typeof onOpenSettings === 'function') {
+      if (itemId === 'profile_business' && typeof onOpenProfile === 'function') {
+        onOpenProfile();
+        return;
+      }
+      if (itemId === 'settings' && typeof onOpenSettings === 'function') {
         onOpenSettings();
         return;
       }
-      if (item.id === 'smart_alerts' && typeof onOpenNotifications === 'function') {
+      if (itemId === 'smart_alerts' && typeof onOpenNotifications === 'function') {
         onOpenNotifications();
         return;
       }
-      if (item.id === 'setu_ai' && typeof onOpenAiCopilot === 'function') {
+      if (itemId === 'setu_ai' && typeof onOpenAiCopilot === 'function') {
         onOpenAiCopilot();
         return;
       }
       if (typeof onSelectItem === 'function') {
-        onSelectItem(item.id, item);
+        onSelectItem(itemId, { id: itemId, title, ...(extraPayload || {}) });
         return;
       }
-      Alert.alert(item.title, 'डमी सेक्शन — इसकी अलग फ़ाइल आगे जोड़ेंगे।');
+      Alert.alert(title, 'यह सेक्शन आगे जोड़ा जाएगा।');
     }, 160);
+  };
+
+  const handleShareQr = async () => {
+    try {
+      await Share.share({
+        message: `${displayCompany} — Trade SETUU Storefront / Profile: ${uniqueQrValue}`,
+        url: uniqueQrValue,
+      });
+    } catch (_e) {
+      // Ignore share cancellation
+    }
   };
 
   const handleLogoutPress = () => {
@@ -241,7 +231,7 @@ export default function SideDrawer({
         ]}
       >
         <SafeAreaView style={styles.safeArea}>
-          {/* Top Brand Header with Logo */}
+          {/* Top Bar: Brand + Right-Top Mini QR + Close */}
           <View style={styles.topHeader}>
             <View style={styles.logoRing}>
               <View style={styles.logoInner}>
@@ -264,6 +254,17 @@ export default function SideDrawer({
               <Text style={styles.brandSub}>Global Trade OS</Text>
             </View>
 
+            {/* Right-Top Unique Mini QR Trigger */}
+            <TouchableOpacity
+              onPress={() => setQrModalVisible(true)}
+              style={styles.topMiniQrBtn}
+              activeOpacity={0.8}
+              accessibilityLabel="My Business QR"
+            >
+              <Text style={styles.topMiniQrIcon}>⊞</Text>
+              <Text style={styles.topMiniQrTxt}>QR</Text>
+            </TouchableOpacity>
+
             <TouchableOpacity
               onPress={handleClose}
               style={styles.closeBtn}
@@ -277,44 +278,77 @@ export default function SideDrawer({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
           >
-            {/* Profile Card */}
+            {/* 1. Profile Header Card */}
             <TouchableOpacity
               style={styles.profileCard}
               activeOpacity={0.85}
               onPress={() =>
-                handleMenuPress({ id: 'profile_business', title: 'Profile & Business' })
+                handleMenuPress('profile_business', 'Profile & Business')
               }
             >
-              <View style={styles.avatarCircle}>
-                <Text style={styles.avatarTxt}>{user.initials}</Text>
+              <View
+                style={[
+                  styles.avatarCircle,
+                  hasGoldRing && styles.goldRing,
+                ]}
+              >
+                {profile?.personal?.photoUrl &&
+                profile?.personal?.showPersonalPhoto !== false ? (
+                  <Image
+                    source={{ uri: profile.personal.photoUrl }}
+                    style={styles.avatarImg}
+                    resizeMode="cover"
+                  />
+                ) : profile?.business?.logoUrl ? (
+                  <Image
+                    source={{ uri: profile.business.logoUrl }}
+                    style={styles.avatarImg}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Text style={styles.avatarTxt}>{user.initials}</Text>
+                )}
               </View>
 
               <View style={{ flex: 1 }}>
-                <Text style={styles.userName} numberOfLines={1}>
-                  {user.name}
-                </Text>
+                <View style={styles.nameRow}>
+                  <Text style={styles.userName} numberOfLines={1}>
+                    {displayName}
+                  </Text>
+                  <VerificationInlineTicks
+                    verification={profile?.verification || null}
+                    subscription={profile?.subscription || null}
+                  />
+                </View>
                 <Text style={styles.userCompany} numberOfLines={1}>
-                  {user.company}
+                  {displayCompany}
                 </Text>
-                {user.verified ? (
-                  <View style={styles.verifiedBadge}>
-                    <Text style={styles.verifiedTxt}>✓ Verified Business</Text>
-                  </View>
-                ) : null}
+                <Text style={styles.profileLinkHint} numberOfLines={1}>
+                  Profile & Business →
+                </Text>
               </View>
 
-              <Text style={styles.cardChevron}>›</Text>
+              <TouchableOpacity
+                onPress={() => setQrModalVisible(true)}
+                style={styles.cardQrBadge}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.cardQrGlyph}>▦</Text>
+                <Text style={styles.cardQrLabel}>My QR</Text>
+              </TouchableOpacity>
             </TouchableOpacity>
 
-            {/* Wallet / Credits / Plan Strip */}
+            {/* Quick Summary Strip: Wallet | Escrow | Plan */}
             <View style={styles.statsCard}>
               <TouchableOpacity
                 style={styles.statCol}
                 activeOpacity={0.8}
-                onPress={() => handleMenuPress({ id: 'wallet', title: 'Wallet' })}
+                onPress={() => handleMenuPress('wallet', 'Wallet')}
               >
                 <Text style={styles.statLabel}>Wallet</Text>
-                <Text style={styles.statValue}>{user.walletBalance}</Text>
+                <Text style={styles.statValue} numberOfLines={1}>
+                  {user.walletBalance}
+                </Text>
               </TouchableOpacity>
 
               <View style={styles.statDivider} />
@@ -322,12 +356,12 @@ export default function SideDrawer({
               <TouchableOpacity
                 style={styles.statCol}
                 activeOpacity={0.8}
-                onPress={() =>
-                  handleMenuPress({ id: 'trade_credits', title: 'Trade Credits' })
-                }
+                onPress={() => handleMenuPress('escrow_settlements', 'Escrow & Settlements')}
               >
-                <Text style={styles.statLabel}>Trade Credits</Text>
-                <Text style={styles.statValue}>{user.tradeCredits}</Text>
+                <Text style={styles.statLabel}>Escrow</Text>
+                <Text style={styles.statValue} numberOfLines={1}>
+                  {user.escrowStatus}
+                </Text>
               </TouchableOpacity>
 
               <View style={styles.statDivider} />
@@ -335,83 +369,208 @@ export default function SideDrawer({
               <TouchableOpacity
                 style={styles.statCol}
                 activeOpacity={0.8}
-                onPress={() =>
-                  handleMenuPress({ id: 'subscription_plans', title: 'Plan' })
-                }
+                onPress={() => handleMenuPress('subscription_plans', 'Subscription & Plans')}
               >
-                <Text style={styles.statLabel}>♛ Plan</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                  <Text style={styles.statPlanValue}>{user.planName}</Text>
-                  <Text style={styles.statChevron}>›</Text>
-                </View>
+                <Text style={styles.statLabel}>Plan</Text>
+                <Text style={styles.statValue} numberOfLines={1}>
+                  {user.planName}
+                </Text>
               </TouchableOpacity>
             </View>
 
-            {/* Main Menu List */}
+            {/* 2. My Business */}
+            <Text style={styles.sectionHeading}>My Business</Text>
             <View style={styles.menuGroup}>
-              {MAIN_MENU_ITEMS.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  activeOpacity={0.8}
-                  onPress={() => handleMenuPress(item)}
-                  style={[
-                    styles.menuRow,
-                    item.highlighted && styles.menuRowHighlighted,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.menuIconWrap,
-                      item.highlighted && styles.menuIconWrapHighlighted,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.menuIconTxt,
-                        item.highlighted && styles.menuIconTxtHighlighted,
-                      ]}
-                    >
-                      {item.icon}
-                    </Text>
-                  </View>
-
-                  <View style={{ flex: 1 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                      <Text style={styles.menuTitle} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      {item.badge ? (
-                        <View style={styles.aiPill}>
-                          <Text style={styles.aiPillTxt}>{item.badge}</Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text style={styles.menuSub} numberOfLines={1}>
-                      {item.subtitle}
-                    </Text>
-                  </View>
-
-                  <Text
-                    style={[
-                      styles.rowChevron,
-                      item.highlighted && { color: '#4DE8D4' },
-                    ]}
-                  >
-                    ›
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('business_dashboard', 'Business Dashboard')}
+                style={[styles.menuRow, styles.menuRowHighlighted]}
+              >
+                <View style={[styles.menuIconWrap, styles.menuIconWrapHighlighted]}>
+                  <Text style={[styles.menuIconTxt, styles.menuIconTxtHighlighted]}>◔</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Business Dashboard
                   </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Activity, leads, posts & trade insights
+                  </Text>
+                </View>
+                <Text style={[styles.rowChevron, { color: '#4DE8D4' }]}>›</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('opportunity_radar_personal', 'Personal Radar')}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>◎</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Trade Opportunity Radar
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Personal Radar · Global Radar
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>›</Text>
+              </TouchableOpacity>
+
+              <View style={styles.subRadarRow}>
+                <TouchableOpacity
+                  style={styles.subRadarChip}
+                  activeOpacity={0.8}
+                  onPress={() => handleMenuPress('personal_radar', 'Personal Radar')}
+                >
+                  <Text style={styles.subRadarChipTxt}>Personal Radar</Text>
                 </TouchableOpacity>
-              ))}
+                <TouchableOpacity
+                  style={styles.subRadarChip}
+                  activeOpacity={0.8}
+                  onPress={() => handleMenuPress('global_radar', 'Global Radar')}
+                >
+                  <Text style={styles.subRadarChipTxt}>Global Radar</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('ai_auto_matching', 'AI Auto-Matching')}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>✦</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    AI Auto-Matching
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Smart buyer-seller & inquiry matching
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>›</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('ads_campaign_manager', 'Ads & Campaign Manager')}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>📣</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Ads & Campaign Manager
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    PPC campaigns, sponsored listings & promotions
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>›</Text>
+              </TouchableOpacity>
             </View>
 
-            <View style={styles.sectionRule} />
+            {/* 3. Smart Utilities */}
+            <Text style={styles.sectionHeading}>Smart Utilities</Text>
+            <View style={styles.menuGroup}>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('trade_calendar', 'Trade Calendar')}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>🗓</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Trade Calendar
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Shipment deadlines, LC dates & trade schedules
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>›</Text>
+              </TouchableOpacity>
 
-            {/* Secondary Menu List */}
-            <View style={styles.secondaryGroup}>
-              {SECONDARY_MENU_ITEMS.map((item) => (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setQuickToolsExpanded((prev) => !prev)}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>🛠</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Quick Tools
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Incoterms · HS Code · Ports · Trade Terms
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>{quickToolsExpanded ? '⌄' : '›'}</Text>
+              </TouchableOpacity>
+
+              {quickToolsExpanded ? (
+                <View style={styles.quickToolsBox}>
+                  {QUICK_TOOLS_LIST.map((qt) => (
+                    <TouchableOpacity
+                      key={qt.id}
+                      activeOpacity={0.8}
+                      onPress={() => handleMenuPress(qt.id, qt.title)}
+                      style={styles.quickToolItem}
+                    >
+                      <Text style={styles.quickToolTitle} numberOfLines={1}>
+                        • {qt.title}
+                      </Text>
+                      <Text style={styles.quickToolDesc} numberOfLines={1}>
+                        {qt.desc}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleMenuPress('global_clock', 'Global Clock')}
+                style={styles.menuRow}
+              >
+                <View style={styles.menuIconWrap}>
+                  <Text style={styles.menuIconTxt}>🕒</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    Global Clock
+                  </Text>
+                  <Text style={styles.menuSub} numberOfLines={1}>
+                    Key buyer markets & port time zones
+                  </Text>
+                </View>
+                <Text style={styles.rowChevron}>›</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* 4. Account & Benefits */}
+            <Text style={styles.sectionHeading}>Account & Benefits</Text>
+            <View style={styles.menuGroup}>
+              {[
+                { id: 'wallet', icon: '💼', title: 'Wallet' },
+                { id: 'escrow_settlements', icon: '🔒', title: 'Escrow & Settlements' },
+                { id: 'document_center', icon: '📄', title: 'Document Center' },
+                { id: 'subscription_plans', icon: '♛', title: 'Subscription & Plans' },
+                { id: 'rewards_earn', icon: '🎁', title: 'Rewards & Earn' },
+                { id: 'value_added_services', icon: '✦', title: 'Value-Added Services' },
+              ].map((item) => (
                 <TouchableOpacity
                   key={item.id}
                   activeOpacity={0.8}
-                  onPress={() => handleMenuPress(item)}
+                  onPress={() => handleMenuPress(item.id, item.title)}
                   style={styles.secondaryRow}
                 >
                   <Text style={styles.secondaryIcon}>{item.icon}</Text>
@@ -423,7 +582,33 @@ export default function SideDrawer({
               ))}
             </View>
 
-            {/* Logout Row */}
+            <View style={styles.sectionRule} />
+
+            {/* 6. More */}
+            <Text style={styles.sectionHeading}>More</Text>
+            <View style={styles.secondaryGroup}>
+              {[
+                { id: 'settings', icon: '⚙', title: 'Settings' },
+                { id: 'suggest_feature', icon: '💡', title: 'Suggest a Feature' },
+                { id: 'help_support', icon: '🎧', title: 'Help & Support' },
+                { id: 'about_trade_setuu', icon: 'ⓘ', title: 'About Trade SETUU' },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.id}
+                  activeOpacity={0.8}
+                  onPress={() => handleMenuPress(item.id, item.title)}
+                  style={styles.secondaryRow}
+                >
+                  <Text style={styles.secondaryIcon}>{item.icon}</Text>
+                  <Text style={styles.secondaryTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.rowChevron}>›</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* 7. Footer: Logout + App Version */}
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleLogoutPress}
@@ -436,6 +621,49 @@ export default function SideDrawer({
           </ScrollView>
         </SafeAreaView>
       </Animated.View>
+
+      {/* Large Unique QR Modal on Tap */}
+      <Modal
+        visible={qrModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setQrModalVisible(false)}
+      >
+        <View style={styles.qrModalBackdrop}>
+          <View style={styles.qrModalCard}>
+            <Text style={styles.qrModalTitle}>{displayCompany}</Text>
+            <Text style={styles.qrModalSub}>{displayName}</Text>
+
+            <View style={styles.qrFrame}>
+              <Text style={styles.qrMatrixGlyph}>▦</Text>
+              <Text style={styles.qrUniqueCode} numberOfLines={1}>
+                {user.slug}
+              </Text>
+              <Text style={styles.qrUrlText} numberOfLines={1}>
+                {uniqueQrValue}
+              </Text>
+            </View>
+
+            <View style={styles.qrModalActions}>
+              <TouchableOpacity
+                style={styles.qrShareBtn}
+                activeOpacity={0.85}
+                onPress={handleShareQr}
+              >
+                <Text style={styles.qrShareBtnTxt}>Share QR Link</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.qrCloseBtn}
+                activeOpacity={0.85}
+                onPress={() => setQrModalVisible(false)}
+              >
+                <Text style={styles.qrCloseBtnTxt}>Close</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -449,13 +677,13 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(2, 8, 14, 0.35)',
+    backgroundColor: 'rgba(2, 8, 14, 0.24)',
   },
   drawerPanel: {
     height: '100%',
-    backgroundColor: 'rgba(7, 19, 26, 0.93)',
+    backgroundColor: 'rgba(7, 19, 26, 0.78)',
     borderRightWidth: 1,
-    borderRightColor: '#163842',
+    borderRightColor: 'rgba(31, 209, 184, 0.28)',
     paddingTop: Platform.OS === 'android' ? 10 : 0,
   },
   safeArea: {
@@ -468,53 +696,72 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 11,
     borderBottomWidth: 1,
-    borderBottomColor: '#102932',
-    gap: 9,
+    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 8,
   },
   logoRing: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 2,
     borderColor: '#1FD1B8',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#091B24',
+    backgroundColor: 'rgba(9, 27, 36, 0.72)',
   },
   logoInner: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#0E2934',
+    backgroundColor: 'rgba(14, 41, 52, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   logoImage: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
   },
   logoTxt: {
     color: '#FFFFFF',
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '900',
-    letterSpacing: 0.5,
   },
   brandTitle: {
     color: '#FFFFFF',
-    fontSize: 17.5,
+    fontSize: 16.5,
     fontWeight: '800',
-    letterSpacing: 0.2,
   },
   brandAccent: {
     color: '#1FD1B8',
     fontWeight: '900',
   },
   brandSub: {
-    color: '#8FA9B5',
-    fontSize: 11,
+    color: '#9BB5C2',
+    fontSize: 10.5,
     fontWeight: '600',
     marginTop: 1,
+  },
+  topMiniQrBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 9,
+    backgroundColor: 'rgba(31, 209, 184, 0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(36, 214, 190, 0.45)',
+  },
+  topMiniQrIcon: {
+    color: '#34E0C6',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  topMiniQrTxt: {
+    color: '#E6FBF7',
+    fontSize: 10.5,
+    fontWeight: '800',
   },
   closeBtn: {
     width: 30,
@@ -522,120 +769,139 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   closeBtnTxt: {
-    color: '#C7D9E2',
-    fontSize: 15,
+    color: '#D5E5EC',
+    fontSize: 14,
     fontWeight: '700',
   },
   scrollBody: {
     paddingHorizontal: 10,
     paddingTop: 10,
-    paddingBottom: 22,
+    paddingBottom: 24,
   },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B1E28',
+    backgroundColor: 'rgba(11, 30, 40, 0.64)',
     borderRadius: 15,
     borderWidth: 1,
-    borderColor: '#194552',
-    padding: 11,
-    gap: 10,
+    borderColor: 'rgba(36, 214, 190, 0.28)',
+    padding: 10,
+    gap: 9,
   },
   avatarCircle: {
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#125E5A',
+    backgroundColor: 'rgba(18, 94, 90, 0.85)',
     borderWidth: 1.5,
     borderColor: '#24D6BE',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  goldRing: {
+    borderWidth: 2.5,
+    borderColor: '#FACC15',
+  },
+  avatarImg: {
+    width: '100%',
+    height: '100%',
   },
   avatarTxt: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 15.5,
     fontWeight: '900',
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   userName: {
     color: '#FFFFFF',
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '800',
+    flexShrink: 1,
   },
   userCompany: {
-    color: '#A9C0CC',
+    color: '#B6CBD6',
     fontSize: 11.5,
     fontWeight: '600',
     marginTop: 1,
   },
-  verifiedBadge: {
-    alignSelf: 'flex-start',
-    marginTop: 4,
-    paddingHorizontal: 7,
-    paddingVertical: 1.5,
-    borderRadius: 10,
-    backgroundColor: 'rgba(31, 209, 184, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(31, 209, 184, 0.45)',
-  },
-  verifiedTxt: {
+  profileLinkHint: {
     color: '#3BE3C9',
-    fontSize: 10,
+    fontSize: 10.5,
     fontWeight: '800',
+    marginTop: 3,
   },
-  cardChevron: {
-    color: '#8DA7B4',
-    fontSize: 20,
-    fontWeight: '600',
+  cardQrBadge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 7,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  cardQrGlyph: {
+    color: '#34E0C6',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  cardQrLabel: {
+    color: '#DCEAF0',
+    fontSize: 9.5,
+    fontWeight: '700',
+    marginTop: 1,
   },
   statsCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0A1A23',
+    backgroundColor: 'rgba(10, 26, 35, 0.62)',
     borderRadius: 13,
     borderWidth: 1,
-    borderColor: '#173E4A',
+    borderColor: 'rgba(255, 255, 255, 0.09)',
     marginTop: 9,
-    paddingVertical: 9,
+    paddingVertical: 8,
   },
   statCol: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 2,
+    paddingHorizontal: 3,
   },
   statDivider: {
     width: 1,
-    height: 28,
-    backgroundColor: '#15343F',
+    height: 26,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   statLabel: {
-    color: '#8EA8B4',
-    fontSize: 10.5,
+    color: '#9BB4C0',
+    fontSize: 10,
     fontWeight: '600',
   },
   statValue: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '800',
     marginTop: 2,
   },
-  statPlanValue: {
-    color: '#FFFFFF',
-    fontSize: 12,
+  sectionHeading: {
+    color: '#8FB0BF',
+    fontSize: 11,
     fontWeight: '800',
-    marginTop: 2,
-  },
-  statChevron: {
-    color: '#8EA8B4',
-    fontSize: 15,
-    fontWeight: '700',
-    marginTop: 2,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: 12,
+    marginBottom: 5,
+    paddingHorizontal: 4,
   },
   menuGroup: {
-    marginTop: 10,
     gap: 4,
   },
   menuRow: {
@@ -644,12 +910,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 12,
+    backgroundColor: 'rgba(255, 255, 255, 0.02)',
     gap: 9,
   },
   menuRowHighlighted: {
-    backgroundColor: '#0D2630',
+    backgroundColor: 'rgba(19, 64, 78, 0.56)',
     borderWidth: 1,
-    borderColor: '#1E6F6C',
+    borderColor: 'rgba(36, 214, 190, 0.36)',
   },
   menuIconWrap: {
     width: 30,
@@ -657,51 +924,79 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   menuIconWrapHighlighted: {
-    backgroundColor: 'rgba(31, 209, 184, 0.14)',
+    backgroundColor: 'rgba(31, 209, 184, 0.18)',
   },
   menuIconTxt: {
-    color: '#C3D6E0',
-    fontSize: 15,
+    color: '#D2E2EA',
+    fontSize: 14.5,
     fontWeight: '700',
   },
   menuIconTxtHighlighted: {
     color: '#34E0C6',
   },
   menuTitle: {
-    color: '#F1F7FA',
+    color: '#F4F9FB',
     fontSize: 13,
     fontWeight: '700',
   },
   menuSub: {
-    color: '#7E98A6',
+    color: '#92ABB8',
     fontSize: 10.5,
     marginTop: 1,
   },
-  aiPill: {
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 6,
-    backgroundColor: 'rgba(31, 209, 184, 0.16)',
-    borderWidth: 1,
-    borderColor: '#25C4AE',
+  subRadarRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingLeft: 39,
+    marginBottom: 2,
   },
-  aiPillTxt: {
-    color: '#3CE5CB',
-    fontSize: 9,
-    fontWeight: '900',
+  subRadarChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: 'rgba(31, 209, 184, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(31, 209, 184, 0.25)',
+  },
+  subRadarChipTxt: {
+    color: '#9CECE0',
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  quickToolsBox: {
+    marginLeft: 39,
+    marginVertical: 2,
+    padding: 8,
+    borderRadius: 10,
+    backgroundColor: 'rgba(10, 26, 35, 0.65)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    gap: 6,
+  },
+  quickToolItem: {
+    gap: 1,
+  },
+  quickToolTitle: {
+    color: '#E6F5F8',
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  quickToolDesc: {
+    color: '#8EAAB8',
+    fontSize: 10,
   },
   rowChevron: {
-    color: '#748E9C',
+    color: '#89A3B0',
     fontSize: 18,
     fontWeight: '600',
   },
   sectionRule: {
     height: 1,
-    backgroundColor: '#132E38',
-    marginVertical: 9,
+    backgroundColor: 'rgba(255, 255, 255, 0.09)',
+    marginTop: 10,
   },
   secondaryGroup: {
     gap: 2,
@@ -712,17 +1007,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 8,
     borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.015)',
     gap: 9,
   },
   secondaryIcon: {
     color: '#E5B94C',
-    fontSize: 14.5,
+    fontSize: 14,
     width: 22,
     textAlign: 'center',
   },
   secondaryTitle: {
     flex: 1,
-    color: '#E3EEF3',
+    color: '#E7F1F6',
     fontSize: 12.5,
     fontWeight: '700',
   },
@@ -730,9 +1026,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 10,
-    paddingTop: 13,
+    paddingTop: 14,
     paddingBottom: 4,
-    marginTop: 5,
+    marginTop: 6,
     gap: 9,
   },
   logoutIcon: {
@@ -747,8 +1043,91 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   versionTxt: {
-    color: '#6C8592',
+    color: '#829CA9',
     fontSize: 11,
     fontWeight: '600',
+  },
+  qrModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 8, 14, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  qrModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 18,
+    padding: 18,
+    backgroundColor: 'rgba(11, 27, 36, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(36, 214, 190, 0.45)',
+    alignItems: 'center',
+    gap: 6,
+  },
+  qrModalTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  qrModalSub: {
+    color: '#9FB8C4',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  qrFrame: {
+    width: '100%',
+    marginVertical: 10,
+    padding: 16,
+    borderRadius: 14,
+    backgroundColor: 'rgba(7, 19, 26, 0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.12)',
+    alignItems: 'center',
+    gap: 6,
+  },
+  qrMatrixGlyph: {
+    color: '#34E0C6',
+    fontSize: 54,
+    fontWeight: '900',
+  },
+  qrUniqueCode: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  qrUrlText: {
+    color: '#8FB0BF',
+    fontSize: 11,
+  },
+  qrModalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    marginTop: 4,
+  },
+  qrShareBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#1FD1B8',
+    alignItems: 'center',
+  },
+  qrShareBtnTxt: {
+    color: '#051317',
+    fontSize: 12.5,
+    fontWeight: '900',
+  },
+  qrCloseBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    alignItems: 'center',
+  },
+  qrCloseBtnTxt: {
+    color: '#DCEAF0',
+    fontSize: 12.5,
+    fontWeight: '700',
   },
 });
