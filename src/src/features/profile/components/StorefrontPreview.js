@@ -7,6 +7,7 @@
  * 2. Shareable Web Store URL & Catalog PDF export hooks
  * 3. Max 2-Page Editable Quick Company Profile modal with product/variety picker,
  *    monthly supply capacity, payment terms, theme presets, and SETU AI one-click Apply.
+ * 4. Teal + Soft Amber visual hierarchy.
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -117,9 +118,9 @@ const STOREFRONT_STRINGS = {
 };
 
 const PROFILE_THEMES = [
-  { id: 'setuu_teal', label: 'Setuu Dark Teal', bg: '#0D1E26', border: '#1AB3A6', accent: '#2DD4BF' },
-  { id: 'executive_navy', label: 'Executive Navy', bg: '#10192B', border: '#3B82F6', accent: '#60A5FA' },
-  { id: 'gold_prestige', label: 'Gold Prestige', bg: '#1B1914', border: '#EAB308', accent: '#FACC15' },
+  { id: 'setuu_teal_amber', label: 'Teal & Soft Amber', bg: '#091822', border: '#F59E0B', accent: '#14B8A6' },
+  { id: 'executive_navy', label: 'Executive Navy', bg: '#10192B', border: '#F59E0B', accent: '#2DD4BF' },
+  { id: 'gold_prestige', label: 'Soft Amber Prestige', bg: '#1A1610', border: '#F59E0B', accent: '#F59E0B' },
 ];
 
 function getStrings(appLanguage) {
@@ -169,7 +170,7 @@ export default function StorefrontPreview({
   const uniqueDeskQrPayload = `tradesetuu://setu-desk/${slug}`;
 
   const [builderOpen, setBuilderOpen] = useState(false);
-  const [selectedThemeId, setSelectedThemeId] = useState('setuu_teal');
+  const [selectedThemeId, setSelectedThemeId] = useState('setuu_teal_amber');
   const [customOverview, setCustomOverview] = useState(business.description || '');
   const [monthlyCapacity, setMonthlyCapacity] = useState('');
   const [paymentTerms, setPaymentTerms] = useState('');
@@ -181,30 +182,51 @@ export default function StorefrontPreview({
   const [showTwoPagePreview, setShowTwoPagePreview] = useState(false);
 
   const palette = useMemo(() => {
-    if (themeColors) return themeColors;
-    return isDark
+    const base = isDark
       ? {
-          card: '#151F29',
-          surface: '#101923',
-          pillBg: '#1C2936',
-          border: '#243547',
-          divider: '#1F2D3B',
-          text: '#E7EDF2',
-          subtext: '#9AA8B6',
-          accent: '#1AB3A6',
-          accentSoft: 'rgba(26, 179, 166, 0.16)',
+          card: '#0C1E2C',
+          surface: '#091722',
+          pillBg: '#122738',
+          border: '#1B3A4E',
+          divider: '#173041',
+          text: '#F0F6FA',
+          subtext: '#95AEC0',
+          teal: '#14B8A6',
+          tealSoft: 'rgba(20, 184, 166, 0.16)',
+          amber: '#F59E0B',
+          amberSoft: 'rgba(245, 158, 11, 0.16)',
+          accent: '#14B8A6',
+          accentSoft: 'rgba(20, 184, 166, 0.16)',
         }
       : {
-          card: '#F2F4F7',
-          surface: '#ECEFF2',
-          pillBg: '#D9DFE5',
-          border: '#C3CCD5',
+          card: '#FFFFFF',
+          surface: '#E9EEF3',
+          pillBg: '#DCE4EC',
+          border: '#CBD5E1',
           divider: '#D2D9E0',
-          text: '#1F2933',
-          subtext: '#52606D',
+          text: '#0F172A',
+          subtext: '#475569',
+          teal: '#0F8A80',
+          tealSoft: 'rgba(15, 138, 128, 0.14)',
+          amber: '#D97706',
+          amberSoft: 'rgba(217, 119, 6, 0.14)',
           accent: '#0F8A80',
           accentSoft: 'rgba(15, 138, 128, 0.14)',
         };
+
+    if (!themeColors) return base;
+    const mergedAccent = themeColors.teal || themeColors.accent || base.teal;
+    const mergedAmber = themeColors.amber || themeColors.gold || base.amber;
+    return {
+      ...base,
+      ...themeColors,
+      teal: mergedAccent,
+      tealSoft: themeColors.tealSoft || themeColors.accentSoft || base.tealSoft,
+      amber: mergedAmber,
+      amberSoft: themeColors.amberSoft || base.amberSoft,
+      accent: mergedAccent,
+      accentSoft: themeColors.accentSoft || base.accentSoft,
+    };
   }, [themeColors, isDark]);
 
   const combinedItems = useMemo(() => {
@@ -361,7 +383,7 @@ export default function StorefrontPreview({
     }
     Alert.alert(
       strings.exportTwoPagePdf,
-      `${business.companyName || 'Company'} · ${(chosen.length || combinedItems.length)} items`
+      `${business.companyName || 'Company'} · ${chosen.length || combinedItems.length} items`
     );
   };
 
@@ -380,7 +402,7 @@ export default function StorefrontPreview({
           { backgroundColor: palette.card, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: palette.text, fontSize: fs(15) }]}>
+        <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(15) }]}>
           {strings.headerTitle}
         </Text>
         <Text style={[styles.sectionSub, { color: palette.subtext, fontSize: fs(12) }]}>
@@ -399,7 +421,7 @@ export default function StorefrontPreview({
               {strings.storeUrlLabel}
             </Text>
             <Text
-              style={[styles.urlValue, { color: palette.accent, fontSize: fs(12.5) }]}
+              style={[styles.urlValue, { color: palette.teal, fontSize: fs(12.5) }]}
               numberOfLines={1}
             >
               {shareableStoreUrl}
@@ -408,7 +430,7 @@ export default function StorefrontPreview({
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={handleShareUrlPress}
-            style={[styles.urlShareBtn, { backgroundColor: palette.accent }]}
+            style={[styles.urlShareBtn, { backgroundColor: palette.teal }]}
           >
             <Text style={[styles.urlShareBtnTxt, { fontSize: fs(11.5) }]}>
               {strings.copyOrShareUrl}
@@ -416,33 +438,33 @@ export default function StorefrontPreview({
           </TouchableOpacity>
         </View>
 
-        {/* Plan & Minimum Product Guidance */}
+        {/* Plan & Minimum Product Guidance (Soft Amber highlight) */}
         <View
           style={[
             styles.infoBanner,
-            { backgroundColor: palette.accentSoft, borderColor: palette.accent },
+            { backgroundColor: palette.amberSoft, borderColor: palette.amber },
           ]}
         >
           <Text style={[styles.infoBannerTxt, { color: palette.text, fontSize: fs(11.5) }]}>
             {limitBadgeText}
           </Text>
           {combinedItems.length < 5 ? (
-            <Text style={[styles.minHintTxt, { color: palette.subtext, fontSize: fs(11) }]}>
+            <Text style={[styles.minHintTxt, { color: palette.amber, fontSize: fs(11) }]}>
               {strings.minProductHint}
             </Text>
           ) : null}
         </View>
 
         {/* 3-Part Catalog Structure */}
-        <Text style={[styles.subHeading, { color: palette.text, fontSize: fs(13) }]}>
+        <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
           {strings.catalogStructureTitle}
         </Text>
 
         <View style={styles.pagesList}>
           {[
-            { key: 'p1', title: strings.page1Title, desc: strings.page1Desc },
-            { key: 'pm', title: strings.pageMiddleTitle, desc: strings.pageMiddleDesc },
-            { key: 'pl', title: strings.pageLastTitle, desc: strings.pageLastDesc },
+            { key: 'p1', title: strings.page1Title, desc: strings.page1Desc, accent: palette.teal },
+            { key: 'pm', title: strings.pageMiddleTitle, desc: strings.pageMiddleDesc, accent: palette.amber },
+            { key: 'pl', title: strings.pageLastTitle, desc: strings.pageLastDesc, accent: palette.teal },
           ].map((item) => (
             <View
               key={item.key}
@@ -451,7 +473,7 @@ export default function StorefrontPreview({
                 { backgroundColor: palette.surface, borderColor: palette.border },
               ]}
             >
-              <Text style={[styles.pageItemTitle, { color: palette.text, fontSize: fs(12.5) }]}>
+              <Text style={[styles.pageItemTitle, { color: item.accent, fontSize: fs(12.5) }]}>
                 {item.title}
               </Text>
               <Text style={[styles.pageItemDesc, { color: palette.subtext, fontSize: fs(11.5) }]}>
@@ -462,7 +484,7 @@ export default function StorefrontPreview({
         </View>
 
         {/* Unique QR Strip (Profile QR + Setu Desk QR) */}
-        <Text style={[styles.subHeading, { color: palette.text, fontSize: fs(13) }]}>
+        <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
           {strings.qrSectionTitle}
         </Text>
         <View style={styles.qrRow}>
@@ -472,7 +494,7 @@ export default function StorefrontPreview({
               { backgroundColor: palette.surface, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.qrIcon, { color: palette.accent, fontSize: fs(18) }]}>
+            <Text style={[styles.qrIcon, { color: palette.teal, fontSize: fs(18) }]}>
               ⊞
             </Text>
             <Text style={[styles.qrTitle, { color: palette.text, fontSize: fs(12) }]}>
@@ -492,7 +514,7 @@ export default function StorefrontPreview({
               { backgroundColor: palette.surface, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.qrIcon, { color: palette.accent, fontSize: fs(18) }]}>
+            <Text style={[styles.qrIcon, { color: palette.amber, fontSize: fs(18) }]}>
               ◈
             </Text>
             <Text style={[styles.qrTitle, { color: palette.text, fontSize: fs(12) }]}>
@@ -514,10 +536,10 @@ export default function StorefrontPreview({
             onPress={handleExportFullCatalog}
             style={[
               styles.secondaryActionBtn,
-              { backgroundColor: palette.surface, borderColor: palette.border },
+              { backgroundColor: palette.tealSoft, borderColor: palette.teal },
             ]}
           >
-            <Text style={[styles.secondaryActionTxt, { color: palette.text, fontSize: fs(12) }]}>
+            <Text style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}>
               {`▤ ${strings.exportCatalogPdf}`}
             </Text>
           </TouchableOpacity>
@@ -525,7 +547,7 @@ export default function StorefrontPreview({
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setBuilderOpen(true)}
-            style={[styles.primaryActionBtn, { backgroundColor: palette.accent }]}
+            style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
           >
             <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
               {`✎ ${strings.openTwoPageProfile}`}
@@ -550,7 +572,7 @@ export default function StorefrontPreview({
           >
             <View style={[styles.modalHeader, { borderBottomColor: palette.divider }]}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: palette.text, fontSize: fs(15.5) }]}>
+                <Text style={[styles.modalTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
                   {strings.modalTitle}
                 </Text>
                 <Text style={[styles.modalSub, { color: palette.subtext, fontSize: fs(11.5) }]}>
@@ -572,7 +594,7 @@ export default function StorefrontPreview({
               contentContainerStyle={styles.modalBody}
             >
               {/* Theme Selector */}
-              <Text style={[styles.fieldLabel, { color: palette.text, fontSize: fs(12) }]}>
+              <Text style={[styles.fieldLabel, { color: palette.amber, fontSize: fs(12) }]}>
                 {strings.themeLabel}
               </Text>
               <View style={styles.themeRow}>
@@ -586,12 +608,12 @@ export default function StorefrontPreview({
                         styles.themeChip,
                         {
                           backgroundColor: th.bg,
-                          borderColor: active ? th.accent : palette.border,
+                          borderColor: active ? th.border : palette.border,
                           borderWidth: active ? 2 : 1,
                         },
                       ]}
                     >
-                      <Text style={{ color: '#FFFFFF', fontSize: fs(11), fontWeight: '800' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: fs(10.5), fontWeight: '800' }} numberOfLines={1}>
                         {th.label}
                       </Text>
                     </TouchableOpacity>
@@ -606,7 +628,7 @@ export default function StorefrontPreview({
                   { backgroundColor: palette.surface, borderColor: palette.border },
                 ]}
               >
-                <Text style={[styles.pageBlockHeader, { color: palette.accent, fontSize: fs(13) }]}>
+                <Text style={[styles.pageBlockHeader, { color: palette.teal, fontSize: fs(13) }]}>
                   {strings.pageOneHeading}
                 </Text>
 
@@ -633,18 +655,18 @@ export default function StorefrontPreview({
                 <View style={styles.aiBtnRow}>
                   <TouchableOpacity
                     onPress={() => handleRequestAiHelp('draft', 'overview')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.accent }]}
+                    style={[styles.aiMiniBtn, { borderColor: palette.teal, backgroundColor: palette.tealSoft }]}
                   >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.accent, fontSize: fs(11.5) }]}>
+                    <Text style={[styles.aiMiniBtnTxt, { color: palette.teal, fontSize: fs(11.5) }]}>
                       {`🤖 ${strings.askAiDraft}`}
                     </Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
                     onPress={() => handleRequestAiHelp('polish', 'overview')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.accent }]}
+                    style={[styles.aiMiniBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
                   >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.accent, fontSize: fs(11.5) }]}>
+                    <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
                       {`✨ ${strings.askAiPolish}`}
                     </Text>
                   </TouchableOpacity>
@@ -654,13 +676,13 @@ export default function StorefrontPreview({
                   <View
                     style={[
                       styles.aiSuggestionCard,
-                      { backgroundColor: palette.card, borderColor: palette.accent },
+                      { backgroundColor: palette.card, borderColor: palette.amber },
                     ]}
                   >
                     <Text
                       style={[
                         styles.aiSuggestionHead,
-                        { color: palette.accent, fontSize: fs(11.5) },
+                        { color: palette.amber, fontSize: fs(11.5) },
                       ]}
                     >
                       {strings.aiSuggestionTitle}
@@ -676,7 +698,7 @@ export default function StorefrontPreview({
                     <View style={styles.aiSuggestionActions}>
                       <TouchableOpacity
                         onPress={handleApplyAiSuggestion}
-                        style={[styles.applyBtn, { backgroundColor: palette.accent }]}
+                        style={[styles.applyBtn, { backgroundColor: palette.teal }]}
                       >
                         <Text style={[styles.applyBtnTxt, { fontSize: fs(11.5) }]}>
                           {strings.applyOneClick}
@@ -702,7 +724,7 @@ export default function StorefrontPreview({
                   { backgroundColor: palette.surface, borderColor: palette.border },
                 ]}
               >
-                <Text style={[styles.pageBlockHeader, { color: palette.accent, fontSize: fs(13) }]}>
+                <Text style={[styles.pageBlockHeader, { color: palette.amber, fontSize: fs(13) }]}>
                   {strings.pageTwoHeading}
                 </Text>
 
@@ -729,7 +751,7 @@ export default function StorefrontPreview({
                   />
                   <TouchableOpacity
                     onPress={handleQuickAdd}
-                    style={[styles.quickAddBtn, { backgroundColor: palette.accent }]}
+                    style={[styles.quickAddBtn, { backgroundColor: palette.amber }]}
                   >
                     <Text style={[styles.quickAddBtnTxt, { fontSize: fs(12) }]}>
                       {strings.quickAddBtn}
@@ -752,14 +774,14 @@ export default function StorefrontPreview({
                           style={[
                             styles.itemChip,
                             {
-                              backgroundColor: checked ? palette.accentSoft : palette.card,
-                              borderColor: checked ? palette.accent : palette.border,
+                              backgroundColor: checked ? palette.tealSoft : palette.card,
+                              borderColor: checked ? palette.teal : palette.border,
                             },
                           ]}
                         >
                           <Text
                             style={{
-                              color: checked ? palette.accent : palette.text,
+                              color: checked ? palette.teal : palette.text,
                               fontSize: fs(12),
                               fontWeight: '700',
                             }}
@@ -823,9 +845,9 @@ export default function StorefrontPreview({
                 <View style={styles.aiBtnRow}>
                   <TouchableOpacity
                     onPress={() => handleRequestAiHelp('draft', 'terms')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.accent }]}
+                    style={[styles.aiMiniBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
                   >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.accent, fontSize: fs(11.5) }]}>
+                    <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
                       {`🤖 ${strings.askAiDraft}`}
                     </Text>
                   </TouchableOpacity>
@@ -846,14 +868,14 @@ export default function StorefrontPreview({
                   <Text style={{ color: activeTheme.accent, fontSize: fs(12), fontWeight: '900' }}>
                     {`PAGE 1 / 2 · ${business.companyName || 'Company Profile'}`}
                   </Text>
-                  <Text style={{ color: '#E7EDF2', fontSize: fs(12), marginTop: 4 }}>
+                  <Text style={{ color: '#F0F6FA', fontSize: fs(12), marginTop: 4 }}>
                     {customOverview || strings.overviewPlaceholder}
                   </Text>
                   <View style={styles.previewDivider} />
-                  <Text style={{ color: activeTheme.accent, fontSize: fs(12), fontWeight: '900' }}>
+                  <Text style={{ color: activeTheme.border, fontSize: fs(12), fontWeight: '900' }}>
                     PAGE 2 / 2 · PRODUCTS, CAPACITY & TERMS
                   </Text>
-                  <Text style={{ color: '#E7EDF2', fontSize: fs(11.5), marginTop: 4 }}>
+                  <Text style={{ color: '#F0F6FA', fontSize: fs(11.5), marginTop: 4 }}>
                     {`Items: ${
                       combinedItems
                         .filter((it) => selectedItemIds[it.id])
@@ -883,11 +905,11 @@ export default function StorefrontPreview({
                   onPress={() => setShowTwoPagePreview((v) => !v)}
                   style={[
                     styles.secondaryActionBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.border },
+                    { backgroundColor: palette.tealSoft, borderColor: palette.teal },
                   ]}
                 >
                   <Text
-                    style={[styles.secondaryActionTxt, { color: palette.text, fontSize: fs(12) }]}
+                    style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}
                   >
                     {strings.previewTwoPage}
                   </Text>
@@ -895,7 +917,7 @@ export default function StorefrontPreview({
 
                 <TouchableOpacity
                   onPress={handleExportTwoPage}
-                  style={[styles.primaryActionBtn, { backgroundColor: palette.accent }]}
+                  style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
                 >
                   <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
                     {strings.exportTwoPagePdf}
@@ -947,7 +969,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   urlShareBtnTxt: {
-    color: '#061318',
+    color: '#06121C',
     fontWeight: '900',
   },
   infoBanner: {
@@ -1016,7 +1038,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryActionTxt: {
-    color: '#061318',
+    color: '#06121C',
     fontWeight: '900',
   },
   secondaryActionBtn: {
@@ -1093,107 +1115,4 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pageBlockHeader: {
-    fontWeight: '900',
-  },
-  textArea: {
-    minHeight: 74,
-    borderRadius: 10,
-    borderWidth: 1,
-    padding: 10,
-    textAlignVertical: 'top',
-  },
-  singleInput: {
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-  },
-  aiBtnRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  aiMiniBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  aiMiniBtnTxt: {
-    fontWeight: '800',
-  },
-  aiSuggestionCard: {
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 10,
-    gap: 6,
-  },
-  aiSuggestionHead: {
-    fontWeight: '900',
-  },
-  aiSuggestionBody: {
-    fontWeight: '500',
-  },
-  aiSuggestionActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 2,
-  },
-  applyBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  applyBtnTxt: {
-    color: '#061318',
-    fontWeight: '900',
-  },
-  dismissBtn: {
-    paddingVertical: 6,
-  },
-  quickAddRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  quickInput: {
-    flex: 1,
-    borderRadius: 10,
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  quickAddBtn: {
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quickAddBtnTxt: {
-    color: '#061318',
-    fontWeight: '900',
-  },
-  emptyTxt: {
-    fontWeight: '500',
-  },
-  itemsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  itemChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  previewCard: {
-    borderRadius: 13,
-    borderWidth: 1.5,
-    padding: 12,
-  },
-  previewDivider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    marginVertical: 8,
-  },
-});
+    font
