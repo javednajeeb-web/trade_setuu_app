@@ -1,0 +1,161 @@
+/**
+ * Trade SETUU — Profile & Business Schema
+ * File: src/src/features/profile/data/profileSchema.js
+ *
+ * Defines constants, default structures, catalog limits, and normalization
+ * helpers for the Profile & Business module.
+ */
+
+export const PROFILE_IDENTITY_MODES = Object.freeze({
+  BOTH: 'both',
+  PERSONAL: 'personal',
+  BUSINESS: 'business',
+});
+
+export const PROFILE_TABS = Object.freeze([
+  { id: 'overview', label: 'Overview' },
+  { id: 'storefront', label: 'Storefront' },
+  { id: 'products', label: 'Products' },
+  { id: 'documents', label: 'Documents' },
+  { id: 'activity', label: 'Activity' },
+  { id: 'more', label: 'More' },
+]);
+
+export const PROFILE_DOCUMENT_CATEGORIES = Object.freeze([
+  { id: 'iec', label: 'IEC (Import Export Code)', sensitive: true },
+  { id: 'gst', label: 'GST Registration', sensitive: true },
+  { id: 'pan', label: 'Business PAN', sensitive: true },
+  { id: 'fssai', label: 'FSSAI License', sensitive: false },
+  { id: 'apeda', label: 'APEDA / Commodity Board', sensitive: false },
+  { id: 'iso', label: 'ISO / Quality Certificate', sensitive: false },
+]);
+
+export const CATALOG_LIMITS = Object.freeze({
+  RECOMMENDED_MIN_PRODUCTS: 5,
+  BETA_UNLIMITED: true,
+  LIVE_FREE_MAX_PRODUCTS: 10,
+  LIVE_PAID_UNLIMITED: true,
+  TWO_PAGE_PROFILE_MAX_PAGES: 2,
+});
+
+export const DEFAULT_PROFILE_DATA = Object.freeze({
+  identityMode: PROFILE_IDENTITY_MODES.BOTH,
+  personal: {
+    fullName: '',
+    designation: '',
+    photoUrl: null,
+    showPersonalPhoto: true,
+    professionalPhotoStatus: 'active', // 'active' | 'hidden'
+  },
+  business: {
+    companyName: '',
+    businessType: '',
+    tagline: '',
+    description: '',
+    establishedYear: '',
+    teamSize: '',
+    address: '',
+    city: '',
+    state: '',
+    country: '',
+    website: '',
+    businessEmail: '',
+    businessPhone: '',
+    logoUrl: null,
+    coverImageUrl: null,
+    iecStatus: '',
+    gstStatus: '',
+  },
+  visibility: {
+    address: 'public', // 'public' | 'private'
+    businessEmail: 'private', // 'public' | 'private'
+    businessPhone: 'private', // 'public' | 'private'
+  },
+  storefront: {
+    slug: '',
+    showProductPrices: false,
+    showContactDetails: true,
+    selectedThemeId: 'setuu_teal',
+  },
+  verification: {
+    status: 'unverified', // 'unverified' | 'pending' | 'verified'
+    level: null, // e.g., 'standard' | 'trade'
+    documentsVerified: false,
+    earnedTrust: false,
+  },
+  subscription: {
+    plan: 'free', // 'free' | 'pro' | 'enterprise'
+    status: 'inactive', // 'active' | 'inactive'
+  },
+  responsePerformance: {
+    responseRate: null,
+    averageResponseTime: null,
+    highResponse: false,
+  },
+  activityStats: {
+    postsCount: 0,
+    productsCount: 0,
+    connectionsCount: 0,
+    responseRate: null,
+    averageResponseTime: null,
+  },
+  ratingSummary: {
+    averageRating: null,
+    totalReviews: 0,
+  },
+  reviews: [],
+  documents: [],
+  products: [],
+});
+
+export function createNormalizedProfile(rawProfile = {}) {
+  const src = rawProfile && typeof rawProfile === 'object' ? rawProfile : {};
+  const mode = Object.values(PROFILE_IDENTITY_MODES).includes(src.identityMode)
+    ? src.identityMode
+    : DEFAULT_PROFILE_DATA.identityMode;
+
+  return {
+    ...DEFAULT_PROFILE_DATA,
+    ...src,
+    identityMode: mode,
+    personal: {
+      ...DEFAULT_PROFILE_DATA.personal,
+      ...(src.personal || {}),
+    },
+    business: {
+      ...DEFAULT_PROFILE_DATA.business,
+      ...(src.business || {}),
+    },
+    visibility: {
+      ...DEFAULT_PROFILE_DATA.visibility,
+      ...(src.visibility || {}),
+    },
+    storefront: {
+      ...DEFAULT_PROFILE_DATA.storefront,
+      ...(src.storefront || {}),
+    },
+    verification: {
+      ...DEFAULT_PROFILE_DATA.verification,
+      ...(src.verification || {}),
+    },
+    subscription: {
+      ...DEFAULT_PROFILE_DATA.subscription,
+      ...(src.subscription || {}),
+    },
+    responsePerformance: {
+      ...DEFAULT_PROFILE_DATA.responsePerformance,
+      ...(src.responsePerformance || {}),
+    },
+    activityStats: {
+      ...DEFAULT_PROFILE_DATA.activityStats,
+      ...(src.activityStats || {}),
+    },
+    ratingSummary: {
+      ...DEFAULT_PROFILE_DATA.ratingSummary,
+      ...(src.ratingSummary || {}),
+    },
+    reviews: Array.isArray(src.reviews) ? src.reviews : [],
+    documents: Array.isArray(src.documents) ? src.documents : [],
+    products: Array.isArray(src.products) ? src.products : [],
+  };
+}
