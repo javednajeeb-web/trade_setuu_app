@@ -1,11 +1,12 @@
 /**
  * Trade SETUU — Profile & Business Screen
+ * File: src/src/features/profile/screens/ProfileBusinessScreen.js
  *
- * - Edit Profile button placed in profile body (as in reference), never in top bar
- * - Shown only for own profile (!isVisitorPreview && isOwnProfile !== false)
- * - Hidden for visitors / other users for a clean profile view
- * - App-style Bottom Navigation (no center '+' button): Overview | Storefront | Documents | Activity | More
- * - Teal + Soft Amber visual system
+ * Integrates:
+ * - Single circular portrait + editable cover banner (Teal + Soft Amber palette)
+ * - Edit Profile button in profile body (own profile only; hides after save & can re-open)
+ * - Active badge (when documents & activity exist), Established year, and In-App Ratings & Reviews
+ * - Modular components: ProfileOverview, StorefrontPreview, DocumentShowcase, ActivityStats, ProfileBottomNav
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -19,7 +20,6 @@ import {
   StyleSheet,
   StatusBar,
   Share,
-  Alert,
 } from 'react-native';
 import {
   PROFILE_IDENTITY_MODES,
@@ -30,21 +30,11 @@ import {
   ProfileBadgesStrip,
   deriveBadgeStates,
 } from '../components/ProfileBadges';
-
-const PROFILE_BOTTOM_TABS = [
-  { id: 'overview', label: 'Overview', hiLabel: 'ओवरव्यू', icon: '⌂' },
-  { id: 'storefront', label: 'Storefront', hiLabel: 'स्टोरफ़्रंट', icon: '❖' },
-  { id: 'documents', label: 'Documents', hiLabel: 'डॉक्यूमेंट्स', icon: '▤' },
-  { id: 'activity', label: 'Activity', hiLabel: 'एक्टिविटी', icon: '◔' },
-  { id: 'more', label: 'More', hiLabel: 'अन्य', icon: '⋯' },
-];
-
-const DEFAULT_CATEGORIES = [
-  { id: 'rice', name: 'Rice', icon: '🌾' },
-  { id: 'maize', name: 'Maize', icon: '🌽' },
-  { id: 'turmeric', name: 'Turmeric', icon: '🟡' },
-  { id: 'spices', name: 'Spices', icon: '🌶' },
-];
+import ProfileOverview from '../components/ProfileOverview';
+import StorefrontPreview from '../components/StorefrontPreview';
+import DocumentShowcase from '../components/DocumentShowcase';
+import ActivityStats from '../components/ActivityStats';
+import ProfileBottomNav from '../components/ProfileBottomNav';
 
 export default function ProfileBusinessScreen({
   profile: rawProfile = {},
@@ -52,6 +42,7 @@ export default function ProfileBusinessScreen({
   documents: rawDocuments = [],
   reviews: rawReviews = [],
   isOwnProfile = true,
+  isBetaMode = true,
   isDark = true,
   themeColors = null,
   appLanguage = 'English',
@@ -62,8 +53,12 @@ export default function ProfileBusinessScreen({
   onShareStore,
   onExportCatalogPdf,
   onExportTwoPageProfilePdf,
-  onSendEnquiry,
-  onOpenFullStore,
+  onQuickAddProduct,
+  onAskSetuAi,
+  onSelectDocument,
+  onUploadDocument,
+  onRequestDocumentAccess,
+  onShareDocumentSummary,
   onOpenSearch,
   onOpenNotifications,
 }) {
@@ -74,8 +69,6 @@ export default function ProfileBusinessScreen({
   const [activeTab, setActiveTab] = useState('overview');
   const [isVisitorPreview, setIsVisitorPreview] = useState(false);
   const [editPenVisible, setEditPenVisible] = useState(!isSaved);
-  const [aboutExpanded, setAboutExpanded] = useState(false);
-  const [likedProductIds, setLikedProductIds] = useState([]);
 
   useEffect(() => {
     if (isSaved) setEditPenVisible(false);
@@ -90,29 +83,22 @@ export default function ProfileBusinessScreen({
   );
 
   const palette = useMemo(() => {
-    if (themeColors) {
-      return {
-        teal: themeColors.accent || '#14B8A6',
-        tealSoft: themeColors.accentSoft || 'rgba(20, 184, 166, 0.16)',
-        amber: themeColors.gold || '#F59E0B',
-        amberSoft: 'rgba(245, 158, 11, 0.16)',
-        dockBg: themeColors.dockBg || '#081520',
-        ...themeColors,
-      };
-    }
-    return isDark
+    const base = isDark
       ? {
           bg: '#06121C',
           card: '#0C1E2C',
           surface: '#091722',
           dockBg: '#081520',
           border: '#1B3A4E',
+          divider: '#173041',
           text: '#F0F6FA',
           subtext: '#95AEC0',
           teal: '#14B8A6',
           tealSoft: 'rgba(20, 184, 166, 0.16)',
           amber: '#F59E0B',
           amberSoft: 'rgba(245, 158, 11, 0.16)',
+          accent: '#14B8A6',
+          accentSoft: 'rgba(20, 184, 166, 0.16)',
         }
       : {
           bg: '#F4F7FA',
@@ -120,13 +106,30 @@ export default function ProfileBusinessScreen({
           surface: '#E9EEF3',
           dockBg: '#E6ECF2',
           border: '#CBD5E1',
+          divider: '#D2D9E0',
           text: '#0F172A',
           subtext: '#475569',
           teal: '#0F8A80',
           tealSoft: 'rgba(15, 138, 128, 0.14)',
           amber: '#D97706',
           amberSoft: 'rgba(217, 119, 6, 0.14)',
+          accent: '#0F8A80',
+          accentSoft: 'rgba(15, 138, 128, 0.14)',
         };
+
+    if (!themeColors) return base;
+    const mergedTeal = themeColors.teal || themeColors.accent || base.teal;
+    const mergedAmber = themeColors.amber || themeColors.gold || base.amber;
+    return {
+      ...base,
+      ...themeColors,
+      teal: mergedTeal,
+      tealSoft: themeColors.tealSoft || themeColors.accentSoft || base.tealSoft,
+      amber: mergedAmber,
+      amberSoft: themeColors.amberSoft || base.amberSoft,
+      accent: mergedTeal,
+      accentSoft: themeColors.accentSoft || base.accentSoft,
+    };
   }, [themeColors, isDark]);
 
   const personal = normalized.personal || {};
@@ -167,28 +170,12 @@ export default function ProfileBusinessScreen({
     );
   }, [storefront.slug, displayCompanyName]);
 
-  const storeUrl = `tradesetuu.com/store/${storeSlug}`;
+  const storeUrl = `https://tradesetuu.com/store/${storeSlug}`;
 
   const productsList = useMemo(() => {
     if (Array.isArray(rawProducts) && rawProducts.length > 0) return rawProducts;
-    if (Array.isArray(normalized.products) && normalized.products.length > 0) {
-      return normalized.products;
-    }
-    return [
-      {
-        id: 'prod_1',
-        name: isHi ? 'बासमती राइस 1121' : 'Basmati Rice 1121',
-        subtitle: isHi ? 'प्रीमियम ग्रेड · एक्सपोर्ट क्वालिटी' : 'Premium Grade · Export Quality',
-        imageUrl: null,
-      },
-      {
-        id: 'prod_2',
-        name: isHi ? 'हल्दी (साबुत व पाउडर)' : 'Turmeric (Whole & Powder)',
-        subtitle: isHi ? 'हाई करक्यूमिन · फ़ूड ग्रेड' : 'High Curcumin · Food Grade',
-        imageUrl: null,
-      },
-    ];
-  }, [rawProducts, normalized.products, isHi]);
+    return Array.isArray(normalized.products) ? normalized.products : [];
+  }, [rawProducts, normalized.products]);
 
   const documentsList = useMemo(() => {
     if (Array.isArray(rawDocuments) && rawDocuments.length > 0) return rawDocuments;
@@ -206,31 +193,22 @@ export default function ProfileBusinessScreen({
     return (sum / reviewsList.length).toFixed(1);
   }, [reviewsList]);
 
-  const isActiveCompany = useMemo(() => {
-    const hasDocs = documentsList.length > 0;
-    const hasActivity =
-      (normalized.activityStats?.connectionsCount ?? 0) > 0 ||
-      (normalized.activityStats?.postsCount ?? 0) > 0 ||
-      productsList.length > 0 ||
-      Boolean(normalized.responsePerformance?.responseRate);
-    return hasDocs && hasActivity;
-  }, [
-    documentsList.length,
-    normalized.activityStats,
-    normalized.responsePerformance,
-    productsList.length,
-  ]);
+  const hasUploadedDocs = useMemo(
+    () =>
+      documentsList.some(
+        (d) => d && d.status && String(d.status).toLowerCase() !== 'not_added'
+      ),
+    [documentsList]
+  );
 
-  const strengthPercent = useMemo(() => {
-    let score = 25;
-    if (personal.fullName) score += 15;
-    if (business.companyName) score += 15;
-    if (personal.photoUrl) score += 10;
-    if (business.coverImageUrl) score += 10;
-    if (business.description) score += 10;
-    if (productsList.length > 0) score += 15;
-    return Math.min(100, score);
-  }, [personal, business, productsList]);
+  const hasRecordedActivity = useMemo(() => {
+    const conns = Number(normalized.activityStats?.connectionsCount) || 0;
+    const posts = Number(normalized.activityStats?.postsCount) || 0;
+    const rate = normalized.responsePerformance?.responseRate;
+    return conns > 0 || posts > 0 || productsList.length > 0 || Boolean(rate);
+  }, [normalized.activityStats, normalized.responsePerformance, productsList.length]);
+
+  const isActiveCompany = hasUploadedDocs && hasRecordedActivity;
 
   const triggerEdit = useCallback(() => {
     if (!canShowEditControls) return;
@@ -239,861 +217,28 @@ export default function ProfileBusinessScreen({
     }
   }, [canShowEditControls, onEditProfile, normalized]);
 
-  const handleShareStore = useCallback(async () => {
+  const handleShareProfile = useCallback(async () => {
     if (typeof onShareStore === 'function') {
-      onShareStore(`https://${storeUrl}`);
+      onShareStore(storeUrl);
       return;
     }
     try {
       await Share.share({
-        message: `${displayCompanyName} — https://${storeUrl}`,
-        url: `https://${storeUrl}`,
+        message: `${displayCompanyName} — ${storeUrl}`,
+        url: storeUrl,
       });
     } catch (_e) {}
   }, [onShareStore, displayCompanyName, storeUrl]);
 
-  const handleTwoPagePdf = useCallback(() => {
-    if (typeof onExportTwoPageProfilePdf === 'function') {
-      onExportTwoPageProfilePdf(normalized);
-      return;
-    }
-    Alert.alert(
-      isHi ? '2-पेज कंपनी प्रोफ़ाइल PDF' : '2-Page Company Profile PDF',
-      `${displayCompanyName} · ${storeUrl}`
-    );
-  }, [onExportTwoPageProfilePdf, normalized, isHi, displayCompanyName, storeUrl]);
-
-  const handleCatalogPdf = useCallback(() => {
-    if (typeof onExportCatalogPdf === 'function') {
-      onExportCatalogPdf(normalized, productsList);
-      return;
-    }
-    Alert.alert(
-      isHi ? 'प्रोडक्ट कैटलॉग PDF' : 'Product Catalog PDF',
-      `${displayCompanyName} (${productsList.length} Products)`
-    );
-  }, [onExportCatalogPdf, normalized, productsList, isHi, displayCompanyName]);
-
-  const statsRow = useMemo(
-    () => [
-      {
-        key: 'connections',
-        value: String(normalized.activityStats?.connectionsCount ?? 0),
-        label: isHi ? 'कनेक्शन्स' : 'Connections',
-      },
-      {
-        key: 'products',
-        value: String(productsList.length),
-        label: isHi ? 'प्रोडक्ट्स' : 'Products',
-      },
-      {
-        key: 'posts',
-        value: String(normalized.activityStats?.postsCount ?? 0),
-        label: isHi ? 'पोस्ट्स' : 'Posts',
-      },
-      {
-        key: 'response',
-        value: normalized.responsePerformance?.responseRate
-          ? `${normalized.responsePerformance.responseRate}%`
-          : '—',
-        label: isHi ? 'रिस्पॉन्स रेट' : 'Response Rate',
-      },
-    ],
-    [normalized, productsList.length, isHi]
-  );
-
-  const renderOverviewTab = () => (
-    <View style={styles.tabGroup}>
-      {/* Cover Banner */}
-      <View
-        style={[
-          styles.coverBox,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        {business.coverImageUrl ? (
-          <Image
-            source={{ uri: business.coverImageUrl }}
-            style={styles.coverImg}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={[styles.coverPlaceholder, { backgroundColor: palette.surface }]}>
-            <Text style={[styles.coverCompanyBanner, { color: palette.amber, fontSize: fs(15) }]}>
-              {displayCompanyName}
-            </Text>
-            <Text style={[styles.coverTagline, { color: palette.subtext, fontSize: fs(11.5) }]}>
-              {business.tagline || 'Global Trade Simplified'}
-            </Text>
-          </View>
-        )}
-
-        {canShowEditControls ? (
-          <TouchableOpacity
-            onPress={triggerEdit}
-            activeOpacity={0.85}
-            style={[
-              styles.changeCoverBtn,
-              { backgroundColor: 'rgba(6, 18, 28, 0.84)', borderColor: palette.amber },
-            ]}
-          >
-            <Text style={[styles.changeCoverTxt, { color: palette.text, fontSize: fs(11) }]}>
-              📷 {isHi ? 'कवर बदलें' : 'Change Cover'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {/* Circular Portrait + Badges Strip */}
-      <View style={styles.identityRow}>
-        <View
-          style={[
-            styles.portraitRing,
-            {
-              borderColor: hasGoldRing ? palette.amber : palette.teal,
-              backgroundColor: palette.card,
-            },
-          ]}
-        >
-          {hasGoldRing ? (
-            <Text style={[styles.crownGlyph, { color: palette.amber, fontSize: fs(13) }]}>
-              ♛
-            </Text>
-          ) : null}
-          {showPortrait ? (
-            <Image
-              source={{ uri: personal.photoUrl }}
-              style={styles.portraitImg}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[styles.initialsCircle, { backgroundColor: palette.tealSoft }]}>
-              <Text style={[styles.initialsTxt, { color: palette.teal, fontSize: fs(20) }]}>
-                {String(displayPersonName || 'NJ')
-                  .split(' ')
-                  .map((w) => w[0])
-                  .join('')
-                  .slice(0, 2)
-                  .toUpperCase()}
-              </Text>
-            </View>
-          )}
-          {canShowEditControls ? (
-            <TouchableOpacity
-              onPress={triggerEdit}
-              style={[
-                styles.miniCameraBadge,
-                { backgroundColor: palette.card, borderColor: palette.teal },
-              ]}
-            >
-              <Text style={{ fontSize: fs(10.5), color: palette.text }}>📷</Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.sideBadgesCol}>
-          {isActiveCompany ? (
-            <View
-              style={[
-                styles.activeTopPill,
-                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-              ]}
-            >
-              <Text style={[styles.activeTopTxt, { color: palette.teal, fontSize: fs(11) }]}>
-                ● {isHi ? 'एक्टिव' : 'Active'}
-              </Text>
-            </View>
-          ) : null}
-
-          <ProfileBadgesStrip
-            verification={normalized.verification}
-            subscription={normalized.subscription}
-            responsePerformance={normalized.responsePerformance}
-            isDark={isDark}
-            themeColors={{ accent: palette.teal }}
-            appLanguage={appLanguage}
-            fontScale={scale}
-          />
-        </View>
-      </View>
-
-      {/* Name, Role, Company & Location */}
-      <View style={styles.metaBlock}>
-        <View style={styles.nameInline}>
-          <Text style={[styles.personNameTxt, { color: palette.text, fontSize: fs(20) }]} numberOfLines={1}>
-            {displayPersonName}
-          </Text>
-          <VerificationInlineTicks
-            verification={normalized.verification}
-            subscription={normalized.subscription}
-            fontScale={scale}
-          />
-        </View>
-
-        {personal.designation ? (
-          <Text style={[styles.designationTxt, { color: palette.subtext, fontSize: fs(12.5) }]}>
-            {personal.designation}
-          </Text>
-        ) : null}
-
-        <Text style={[styles.companyHighlightTxt, { color: palette.amber, fontSize: fs(15) }]}>
-          {displayCompanyName}
-        </Text>
-
-        {business.businessType ? (
-          <Text style={[styles.businessTypeTxt, { color: palette.subtext, fontSize: fs(12) }]}>
-            ⇄ {business.businessType}
-          </Text>
-        ) : null}
-
-        {[business.city, business.state, business.country].filter(Boolean).length > 0 ? (
-          <Text style={[styles.locationTxt, { color: palette.subtext, fontSize: fs(12) }]}>
-            📍 {[business.city, business.state, business.country].filter(Boolean).join(', ')}
-          </Text>
-        ) : null}
-      </View>
-
-      {/* Quick Actions (Edit Profile only for own profile & non-visitor) */}
-      <View style={styles.quickActionsRow}>
-        {canShowEditControls ? (
-          <TouchableOpacity
-            onPress={triggerEdit}
-            activeOpacity={0.85}
-            style={[styles.primaryActionBtn, { backgroundColor: palette.teal }]}
-          >
-            <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]} numberOfLines={1}>
-              ✎ {isHi ? 'प्रोफ़ाइल एडिट' : 'Edit Profile'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-
-        <TouchableOpacity
-          onPress={handleShareStore}
-          activeOpacity={0.85}
-          style={[
-            styles.secondaryActionBtn,
-            { backgroundColor: palette.card, borderColor: palette.border },
-          ]}
-        >
-          <Text style={[styles.secondaryActionTxt, { color: palette.text, fontSize: fs(12) }]} numberOfLines={1}>
-            ⇄ {isHi ? 'शेयर' : 'Share Profile'}
-          </Text>
-        </TouchableOpacity>
-
-        {isOwnProfile !== false ? (
-          <TouchableOpacity
-            onPress={() => setIsVisitorPreview((v) => !v)}
-            activeOpacity={0.85}
-            style={[
-              styles.secondaryActionBtn,
-              {
-                backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
-                borderColor: isVisitorPreview ? palette.amber : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.secondaryActionTxt,
-                {
-                  color: isVisitorPreview ? palette.amber : palette.text,
-                  fontSize: fs(12),
-                },
-              ]}
-              numberOfLines={1}
-            >
-              👁 {isVisitorPreview
-                ? isHi ? 'एडिट व्यू' : 'Exit Preview'
-                : isHi ? 'विज़िटर व्यू' : 'Preview as Visitor'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {/* Stats Strip */}
-      <View style={styles.statsGrid}>
-        {statsRow.map((st) => (
-          <View
-            key={st.key}
-            style={[
-              styles.statTile,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.statNum, { color: palette.text, fontSize: fs(15.5) }]}>
-              {st.value}
-            </Text>
-            <Text style={[styles.statLbl, { color: palette.subtext, fontSize: fs(10.5) }]} numberOfLines={1}>
-              {st.label}
-            </Text>
-          </View>
-        ))}
-      </View>
-
-      {/* About the Company */}
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-          🏢 {isHi ? 'कंपनी का परिचय' : 'About the Company'}
-        </Text>
-        <Text
-          style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(12.5) }]}
-          numberOfLines={aboutExpanded ? undefined : 3}
-        >
-          {business.description ||
-            (isHi
-              ? 'अपनी कंपनी, मुख्य प्रोडक्ट्स, क्वालिटी और ट्रेड क्षमताओं का विवरण यहाँ जोड़ें।'
-              : 'Add your company overview, core commodities, quality standards, and trade capabilities.')}
-        </Text>
-        {business.description && business.description.length > 110 ? (
-          <TouchableOpacity onPress={() => setAboutExpanded((e) => !e)}>
-            <Text style={[styles.readMoreLink, { color: palette.teal, fontSize: fs(12) }]}>
-              {aboutExpanded ? (isHi ? 'कम दिखाएँ' : 'Show Less') : isHi ? 'और पढ़ें' : 'Read More'}
-            </Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      {/* Business at a Glance + Profile Strength */}
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-          💼 {isHi ? 'बिज़नेस एक नज़र में' : 'Business at a Glance'}
-        </Text>
-
-        <View style={styles.glanceSplit}>
-          <View style={styles.glanceRowsCol}>
-            {[
-              { k: isHi ? 'बिज़नेस प्रकार' : 'Business Type', v: business.businessType || '—' },
-              {
-                k: isHi ? 'स्थापना वर्ष' : 'Established',
-                v: business.establishedYear ? String(business.establishedYear) : '—',
-              },
-              { k: isHi ? 'टीम आकार' : 'Team Size', v: business.teamSize || '—' },
-              { k: isHi ? 'वेबसाइट' : 'Website', v: business.website || storeUrl },
-            ].map((row) => (
-              <View key={row.k} style={styles.glancePair}>
-                <Text style={[styles.glanceKey, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                  {row.k}
-                </Text>
-                <Text style={[styles.glanceVal, { color: palette.text, fontSize: fs(12) }]} numberOfLines={1}>
-                  {row.v}
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={styles.strengthCol}>
-            <View
-              style={[
-                styles.strengthRing,
-                { borderColor: palette.teal, backgroundColor: palette.surface },
-              ]}
-            >
-              <Text style={[styles.strengthSub, { color: palette.subtext, fontSize: fs(9.5) }]}>
-                {isHi ? 'प्रोफ़ाइल' : 'Strength'}
-              </Text>
-              <Text style={[styles.strengthPct, { color: palette.teal, fontSize: fs(16.5) }]}>
-                {`${strengthPercent}%`}
-              </Text>
-            </View>
-
-            {canShowEditControls ? (
-              <TouchableOpacity
-                onPress={() => {
-                  setEditPenVisible(true);
-                  triggerEdit();
-                }}
-                style={[styles.improveBtn, { backgroundColor: palette.teal }]}
-              >
-                <Text style={[styles.improveBtnTxt, { fontSize: fs(11.5) }]}>
-                  ↑ {isHi ? 'सुधारें' : 'Improve'}
-                </Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-      </View>
-
-      {/* Storefront Preview Card -> Opens Storefront Tab */}
-      <TouchableOpacity
-        onPress={() => setActiveTab('storefront')}
-        activeOpacity={0.85}
-        style={[
-          styles.storeJumpCard,
-          { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-        ]}
-      >
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.storeJumpTitle, { color: palette.amber, fontSize: fs(13.5) }]}>
-            ❖ {isHi ? 'स्टोरफ़्रंट · कैटलॉग व PDF देखें' : 'Open Storefront · Catalog & PDFs'}
-          </Text>
-          <Text style={[styles.storeJumpSub, { color: palette.text, fontSize: fs(11.5) }]} numberOfLines={1}>
-            {storeUrl}
-          </Text>
-        </View>
-        <Text style={{ color: palette.amber, fontSize: fs(18), fontWeight: '900' }}>→</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderStorefrontTab = () => (
-    <View style={styles.tabGroup}>
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(15) }]}>
-              🏪 {isHi ? 'हमारा स्टोरफ़्रंट' : 'Our Storefront'}
-            </Text>
-            <Text style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(11.5) }]}>
-              {storefront.title ||
-                (isHi
-                  ? 'हमारे प्रोडक्ट्स · क्षमताएं · ग्लोबल बायर्स के लिए'
-                  : 'Our Products · Our Capabilities · For Global Buyers')}
-            </Text>
-          </View>
-          <TouchableOpacity onPress={handleShareStore} style={styles.extLinkBtn}>
-            <Text style={{ color: palette.teal, fontSize: fs(15), fontWeight: '800' }}>↗</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View
-          style={[
-            styles.storeBannerBox,
-            { backgroundColor: palette.surface, borderColor: palette.border },
-          ]}
-        >
-          {storefront.bannerUrl || business.coverImageUrl ? (
-            <Image
-              source={{ uri: storefront.bannerUrl || business.coverImageUrl }}
-              style={styles.storeBannerImg}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={styles.storeBannerPlaceholder}>
-              <Text style={[styles.storeBannerTitle, { color: palette.amber, fontSize: fs(14) }]}>
-                {displayCompanyName}
-              </Text>
-              <Text style={[styles.storeBannerSub, { color: palette.text, fontSize: fs(11.5) }]}>
-                {storeUrl}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <View style={styles.pdfActionsRow}>
-          <TouchableOpacity
-            onPress={handleTwoPagePdf}
-            activeOpacity={0.85}
-            style={[
-              styles.pdfActionBtn,
-              { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-            ]}
-          >
-            <Text style={[styles.pdfActionTxt, { color: palette.amber, fontSize: fs(11.5) }]} numberOfLines={1}>
-              📄 {isHi ? '2-पेज प्रोफ़ाइल PDF' : '2-Page Profile PDF'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={handleCatalogPdf}
-            activeOpacity={0.85}
-            style={[
-              styles.pdfActionBtn,
-              { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-            ]}
-          >
-            <Text style={[styles.pdfActionTxt, { color: palette.teal, fontSize: fs(11.5) }]} numberOfLines={1}>
-              📑 {isHi ? 'कैटलॉग PDF' : 'Catalog PDF'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.capabilityGrid}>
-          {[
-            { icon: '🛡', label: isHi ? 'क्वालिटी सुनिश्चित' : 'Quality Assured' },
-            { icon: '🚢', label: isHi ? 'एक्सपोर्ट रेडी' : 'Export Ready' },
-            { icon: '📦', label: isHi ? 'बल्क सप्लाई' : 'Bulk Supply' },
-            { icon: '🌐', label: isHi ? 'ग्लोबल डिलीवरी' : 'Global Delivery' },
-          ].map((cap) => (
-            <View
-              key={cap.label}
-              style={[
-                styles.capabilityPill,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <Text style={{ fontSize: fs(12) }}>{cap.icon}</Text>
-              <Text style={[styles.capabilityTxt, { color: palette.text, fontSize: fs(10.5) }]} numberOfLines={1}>
-                {cap.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.text, fontSize: fs(14) }]}>
-          ❖ {isHi ? 'प्रोडक्ट श्रेणियाँ' : 'Product Categories'}
-        </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catScrollRow}>
-          {DEFAULT_CATEGORIES.map((cat) => (
-            <View
-              key={cat.id}
-              style={[
-                styles.catCard,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <View style={[styles.catThumb, { backgroundColor: palette.amberSoft }]}>
-                <Text style={{ fontSize: fs(18) }}>{cat.icon}</Text>
-              </View>
-              <Text style={[styles.catLabel, { color: palette.text, fontSize: fs(11.5) }]} numberOfLines={1}>
-                {cat.name}
-              </Text>
-            </View>
-          ))}
-        </ScrollView>
-      </View>
-
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.text, fontSize: fs(14) }]}>
-          🔖 {isHi ? 'प्रमुख प्रोडक्ट्स व कैटलॉग' : 'Featured Products & Catalog'}
-        </Text>
-
-        <View style={styles.featuredGrid}>
-          {productsList.map((prod, idx) => {
-            const pId = prod.id || `fp_${idx}`;
-            const pName = prod.productName || prod.name || 'Product';
-            const pSub =
-              prod.subtitle ||
-              (prod.minimumOrderQuantity ? `MOQ: ${prod.minimumOrderQuantity}` : 'Export Grade');
-            const pImg = prod.imageUrl || (Array.isArray(prod.images) && prod.images[0]) || null;
-            const isLiked = likedProductIds.includes(pId);
-
-            return (
-              <View
-                key={pId}
-                style={[
-                  styles.featuredCard,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <View style={[styles.featuredImgBox, { backgroundColor: palette.card }]}>
-                  {pImg ? (
-                    <Image source={{ uri: pImg }} style={styles.featuredImg} resizeMode="cover" />
-                  ) : (
-                    <Text style={{ fontSize: fs(26), color: palette.amber }}>📦</Text>
-                  )}
-                  <TouchableOpacity
-                    onPress={() =>
-                      setLikedProductIds((prev) =>
-                        prev.includes(pId) ? prev.filter((x) => x !== pId) : [...prev, pId]
-                      )
-                    }
-                    style={[styles.heartBtn, { backgroundColor: 'rgba(6, 18, 28, 0.7)' }]}
-                  >
-                    <Text style={{ color: isLiked ? '#F87171' : '#FFFFFF', fontSize: fs(12) }}>
-                      {isLiked ? '♥' : '♡'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.featuredTitle, { color: palette.text, fontSize: fs(12.5) }]} numberOfLines={1}>
-                  {pName}
-                </Text>
-                <Text style={[styles.featuredSub, { color: palette.subtext, fontSize: fs(10.5) }]} numberOfLines={1}>
-                  {pSub}
-                </Text>
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-          🏬 {isHi ? 'स्टोर विवरण' : 'Store Details'}
-        </Text>
-
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailKey, { color: palette.subtext, fontSize: fs(11.5) }]}>
-            {isHi ? 'स्टोर URL' : 'Store URL'}
-          </Text>
-          <Text style={[styles.detailVal, { color: palette.teal, fontSize: fs(12) }]} numberOfLines={1}>
-            {storeUrl}
-          </Text>
-        </View>
-
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailKey, { color: palette.subtext, fontSize: fs(11.5) }]}>
-            {isHi ? 'सप्लाई क्षमता' : 'Supply Capacity'}
-          </Text>
-          <Text style={[styles.detailVal, { color: palette.text, fontSize: fs(12) }]} numberOfLines={1}>
-            {isHi ? 'बल्क · कंटेनर · वर्ष भर' : 'Bulk · Container · Year-round'}
-          </Text>
-        </View>
-
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailKey, { color: palette.subtext, fontSize: fs(11.5) }]}>
-            MOQ
-          </Text>
-          <Text style={[styles.detailVal, { color: palette.text, fontSize: fs(12) }]} numberOfLines={1}>
-            {isHi ? 'प्रोडक्ट व गंतव्य के अनुसार' : 'As per product & destination'}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.storeCtaRow}>
-        <TouchableOpacity
-          onPress={() => {
-            if (typeof onSendEnquiry === 'function') onSendEnquiry(normalized);
-            else handleShareStore();
-          }}
-          activeOpacity={0.85}
-          style={[styles.enquiryBtn, { backgroundColor: palette.teal }]}
-        >
-          <Text style={[styles.enquiryBtnTxt, { fontSize: fs(12.5) }]} numberOfLines={1}>
-            ✉ {isHi ? 'पूछताछ भेजें' : 'Send Enquiry'}
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => {
-            if (typeof onOpenFullStore === 'function') onOpenFullStore(normalized);
-            else handleShareStore();
-          }}
-          activeOpacity={0.85}
-          style={[
-            styles.fullStoreBtn,
-            { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-          ]}
-        >
-          <Text style={[styles.fullStoreBtnTxt, { color: palette.amber, fontSize: fs(12.5) }]} numberOfLines={1}>
-            ↗ {isHi ? 'पूरा स्टोर देखें' : 'View Full Store'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  const renderDocumentsTab = () => (
-    <View style={styles.tabGroup}>
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-            📄 {isHi ? 'बिज़नेस डॉक्यूमेंट्स व सत्यापन' : 'Business Documents & Verification'}
-          </Text>
-          {isActiveCompany ? (
-            <View
-              style={[
-                styles.activeTopPill,
-                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-              ]}
-            >
-              <Text style={[styles.activeTopTxt, { color: palette.teal, fontSize: fs(10.5) }]}>
-                ● {isHi ? 'एक्टिव' : 'Active'}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        <Text style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(12) }]}>
-          {isHi
-            ? 'अपलोड किए गए दस्तावेज़ और एक्टिविटी रिकॉर्ड के आधार पर कंपनी की एक्टिव स्थिति दिखती है।'
-            : 'Company active status reflects uploaded documents and recorded trade activity.'}
-        </Text>
-
-        {documentsList.length > 0 ? (
-          documentsList.map((doc, idx) => (
-            <View
-              key={doc.id || `doc_${idx}`}
-              style={[styles.listRowItem, { borderBottomColor: palette.border }]}
-            >
-              <Text style={[styles.listItemTitle, { color: palette.text, fontSize: fs(13) }]}>
-                {doc.label || doc.fileName || 'Document'}
-              </Text>
-              <Text style={[styles.listItemSub, { color: palette.teal, fontSize: fs(11.5) }]}>
-                {`Status: ${doc.status || 'uploaded'}`}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(12), marginTop: 4 }]}>
-            {isHi
-              ? 'अभी कोई दस्तावेज़ अपलोड नहीं है। IEC, GST, FSSAI, APEDA या ISO सर्टिफिकेट जोड़ें।'
-              : 'No documents uploaded yet. Add IEC, GST, FSSAI, APEDA, or ISO certificates.'}
-          </Text>
-        )}
-      </View>
-    </View>
-  );
-
-  const renderActivityTab = () => (
-    <View style={styles.tabGroup}>
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-            📊 {isHi ? 'वास्तविक बिज़नेस एक्टिविटी' : 'Real Business Activity'}
-          </Text>
-          {isActiveCompany ? (
-            <View
-              style={[
-                styles.activeTopPill,
-                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-              ]}
-            >
-              <Text style={[styles.activeTopTxt, { color: palette.teal, fontSize: fs(10.5) }]}>
-                ● {isHi ? 'एक्टिव' : 'Active'}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-
-        <View style={styles.statsGrid}>
-          {statsRow.map((st) => (
-            <View
-              key={st.key}
-              style={[
-                styles.statTile,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.statNum, { color: palette.text, fontSize: fs(15) }]}>
-                {st.value}
-              </Text>
-              <Text style={[styles.statLbl, { color: palette.subtext, fontSize: fs(10.5) }]} numberOfLines={1}>
-                {st.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-            ★ {isHi ? 'इन-ऐप रेटिंग और रिव्यूज़' : 'In-App Ratings & Reviews'}
-          </Text>
-          {averageRating ? (
-            <Text style={[styles.ratingBadgeTxt, { color: palette.amber, fontSize: fs(13) }]}>
-              {`★ ${averageRating} (${reviewsList.length})`}
-            </Text>
-          ) : null}
-        </View>
-
-        {reviewsList.length > 0 ? (
-          reviewsList.map((rev, idx) => (
-            <View
-              key={rev.id || `rev_${idx}`}
-              style={[styles.listRowItem, { borderBottomColor: palette.border }]}
-            >
-              <Text style={[styles.listItemTitle, { color: palette.text, fontSize: fs(13) }]}>
-                {`${rev.reviewerName || 'Verified Partner'} · ${'★'.repeat(
-                  Math.min(5, Math.max(1, Number(rev.rating) || 5))
-                )}`}
-              </Text>
-              <Text style={[styles.listItemSub, { color: palette.subtext, fontSize: fs(12) }]}>
-                {rev.comment || ''}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(12) }]}>
-            {isHi
-              ? 'अभी कोई इन-ऐप रिव्यू दर्ज नहीं है।'
-              : 'No in-app reviews recorded yet.'}
-          </Text>
-        )}
-      </View>
-    </View>
-  );
-
-  const renderMoreTab = () => (
-    <View style={styles.tabGroup}>
-      <View
-        style={[
-          styles.sectionCard,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <Text style={[styles.sectionHeadingTxt, { color: palette.amber, fontSize: fs(14.5) }]}>
-          ⋯ {isHi ? 'अतिरिक्त विकल्प और शेयरिंग' : 'More Options & Sharing'}
-        </Text>
-        <Text style={[styles.bodyCopyTxt, { color: palette.subtext, fontSize: fs(12) }]}>
-          {`${isHi ? 'पब्लिक स्टोर URL' : 'Public Store URL'}: https://${storeUrl}`}
-        </Text>
-
-        <View style={styles.pdfActionsRow}>
-          <TouchableOpacity
-            onPress={handleShareStore}
-            style={[
-              styles.pdfActionBtn,
-              { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-            ]}
-          >
-            <Text style={[styles.pdfActionTxt, { color: palette.teal, fontSize: fs(12) }]}>
-              ⇄ {isHi ? 'स्टोर लिंक शेयर करें' : 'Share Store Link'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={handleTwoPagePdf}
-            style={[
-              styles.pdfActionBtn,
-              { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-            ]}
-          >
-            <Text style={[styles.pdfActionTxt, { color: palette.amber, fontSize: fs(12) }]}>
-              📄 {isHi ? '2-पेज प्रोफ़ाइल PDF' : '2-Page Profile PDF'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
+  const statsForActivity = useMemo(
+    () => ({
+      ...(normalized.activityStats || {}),
+      productsCount:
+        productsList.length > 0
+          ? productsList.length
+          : normalized.activityStats?.productsCount,
+    }),
+    [normalized.activityStats, productsList.length]
   );
 
   return (
@@ -1103,7 +248,7 @@ export default function ProfileBusinessScreen({
         backgroundColor={palette.bg}
       />
 
-      {/* Clean Top Header (No Edit Pen in Top Bar) */}
+      {/* Top Header */}
       <View
         style={[
           styles.topBar,
@@ -1144,7 +289,7 @@ export default function ProfileBusinessScreen({
             ]}
           >
             <Text style={[styles.activeTopTxt, { color: palette.teal, fontSize: fs(10.5) }]}>
-              ● {isHi ? 'एक्टिव' : 'Active'}
+              {`● ${isHi ? 'एक्टिव' : 'Active'}`}
             </Text>
           </View>
         ) : null}
@@ -1158,7 +303,7 @@ export default function ProfileBusinessScreen({
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={handleShareStore}
+          onPress={handleShareProfile}
           style={styles.topIconTouch}
           activeOpacity={0.8}
         >
@@ -1174,18 +319,364 @@ export default function ProfileBusinessScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Active Tab Content */}
+      {/* Main Content */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollBody}
       >
-        {activeTab === 'overview' ? renderOverviewTab() : null}
-        {activeTab === 'storefront' ? renderStorefrontTab() : null}
-        {activeTab === 'documents' ? renderDocumentsTab() : null}
-        {activeTab === 'activity' ? renderActivityTab() : null}
-        {activeTab === 'more' ? renderMoreTab() : null}
+        {/* Cover Banner */}
+        <View
+          style={[
+            styles.coverBox,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          {business.coverImageUrl ? (
+            <Image
+              source={{ uri: business.coverImageUrl }}
+              style={styles.coverImg}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={[styles.coverPlaceholder, { backgroundColor: palette.surface }]}>
+              <Text style={[styles.coverCompanyBanner, { color: palette.amber, fontSize: fs(15) }]}>
+                {displayCompanyName}
+              </Text>
+              <Text style={[styles.coverTagline, { color: palette.subtext, fontSize: fs(11.5) }]}>
+                {business.tagline || 'Global Trade Simplified'}
+              </Text>
+            </View>
+          )}
 
-        {/* Re-enable Edit Option for Own Profile when Hidden after Save */}
+          {canShowEditControls ? (
+            <TouchableOpacity
+              onPress={triggerEdit}
+              activeOpacity={0.85}
+              style={[
+                styles.changeCoverBtn,
+                { backgroundColor: 'rgba(6, 18, 28, 0.84)', borderColor: palette.amber },
+              ]}
+            >
+              <Text style={[styles.changeCoverTxt, { color: palette.text, fontSize: fs(11) }]}>
+                {`📷 ${isHi ? 'कवर बदलें' : 'Change Cover'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Single Circular Portrait + Badges Strip */}
+        <View style={styles.identityRow}>
+          <View
+            style={[
+              styles.portraitRing,
+              {
+                borderColor: hasGoldRing ? palette.amber : palette.teal,
+                backgroundColor: palette.card,
+              },
+            ]}
+          >
+            {hasGoldRing ? (
+              <Text style={[styles.crownGlyph, { color: palette.amber, fontSize: fs(13) }]}>
+                ♛
+              </Text>
+            ) : null}
+            {showPortrait ? (
+              <Image
+                source={{ uri: personal.photoUrl }}
+                style={styles.portraitImg}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={[styles.initialsCircle, { backgroundColor: palette.tealSoft }]}>
+                <Text style={[styles.initialsTxt, { color: palette.teal, fontSize: fs(20) }]}>
+                  {String(displayPersonName || 'NJ')
+                    .split(' ')
+                    .map((w) => w[0])
+                    .join('')
+                    .slice(0, 2)
+                    .toUpperCase()}
+                </Text>
+              </View>
+            )}
+            {canShowEditControls ? (
+              <TouchableOpacity
+                onPress={triggerEdit}
+                style={[
+                  styles.miniCameraBadge,
+                  { backgroundColor: palette.card, borderColor: palette.teal },
+                ]}
+              >
+                <Text style={{ fontSize: fs(10.5), color: palette.text }}>📷</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View style={styles.sideBadgesCol}>
+            {isActiveCompany ? (
+              <View
+                style={[
+                  styles.activeTopPill,
+                  { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+                ]}
+              >
+                <Text style={[styles.activeTopTxt, { color: palette.teal, fontSize: fs(11) }]}>
+                  {`● ${isHi ? 'एक्टिव' : 'Active'}`}
+                </Text>
+              </View>
+            ) : null}
+
+            <ProfileBadgesStrip
+              verification={normalized.verification}
+              subscription={normalized.subscription}
+              responsePerformance={normalized.responsePerformance}
+              isDark={isDark}
+              themeColors={{ accent: palette.teal }}
+              appLanguage={appLanguage}
+              fontScale={scale}
+            />
+          </View>
+        </View>
+
+        {/* Name, Role, Company & Location */}
+        <View style={styles.metaBlock}>
+          <View style={styles.nameInline}>
+            <Text style={[styles.personNameTxt, { color: palette.text, fontSize: fs(20) }]} numberOfLines={1}>
+              {displayPersonName}
+            </Text>
+            <VerificationInlineTicks
+              verification={normalized.verification}
+              subscription={normalized.subscription}
+              fontScale={scale}
+            />
+          </View>
+
+          {personal.designation ? (
+            <Text style={[styles.designationTxt, { color: palette.subtext, fontSize: fs(12.5) }]}>
+              {personal.designation}
+            </Text>
+          ) : null}
+
+          <Text style={[styles.companyHighlightTxt, { color: palette.amber, fontSize: fs(15) }]}>
+            {displayCompanyName}
+          </Text>
+
+          {business.businessType ? (
+            <Text style={[styles.businessTypeTxt, { color: palette.subtext, fontSize: fs(12) }]}>
+              {`⇄ ${business.businessType}`}
+            </Text>
+          ) : null}
+
+          {[business.city, business.state, business.country].filter(Boolean).length > 0 ? (
+            <Text style={[styles.locationTxt, { color: palette.subtext, fontSize: fs(12) }]}>
+              {`📍 ${[business.city, business.state, business.country].filter(Boolean).join(', ')}`}
+            </Text>
+          ) : null}
+        </View>
+
+        {/* Quick Actions in Profile Body (Edit Profile only for own profile & non-visitor) */}
+        <View style={styles.quickActionsRow}>
+          {canShowEditControls ? (
+            <TouchableOpacity
+              onPress={triggerEdit}
+              activeOpacity={0.85}
+              style={[styles.primaryActionBtn, { backgroundColor: palette.teal }]}
+            >
+              <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]} numberOfLines={1}>
+                {`✎ ${isHi ? 'प्रोफ़ाइल एडिट' : 'Edit Profile'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
+            onPress={handleShareProfile}
+            activeOpacity={0.85}
+            style={[
+              styles.secondaryActionBtn,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.secondaryActionTxt, { color: palette.text, fontSize: fs(12) }]} numberOfLines={1}>
+              {`⇄ ${isHi ? 'शेयर' : 'Share Profile'}`}
+            </Text>
+          </TouchableOpacity>
+
+          {isOwnProfile !== false ? (
+            <TouchableOpacity
+              onPress={() => setIsVisitorPreview((v) => !v)}
+              activeOpacity={0.85}
+              style={[
+                styles.secondaryActionBtn,
+                {
+                  backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
+                  borderColor: isVisitorPreview ? palette.amber : palette.border,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.secondaryActionTxt,
+                  {
+                    color: isVisitorPreview ? palette.amber : palette.text,
+                    fontSize: fs(12),
+                  },
+                ]}
+                numberOfLines={1}
+              >
+                {`👁 ${
+                  isVisitorPreview
+                    ? isHi
+                      ? 'एडिट व्यू'
+                      : 'Exit Preview'
+                    : isHi
+                    ? 'विज़िटर व्यू'
+                    : 'Preview as Visitor'
+                }`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Tab 1: Overview */}
+        {activeTab === 'overview' ? (
+          <ProfileOverview
+            profile={normalized}
+            productsCount={productsList.length}
+            canEdit={canShowEditControls}
+            onImproveProfile={() => {
+              setEditPenVisible(true);
+              triggerEdit();
+            }}
+            onOpenStorefront={() => setActiveTab('storefront')}
+            isDark={isDark}
+            themeColors={palette}
+            appLanguage={appLanguage}
+            fontScale={scale}
+          />
+        ) : null}
+
+        {/* Tab 2: Storefront */}
+        {activeTab === 'storefront' ? (
+          <StorefrontPreview
+            profile={normalized}
+            products={productsList}
+            isBetaMode={isBetaMode}
+            isDark={isDark}
+            themeColors={palette}
+            appLanguage={appLanguage}
+            fontScale={scale}
+            onShareWebStore={onShareStore || handleShareProfile}
+            onExportCatalogPdf={onExportCatalogPdf}
+            onExportTwoPageProfilePdf={onExportTwoPageProfilePdf}
+            onQuickAddProduct={onQuickAddProduct}
+            onAskSetuAi={onAskSetuAi}
+          />
+        ) : null}
+
+        {/* Tab 3: Documents */}
+        {activeTab === 'documents' ? (
+          <DocumentShowcase
+            documents={documentsList}
+            hasActivity={hasRecordedActivity}
+            isVisitorView={isOwnProfile === false || isVisitorPreview}
+            onSelectDocument={onSelectDocument}
+            onUploadDocument={onUploadDocument || triggerEdit}
+            onRequestAccess={onRequestDocumentAccess}
+            onShareSummary={onShareDocumentSummary || handleShareProfile}
+            isDark={isDark}
+            themeColors={palette}
+            appLanguage={appLanguage}
+            fontScale={scale}
+          />
+        ) : null}
+
+        {/* Tab 4: Activity + In-App Ratings & Reviews */}
+        {activeTab === 'activity' ? (
+          <View style={styles.activityStack}>
+            <ActivityStats
+              stats={statsForActivity}
+              responsePerformance={normalized.responsePerformance}
+              hasUploadedDocuments={hasUploadedDocs}
+              isDark={isDark}
+              themeColors={palette}
+              appLanguage={appLanguage}
+              fontScale={scale}
+            />
+
+            <View
+              style={[
+                styles.reviewsCard,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
+            >
+              <View style={styles.reviewsHeader}>
+                <Text style={[styles.reviewsTitle, { color: palette.amber, fontSize: fs(14.5) }]}>
+                  {`★ ${isHi ? 'इन-ऐप रेटिंग और रिव्यूज़' : 'In-App Ratings & Reviews'}`}
+                </Text>
+                {averageRating ? (
+                  <Text style={[styles.ratingScore, { color: palette.teal, fontSize: fs(13) }]}>
+                    {`★ ${averageRating} (${reviewsList.length})`}
+                  </Text>
+                ) : null}
+              </View>
+
+              {reviewsList.length > 0 ? (
+                reviewsList.map((rev, idx) => (
+                  <View
+                    key={rev.id || `rev_${idx}`}
+                    style={[styles.reviewItem, { borderBottomColor: palette.divider }]}
+                  >
+                    <Text style={[styles.reviewerName, { color: palette.text, fontSize: fs(12.5) }]}>
+                      {`${rev.reviewerName || 'Verified Partner'} · ${'★'.repeat(
+                        Math.min(5, Math.max(1, Number(rev.rating) || 5))
+                      )}`}
+                    </Text>
+                    {rev.comment ? (
+                      <Text style={[styles.reviewComment, { color: palette.subtext, fontSize: fs(12) }]}>
+                        {rev.comment}
+                      </Text>
+                    ) : null}
+                  </View>
+                ))
+              ) : (
+                <Text style={[styles.emptyReviewTxt, { color: palette.subtext, fontSize: fs(12) }]}>
+                  {isHi
+                    ? 'अभी कोई इन-ऐप रिव्यू दर्ज नहीं है।'
+                    : 'No in-app reviews recorded yet.'}
+                </Text>
+              )}
+            </View>
+          </View>
+        ) : null}
+
+        {/* Tab 5: More */}
+        {activeTab === 'more' ? (
+          <View
+            style={[
+              styles.moreCard,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+          >
+            <Text style={[styles.reviewsTitle, { color: palette.amber, fontSize: fs(14.5) }]}>
+              {`⋯ ${isHi ? 'अतिरिक्त विकल्प' : 'More Options'}`}
+            </Text>
+            <Text style={[styles.reviewComment, { color: palette.subtext, fontSize: fs(12) }]}>
+              {`${isHi ? 'स्टोर लिंक' : 'Store Link'}: ${storeUrl}`}
+            </Text>
+            <TouchableOpacity
+              onPress={handleShareProfile}
+              style={[
+                styles.moreShareBtn,
+                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+              ]}
+            >
+              <Text style={[styles.moreShareTxt, { color: palette.teal, fontSize: fs(12) }]}>
+                {`⇄ ${isHi ? 'स्टोर लिंक शेयर करें' : 'Share Store Link'}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
+
+        {/* Re-enable Edit when Hidden after Save */}
         {isOwnProfile !== false && !isVisitorPreview && !editPenVisible ? (
           <TouchableOpacity
             onPress={() => {
@@ -1199,61 +690,21 @@ export default function ProfileBusinessScreen({
             ]}
           >
             <Text style={[styles.reEditBtnTxt, { color: palette.amber, fontSize: fs(12.5) }]}>
-              ✎ {isHi ? 'प्रोफ़ाइल दोबारा एडिट करें' : 'Edit Profile Again'}
+              {`✎ ${isHi ? 'प्रोफ़ाइल दोबारा एडिट करें' : 'Edit Profile Again'}`}
             </Text>
           </TouchableOpacity>
         ) : null}
       </ScrollView>
 
-      {/* Bottom Navigation (No Center '+' Button) */}
-      <View
-        style={[
-          styles.bottomDock,
-          { backgroundColor: palette.dockBg, borderTopColor: palette.border },
-        ]}
-      >
-        {PROFILE_BOTTOM_TABS.map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <TouchableOpacity
-              key={tab.id}
-              activeOpacity={0.82}
-              onPress={() => setActiveTab(tab.id)}
-              style={[
-                styles.bottomTabItem,
-                active && {
-                  backgroundColor: palette.amberSoft,
-                  borderColor: palette.amber,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.bottomTabIcon,
-                  {
-                    color: active ? palette.amber : palette.teal,
-                    fontSize: fs(15),
-                  },
-                ]}
-              >
-                {tab.icon}
-              </Text>
-              <Text
-                style={[
-                  styles.bottomTabLabel,
-                  {
-                    color: active ? palette.amber : palette.subtext,
-                    fontSize: fs(10.5),
-                  },
-                ]}
-                numberOfLines={1}
-              >
-                {isHi ? tab.hiLabel : tab.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      {/* Profile Bottom Navigation (No '+' Button) */}
+      <ProfileBottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        isDark={isDark}
+        themeColors={palette}
+        appLanguage={appLanguage}
+        fontScale={scale}
+      />
     </SafeAreaView>
   );
 }
@@ -1298,7 +749,6 @@ const styles = StyleSheet.create({
   activeTopTxt: { fontWeight: '800' },
   topIconTouch: { padding: 3 },
   scrollBody: { padding: 14, gap: 12, paddingBottom: 92 },
-  tabGroup: { gap: 12 },
   coverBox: {
     height: 152,
     borderRadius: 16,
@@ -1394,178 +844,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   secondaryActionTxt: { fontWeight: '800' },
-  statsGrid: { flexDirection: 'row', gap: 7 },
-  statTile: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statNum: { fontWeight: '900' },
-  statLbl: { fontWeight: '600' },
-  sectionCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 13,
-    gap: 8,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  sectionHeadingTxt: { fontWeight: '900' },
-  ratingBadgeTxt: { fontWeight: '900' },
-  bodyCopyTxt: { lineHeight: 19, fontWeight: '500' },
-  readMoreLink: { fontWeight: '800' },
-  extLinkBtn: { padding: 4 },
-  glanceSplit: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  glanceRowsCol: { flex: 1, gap: 6 },
-  glancePair: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  glanceKey: { fontWeight: '600' },
-  glanceVal: { fontWeight: '800', flexShrink: 1 },
-  strengthCol: { alignItems: 'center', gap: 7 },
-  strengthRing: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  strengthSub: { fontWeight: '700' },
-  strengthPct: { fontWeight: '900' },
-  improveBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
-  improveBtnTxt: { color: '#06121C', fontWeight: '900' },
-  storeJumpCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: 13,
+  activityStack: { gap: 12 },
+  reviewsCard: {
     borderRadius: 14,
     borderWidth: 1,
+    padding: 14,
+    gap: 8,
+  },
+  reviewsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  reviewsTitle: { fontWeight: '800' },
+  ratingScore: { fontWeight: '900' },
+  reviewItem: { paddingVertical: 8, borderBottomWidth: 1, gap: 2 },
+  reviewerName: { fontWeight: '800' },
+  reviewComment: { fontWeight: '500' },
+  emptyReviewTxt: { fontWeight: '500' },
+  moreCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
     gap: 10,
   },
-  storeJumpTitle: { fontWeight: '900' },
-  storeJumpSub: { fontWeight: '600', marginTop: 2 },
-  storeBannerBox: {
-    height: 118,
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  storeBannerImg: { width: '100%', height: '100%' },
-  storeBannerPlaceholder: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 12,
-    gap: 4,
-  },
-  storeBannerTitle: { fontWeight: '900' },
-  storeBannerSub: { fontWeight: '600', textAlign: 'center' },
-  pdfActionsRow: { flexDirection: 'row', gap: 8 },
-  pdfActionBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
+  moreShareBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  pdfActionTxt: { fontWeight: '800' },
-  capabilityGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  capabilityPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  capabilityTxt: { fontWeight: '700' },
-  catScrollRow: { gap: 8 },
-  catCard: {
-    width: 82,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 7,
-    alignItems: 'center',
-    gap: 5,
-  },
-  catThumb: {
-    width: 58,
-    height: 46,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  catLabel: { fontWeight: '800' },
-  featuredGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  featuredCard: {
-    width: '48.5%',
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 8,
-    gap: 5,
-  },
-  featuredImgBox: {
-    height: 82,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  featuredImg: { width: '100%', height: '100%' },
-  heartBtn: {
-    position: 'absolute',
-    right: 6,
-    top: 6,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featuredTitle: { fontWeight: '800' },
-  featuredSub: { fontWeight: '600' },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 2,
-  },
-  detailKey: { fontWeight: '600' },
-  detailVal: { fontWeight: '800', flexShrink: 1 },
-  storeCtaRow: { flexDirection: 'row', gap: 8 },
-  enquiryBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  enquiryBtnTxt: { color: '#06121C', fontWeight: '900' },
-  fullStoreBtn: {
-    flex: 1,
-    paddingVertical: 11,
-    borderRadius: 11,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullStoreBtnTxt: { fontWeight: '900' },
-  listRowItem: { paddingVertical: 8, borderBottomWidth: 1, gap: 2 },
-  listItemTitle: { fontWeight: '800' },
-  listItemSub: { fontWeight: '600' },
+  moreShareTxt: { fontWeight: '800' },
   reEditBtn: {
     paddingVertical: 11,
     borderRadius: 12,
@@ -1574,29 +885,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   reEditBtnTxt: { fontWeight: '900' },
-  bottomDock: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingVertical: 7,
-    borderTopWidth: 1,
-    gap: 4,
-  },
-  bottomTabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    gap: 2,
-  },
-  bottomTabIcon: { fontWeight: '800' },
-  bottomTabLabel: { fontWeight: '800' },
 });
