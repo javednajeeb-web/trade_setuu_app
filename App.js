@@ -80,6 +80,32 @@ try {
   }
 }
 
+let ProfileBusinessScreen = null;
+try {
+  const m = require('./src/features/profile/screens/ProfileBusinessScreen');
+  ProfileBusinessScreen = m?.default || m || null;
+} catch (e1) {
+  try {
+    const mAlt = require('./src/src/features/profile/screens/ProfileBusinessScreen');
+    ProfileBusinessScreen = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileBusinessScreen not found yet', e2);
+  }
+}
+
+let ProfileEditScreen = null;
+try {
+  const m = require('./src/features/profile/screens/ProfileEditScreen');
+  ProfileEditScreen = m?.default || m || null;
+} catch (e1) {
+  try {
+    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
+    ProfileEditScreen = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
+  }
+}
+
 let NotificationsScreen = null;
 try {
   const m = require('./src/src/features/notifications/screens/NotificationsScreen');
@@ -774,6 +800,23 @@ function TradeSetuuMainApp() {
   const [userRole, setUserRole] = useState('Exporter & Trader');
   const [loginMobile, setLoginMobile] = useState('+91 98261 00000');
 
+  const [profileScreenOpen, setProfileScreenOpen] = useState(false);
+  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [profileRecord, setProfileRecord] = useState(() => ({
+    personal: {
+      fullName: 'Najeeb Javed',
+      designation: 'Exporter & Trader',
+      photoUrl: null,
+      showPersonalPhoto: true,
+    },
+    business: {
+      companyName: 'UA EXIM Overseas',
+      businessType: 'Exporter & Trader',
+      city: 'Raipur',
+      country: 'India',
+    },
+  }));
+
   const [activeTab, setActiveTab] = useState('feed');
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
@@ -878,6 +921,42 @@ function TradeSetuuMainApp() {
   const T = resolveThemeTokens(themeMode, systemScheme);
   const { isDark, themeString } = T;
 
+  const syncedProfile = useMemo(
+    () => ({
+      ...profileRecord,
+      personal: {
+        ...(profileRecord?.personal || {}),
+        fullName: profileRecord?.personal?.fullName || userName,
+        designation: profileRecord?.personal?.designation || userRole,
+      },
+      business: {
+        ...(profileRecord?.business || {}),
+        companyName: profileRecord?.business?.companyName || userCompany,
+      },
+      subscription: {
+        ...(profileRecord?.subscription || {}),
+        plan: isPaid ? 'pro' : 'free',
+        status: isPaid ? 'active' : 'inactive',
+      },
+    }),
+    [profileRecord, userName, userRole, userCompany, isPaid]
+  );
+
+  const handleProfileSaved = useCallback((updatedProfile) => {
+    if (!updatedProfile || typeof updatedProfile !== 'object') return;
+    setProfileRecord(updatedProfile);
+    if (updatedProfile?.personal?.fullName) {
+      setUserName(updatedProfile.personal.fullName);
+    }
+    if (updatedProfile?.business?.companyName) {
+      setUserCompany(updatedProfile.business.companyName);
+    }
+    if (updatedProfile?.personal?.designation) {
+      setUserRole(updatedProfile.personal.designation);
+    }
+    setProfileEditOpen(false);
+  }, []);
+
   useEffect(() => {
     if (!showSplash) return;
     const timer = setTimeout(() => {
@@ -911,7 +990,21 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showConnectScreen) {
+    if (profileEditOpen) {
+      baseCtx = {
+        entityKey: 'module:profile_edit',
+        screenName: 'ProfileEdit',
+        title: 'Edit Profile & Business',
+        summary: `Editing profile for ${userName} (${userCompany})`,
+      };
+    } else if (profileScreenOpen) {
+      baseCtx = {
+        entityKey: 'module:profile_business',
+        screenName: 'ProfileBusiness',
+        title: 'Profile & Business',
+        summary: `Viewing business profile for ${userName} (${userCompany})`,
+      };
+    } else if (showConnectScreen) {
       baseCtx = {
         entityKey: 'module:connect',
         screenName: 'Connect',
@@ -975,6 +1068,8 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    profileEditOpen,
+    profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
     showSettingsScreen,
@@ -1056,6 +1151,14 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (profileEditOpen) {
+        setProfileEditOpen(false);
+        return true;
+      }
+      if (profileScreenOpen) {
+        setProfileScreenOpen(false);
+        return true;
+      }
       if (showConnectScreen) {
         setShowConnectScreen(false);
         return true;
@@ -1105,6 +1208,8 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    profileEditOpen,
+    profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
     showSettingsScreen,
@@ -1435,7 +1540,12 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
-    showConnectScreen || showNotificationsScreen || showCreatePostScreen || showSettingsScreen;
+    showConnectScreen ||
+    showNotificationsScreen ||
+    showCreatePostScreen ||
+    showSettingsScreen ||
+    profileScreenOpen ||
+    profileEditOpen;
   const triggerMode = isCompactSpaceScreen ? 'mini' : 'square';
 
   return (
@@ -1587,6 +1697,63 @@ function TradeSetuuMainApp() {
           )}
         </>
       )}
+
+      {/* Full-Screen Profile & Business Module */}
+      {ProfileBusinessScreen ? (
+        <Modal
+          visible={profileScreenOpen}
+          animationType="slide"
+          onRequestClose={() => setProfileScreenOpen(false)}
+        >
+          <ModuleErrorBoundary
+            label="Profile & Business"
+            onError={(err) =>
+              logDiagnostic('error', 'ProfileBusinessScreen', 'Profile screen failure', err)
+            }
+          >
+            <ProfileBusinessScreen
+              profile={syncedProfile}
+              isDark={isDark}
+              appLanguage={appLanguage}
+              fontScale={fontScale}
+              onBack={() => setProfileScreenOpen(false)}
+              onEditProfile={() => {
+                if (ProfileEditScreen) {
+                  setProfileEditOpen(true);
+                } else {
+                  Alert.alert('Edit Profile', 'ProfileEditScreen is loading.');
+                }
+              }}
+              onProfileChange={handleProfileSaved}
+            />
+          </ModuleErrorBoundary>
+        </Modal>
+      ) : null}
+
+      {/* Separate Full-Screen Edit Profile */}
+      {ProfileEditScreen ? (
+        <Modal
+          visible={profileEditOpen}
+          animationType="slide"
+          onRequestClose={() => setProfileEditOpen(false)}
+        >
+          <ModuleErrorBoundary
+            label="Edit Profile"
+            onError={(err) =>
+              logDiagnostic('error', 'ProfileEditScreen', 'Profile edit screen failure', err)
+            }
+          >
+            <ProfileEditScreen
+              profile={syncedProfile}
+              isDark={isDark}
+              appLanguage={appLanguage}
+              fontScale={fontScale}
+              onCancel={() => setProfileEditOpen(false)}
+              onSave={handleProfileSaved}
+            />
+          </ModuleErrorBoundary>
+        </Modal>
+      ) : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
         <ModuleErrorBoundary
@@ -1988,8 +2155,7 @@ function TradeSetuuMainApp() {
                 </View>
               )}
 
-              {(modal === 'profile' ||
-                modal === 'catalogue' ||
+              {(modal === 'catalogue' ||
                 modal === 'dashboard' ||
                 modal === 'chat' ||
                 modal === 'bell') && (
@@ -2066,6 +2232,7 @@ function TradeSetuuMainApp() {
             fontScale={fontScale}
             onClose={() => setDrawerOpen(false)}
             profile={{
+              ...syncedProfile,
               initials: (userName || 'NJ')
                 .split(' ')
                 .map((w) => w[0])
@@ -2076,6 +2243,13 @@ function TradeSetuuMainApp() {
               company: userCompany,
               walletBalance: `₹ ${vaultBalance}.00`,
               planName: planLabel,
+            }}
+            onOpenProfile={() => {
+              if (ProfileBusinessScreen) {
+                setProfileScreenOpen(true);
+              } else {
+                setModal('dashboard');
+              }
             }}
             onOpenNotifications={() => {
               if (NotificationsScreen) setShowNotificationsScreen(true);
@@ -2089,14 +2263,18 @@ function TradeSetuuMainApp() {
               if (SetuAiCopilotScreen) setCopilotOpen(true);
             }}
             onSelectItem={(itemId, item) => {
-              if (itemId === 'freight_logistics' || itemId === 'logistics') {
+              if (itemId === 'profile_business') {
+                if (ProfileBusinessScreen) {
+                  setProfileScreenOpen(true);
+                } else {
+                  setModal('dashboard');
+                }
+              } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
                 switchTab('logistics');
               } else if (itemId === 'market_mandi_watch') {
                 switchTab('mandi');
               } else if (itemId === 'subscription_plans') {
                 setModal('sub');
-              } else if (itemId === 'profile_business') {
-                setModal('profile');
               } else if (itemId === 'business_dashboard') {
                 setModal('dashboard');
               } else {
