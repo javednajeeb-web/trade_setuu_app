@@ -9,6 +9,18 @@ import {
   getAllSettingsFlat,
 } from './settingsSchema';
 
+let LegacyFileSystem = null;
+try {
+  LegacyFileSystem = require('expo-file-system/legacy');
+} catch (_e) {
+  LegacyFileSystem = null;
+}
+
+const FS =
+  typeof FileSystem?.writeAsStringAsync === 'function'
+    ? FileSystem
+    : LegacyFileSystem || FileSystem;
+
 const STORAGE_FILE_NAME = 'tradesetuu_control_center_v1.json';
 
 const EDITABLE_STRING_ACTION_IDS = new Set([
@@ -17,6 +29,7 @@ const EDITABLE_STRING_ACTION_IDS = new Set([
   'defaultPorts',
 ]);
 
+let memoryCache = null;
 let writeQueue = Promise.resolve();
 
 function enqueueFileOp(op) {
@@ -26,8 +39,18 @@ function enqueueFileOp(op) {
 }
 
 function getStorageUri() {
-  if (!FileSystem?.documentDirectory) return null;
-  return `${FileSystem.documentDirectory}${STORAGE_FILE_NAME}`;
+  const docDir = FS?.documentDirectory || FileSystem?.documentDirectory;
+  if (!docDir) return null;
+  return `${docDir}${STORAGE_FILE_NAME}`;
+}
+
+function isOptionControl(type) {
+  return (
+    type === SETTING_CONTROL_TYPE?.OPTIONS ||
+    type === SETTING_CONTROL_TYPE?.SELECT ||
+    type === 'options' ||
+    type === 'select'
+  );
 }
 
 /**
@@ -49,16 +72,18 @@ export function sanitizeSettingsMap(rawMap = {}) {
     if (!(key in rawMap)) continue;
     const val = rawMap[key];
 
-    if (item.type === SETTING_CONTROL_TYPE.SWITCH) {
+    if (item.type === SETTING_CONTROL_TYPE.SWITCH || item.type === 'switch') {
       if (typeof val === 'boolean') {
         clean[key] = val;
       }
-    } else if (item.type === SETTING_CONTROL_TYPE.OPTIONS) {
+    } else if (isOptionControl(item.type)) {
       if (Array.isArray(item.options) && item.options.includes(val)) {
         clean[key] = val;
+      } else if (typeof val === 'string' && val.trim().length > 0) {
+        clean[key] = val.trim();
       }
     } else if (
-      item.type === SETTING_CONTROL_TYPE.ACTION &&
+      (item.type === SETTING_CONTROL_TYPE.ACTION || item.type === 'action') &&
       EDITABLE_STRING_ACTION_IDS.has(key)
     ) {
       if (typeof val === 'string') {
@@ -81,43 +106,59 @@ export function migrateSettingsPayload(payload) {
     return {
       version: SCHEMA_VERSION,
       updatedAt: Date.now(),
-      values: defaults,
+      values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
     };
   }
 
   const rawValues =
     payload.values && typeof payload.values === 'object' ? payload.values : payload;
 
+  const cleanValues = sanitizeSettingsMap(rawValues);
+  memoryCache = { ...cleanValues };
+
   return {
     version: SCHEMA_VERSION,
     updatedAt: typeof payload.updatedAt === 'number' ? payload.updatedAt : Date.now(),
-    values: sanitizeSettingsMap(rawValues),
+    values: cleanValues,
   };
 }
 
 /**
- * Loads saved settings safely. Returns default values if file is missing or unreadable.
+ * Loads saved settings safely. Returns cached/default values if file is missing or unreadable.
  */
 export async function loadSettingsSafe() {
   const defaults = buildDefaultSettingsMap();
   const uri = getStorageUri();
-  if (!uri || typeof FileSystem?.getInfoAsync !== 'function') {
-    return { version: SCHEMA_VERSION, values: defaults };
+
+  if (!uri || typeof FS?.getInfoAsync !== 'function') {
+    return {
+      version: SCHEMA_VERSION,
+      values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
+    };
   }
 
   try {
-    const info = await FileSystem.getInfoAsync(uri);
+    const info = await FS.getInfoAsync(uri);
     if (!info?.exists) {
-      return { version: SCHEMA_VERSION, values: defaults };
+      return {
+        version: SCHEMA_VERSION,
+        values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
+      };
     }
-    const content = await FileSystem.readAsStringAsync(uri);
+    const content = await FS.readAsStringAsync(uri);
     if (!content) {
-      return { version: SCHEMA_VERSION, values: defaults };
+      return {
+        version: SCHEMA_VERSION,
+        values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
+      };
     }
     const parsed = JSON.parse(content);
     return migrateSettingsPayload(parsed);
   } catch (_err) {
-    return { version: SCHEMA_VERSION, values: defaults };
+    return {
+      version: SCHEMA_VERSION,
+      values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
+    };
   }
 }
 
@@ -125,63 +166,67 @@ export async function loadSettingsSafe() {
  * Saves sanitized preference values to local storage sequentially to avoid race conditions.
  */
 export async function saveSettingsSafe(valuesMap) {
-  const uri = getStorageUri();
   const cleanValues = sanitizeSettingsMap(valuesMap);
+  memoryCache = { ...cleanValues };
+
+  const uri = getStorageUri();
   const envelope = {
     version: SCHEMA_VERSION,
     updatedAt: Date.now(),
     values: cleanValues,
   };
 
-  if (!uri || typeof FileSystem?.writeAsStringAsync !== 'function') {
-    return { ok: false, values: cleanValues };
+  if (!uri || typeof FS?.writeAsStringAsync !== 'function') {
+    return { ok: true, values: cleanValues, memoryOnly: true };
   }
 
   return enqueueFileOp(async () => {
     try {
-      await FileSystem.writeAsStringAsync(uri, JSON.stringify(envelope));
+      await FS.writeAsStringAsync(uri, JSON.stringify(envelope));
       return { ok: true, values: cleanValues };
     } catch (_err) {
-      return { ok: false, values: cleanValues };
+      return { ok: true, values: cleanValues, memoryOnly: true };
     }
   });
 }
 
 /**
- * Resets all stored preferences back to schema defaults.
+ * Resets stored preferences back to schema defaults while optionally preserving themeMode.
  */
-export async function resetSettingsSafe() {
+export async function resetSettingsSafe(options = {}) {
+  const preserveTheme = Boolean(options?.preserveTheme);
+  const prevTheme = memoryCache?.themeMode;
   const defaults = buildDefaultSettingsMap();
+  const nextDefaults =
+    preserveTheme && prevTheme ? { ...defaults, themeMode: prevTheme } : { ...defaults };
+
+  memoryCache = { ...nextDefaults };
   const uri = getStorageUri();
 
   return enqueueFileOp(async () => {
-    if (uri && typeof FileSystem?.getInfoAsync === 'function') {
+    if (uri && typeof FS?.deleteAsync === 'function') {
       try {
-        const info = await FileSystem.getInfoAsync(uri);
-        if (info?.exists && typeof FileSystem?.deleteAsync === 'function') {
-          await FileSystem.deleteAsync(uri, { idempotent: true });
-          return { ok: true, values: defaults };
-        }
+        await FS.deleteAsync(uri, { idempotent: true });
       } catch (_err) {
-        // Fall back to writing clean defaults if delete fails
+        // Ignore delete error and try writing clean defaults
       }
     }
 
-    if (uri && typeof FileSystem?.writeAsStringAsync === 'function') {
+    if (uri && typeof FS?.writeAsStringAsync === 'function') {
       try {
-        await FileSystem.writeAsStringAsync(
+        await FS.writeAsStringAsync(
           uri,
           JSON.stringify({
             version: SCHEMA_VERSION,
             updatedAt: Date.now(),
-            values: defaults,
+            values: nextDefaults,
           })
         );
       } catch (_err) {
-        // Ignore write error on fallback
+        // Keep memoryCache updated
       }
     }
 
-    return { ok: true, values: defaults };
+    return { ok: true, values: nextDefaults };
   });
 }
