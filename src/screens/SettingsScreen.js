@@ -15,39 +15,56 @@ import {
   Platform,
 } from 'react-native';
 
-function safeRequire(paths = []) {
-  for (const p of paths) {
-    try {
-      const mod = require(p);
-      if (mod) return mod;
-    } catch (_e) {}
+let ThemeMod = null;
+try {
+  ThemeMod = require('../src/theme/tradeSetuuTheme');
+} catch (_e1) {
+  try {
+    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
+  } catch (_e2) {
+    ThemeMod = {};
   }
-  return null;
 }
 
-const ThemeMod =
-  safeRequire(['../src/theme/tradeSetuuTheme', '../../src/theme/tradeSetuuTheme']) || {};
+let SchemaMod = null;
+try {
+  SchemaMod = require('../src/features/settingsSchema');
+} catch (_e1) {
+  try {
+    SchemaMod = require('../../src/src/features/settingsSchema');
+  } catch (_e2) {
+    SchemaMod = {};
+  }
+}
 
-const SchemaMod =
-  safeRequire([
-    '../src/features/settingsSchema',
-    '../../src/features/settingsSchema',
-  ]) || {};
+let StorageMod = null;
+try {
+  StorageMod = require('../src/features/settingsStorage');
+} catch (_e1) {
+  try {
+    StorageMod = require('../../src/src/features/settingsStorage');
+  } catch (_e2) {
+    StorageMod = {};
+  }
+}
 
-const StorageMod =
-  safeRequire([
-    '../src/features/settingsStorage',
-    '../../src/features/settingsStorage',
-  ]) || {};
-
-const CategoryViewMod =
-  safeRequire([
-    '../src/features/settings/SettingsCategoryView',
-    '../src/features/SettingsCategoryView',
-    '../../src/features/settings/SettingsCategoryView',
-  ]) || {};
-
-const SettingsCategoryView = CategoryViewMod?.default || CategoryViewMod || null;
+let SettingsCategoryView = null;
+try {
+  const m = require('../src/features/settings/SettingsCategoryView');
+  SettingsCategoryView = m?.default || m || null;
+} catch (_e1) {
+  try {
+    const mAlt = require('../src/features/SettingsCategoryView');
+    SettingsCategoryView = mAlt?.default || mAlt || null;
+  } catch (_e2) {
+    try {
+      const mAlt2 = require('../../src/src/features/settings/SettingsCategoryView');
+      SettingsCategoryView = mAlt2?.default || mAlt2 || null;
+    } catch (_e3) {
+      SettingsCategoryView = null;
+    }
+  }
+}
 
 const SETTINGS_CATEGORIES = Array.isArray(SchemaMod?.SETTINGS_CATEGORIES)
   ? SchemaMod.SETTINGS_CATEGORIES
@@ -348,9 +365,7 @@ export default function SettingsScreen({
         setValues(clean);
         onSettingsUpdatedRef.current?.(clean);
       }
-    } catch (_err) {
-      // Keep in-memory & parent state updated even if local storage write throws
-    }
+    } catch (_err) {}
   }, []);
 
   const handleResetAll = useCallback(() => {
