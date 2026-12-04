@@ -1,6 +1,6 @@
 // src/screens/CreatePostScreen.js
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -16,47 +16,38 @@ import {
   Platform,
 } from 'react-native';
 
-let ImagePicker = null;
-try {
-  ImagePicker = require('expo-image-picker');
-} catch (e) {
-  ImagePicker = null;
-}
-
-let DocumentPicker = null;
-try {
-  DocumentPicker = require('expo-document-picker');
-} catch (e) {
-  DocumentPicker = null;
-}
-
-let VoiceModule = null;
-try {
-  VoiceModule = require('@react-native-voice/voice');
-  if (VoiceModule?.default) VoiceModule = VoiceModule.default;
-} catch (e) {
-  VoiceModule = null;
-}
-
-let ExpoSpeechRecognition = null;
-try {
-  ExpoSpeechRecognition = require('expo-speech-recognition');
-} catch (e) {
-  ExpoSpeechRecognition = null;
-}
-
-let ThemeMod = null;
-try {
-  ThemeMod = require('../src/theme/tradeSetuuTheme');
-} catch (e1) {
-  try {
-    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
-  } catch (e2) {
-    ThemeMod = null;
+function safeRequire(paths = []) {
+  for (const p of paths) {
+    try {
+      const mod = require(p);
+      if (mod) return mod;
+    } catch (_e) {}
   }
+  return null;
 }
 
-const POST_TYPES = ['Sell Offer', 'Buy Requirement', 'Logistics'];
+const ImagePicker = safeRequire(['expo-image-picker']);
+const DocumentPicker = safeRequire(['expo-document-picker']);
+
+let VoiceModule = safeRequire(['@react-native-voice/voice']);
+if (VoiceModule?.default) VoiceModule = VoiceModule.default;
+
+const ExpoSpeechRecognition = safeRequire(['expo-speech-recognition']);
+
+const ThemeMod = safeRequire([
+  '../src/theme/tradeSetuuTheme',
+  '../../src/src/theme/tradeSetuuTheme',
+  '../theme/tradeSetuuTheme',
+]);
+
+const POST_TYPE_OPTIONS = [
+  { key: 'Sell Offer', labels: { English: 'Sell Offer', हिन्दी: 'बिक्री ऑफ़र' } },
+  {
+    key: 'Buy Requirement',
+    labels: { English: 'Buy Requirement', हिन्दी: 'खरीद ज़रूरत' },
+  },
+  { key: 'Logistics', labels: { English: 'Logistics', हिन्दी: 'लॉजिस्टिक्स' } },
+];
 
 const STAMP_CONFIG = [
   {
@@ -82,6 +73,144 @@ const VOICE_LANGUAGES = [
   { label: 'English (US)', code: 'en-US' },
   { label: 'Arabic', code: 'ar-SA' },
 ];
+
+const BASE_CREATE_STRINGS = {
+  back: '← Back',
+  edit: '← Edit',
+  createTitle: 'Create Post',
+  previewTitle: 'Post Preview',
+  previewBtn: 'Preview',
+  formBtn: 'Form',
+  publishBtn: 'Publish',
+  confirmPublish: 'Confirm & Publish',
+  backToEdit: 'Back to Edit',
+  addImage: '+ Image',
+  addVideo: '+ Video',
+  addPdf: '+ PDF',
+  opening: 'Opening...',
+  headline: 'Headline',
+  headlinePlaceholder: 'Write or speak headline (commodity, route, or requirement)...',
+  postDetails: 'Post Details',
+  detailsPlaceholder:
+    'Bolkar ya likhkar puri jankari dalein—specs, packing, mandi/port, schedule, rate ya #hashtags...',
+  speak: '🎙 Speak',
+  speakDetails: '🎙 Speak Details',
+  listening: '🎙 Listening...',
+  specTitle: 'Specification',
+  specSub: 'Key quick figures for trade or logistics',
+  qtyPlaceholder: 'Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)',
+  portPlaceholder: 'Port / Corridor (e.g., FOB JNPT or Raipur -> Vizag)',
+  ratePlaceholder: 'Target Rate / Terms (e.g., USD 465/MT or ₹2,150/MT)',
+  stampTitle: 'Post Stamp',
+  stampSub: 'Attach a stamp tag to your post before publish',
+  attachedFiles: 'Attached Files',
+  remove: 'Remove',
+  qtyLabel: 'QUANTITY',
+  portLabel: 'PORT / ROUTE',
+  rateLabel: 'RATE / TERMS',
+  noDetails: 'No extra details entered.',
+  defaultQty: 'As per inquiry',
+  defaultPort: 'EXIM / Domestic Route',
+  defaultRate: 'Negotiable / Best Quote',
+};
+
+const CREATE_LANG_OVERRIDES = {
+  हिन्दी: {
+    back: '← वापस',
+    edit: '← एडिट',
+    createTitle: 'पोस्ट बनाएँ',
+    previewTitle: 'पोस्ट प्रीव्यू',
+    previewBtn: 'प्रीव्यू',
+    formBtn: 'फ़ॉर्म',
+    publishBtn: 'पब्लिश',
+    confirmPublish: 'पक्का करें और पब्लिश करें',
+    backToEdit: 'एडिट पर जाएँ',
+    addImage: '+ फ़ोटो',
+    addVideo: '+ वीडियो',
+    addPdf: '+ PDF',
+    opening: 'खुल रहा है...',
+    headline: 'हेडलाइन',
+    headlinePlaceholder: 'हेडलाइन लिखें या बोलें (कमोडिटी, रूट या ज़रूरत)...',
+    postDetails: 'पोस्ट विवरण',
+    detailsPlaceholder:
+      'बोलकर या लिखकर पूरी जानकारी दें—स्पेक्स, पैकिंग, मंडी/पोर्ट, शेड्यूल, रेट या #हैशटैग...',
+    speak: '🎙 बोलें',
+    speakDetails: '🎙 विवरण बोलें',
+    listening: '🎙 सुन रहा है...',
+    specTitle: 'स्पेसिफिकेशन',
+    specSub: 'ट्रेड या लॉजिस्टिक्स के मुख्य आँकड़े',
+    qtyPlaceholder: 'मात्रा / लोड (जैसे 1,000 MT या 22-व्हीलर फ्लीट)',
+    portPlaceholder: 'पोर्ट / कॉरिडोर (जैसे FOB JNPT या रायपुर -> विज़ाग)',
+    ratePlaceholder: 'रेट / शर्तें (जैसे USD 465/MT या ₹2,150/MT)',
+    stampTitle: 'पोस्ट स्टैम्प',
+    stampSub: 'पब्लिश करने से पहले स्टैम्प टैग लगाएँ',
+    attachedFiles: 'अटैच्ड फ़ाइलें',
+    remove: 'हटाएँ',
+    qtyLabel: 'मात्रा',
+    portLabel: 'पोर्ट / रूट',
+    rateLabel: 'रेट / शर्तें',
+    noDetails: 'कोई अतिरिक्त विवरण नहीं लिखा गया है।',
+    defaultQty: 'पूछताछ के अनुसार',
+    defaultPort: 'एक्सिम / घरेलू रूट',
+    defaultRate: 'बातचीत से तय / बेस्ट कोट',
+  },
+  'বাংলা (Bengali - West Bengal / Tripura)': {
+    back: '← পিছনে',
+    edit: '← এডিট',
+    createTitle: 'পোস্ট তৈরি করুন',
+    previewTitle: 'পোস্ট প্রিভিউ',
+    previewBtn: 'প্রিভিউ',
+    formBtn: 'ফর্ম',
+    publishBtn: 'পাবলিশ',
+    confirmPublish: 'নিশ্চিত করুন ও পাবলিশ করুন',
+    backToEdit: 'এডিটে ফিরুন',
+    headline: 'শিরোনাম',
+    postDetails: 'পোস্টের বিবরণ',
+    specTitle: 'স্পেসিফিকেশন',
+    stampTitle: 'পোস্ট স্ট্যাম্প',
+    attachedFiles: 'সংযুক্ত ফাইল',
+    remove: 'সরান',
+  },
+  'Français (French)': {
+    back: '← Retour',
+    edit: '← Modifier',
+    createTitle: 'Créer une publication',
+    previewTitle: 'Aperçu',
+    previewBtn: 'Aperçu',
+    formBtn: 'Formulaire',
+    publishBtn: 'Publier',
+    confirmPublish: 'Confirmer et publier',
+    backToEdit: 'Modifier',
+    headline: 'Titre',
+    postDetails: 'Détails',
+    specTitle: 'Spécifications',
+    stampTitle: 'Tampon',
+    attachedFiles: 'Fichiers joints',
+    remove: 'Supprimer',
+  },
+  'العربية (Arabic)': {
+    back: '← رجوع',
+    edit: '← تعديل',
+    createTitle: 'إنشاء منشور',
+    previewTitle: 'معاينة المنشور',
+    previewBtn: 'معاينة',
+    formBtn: 'نموذج',
+    publishBtn: 'نشر',
+    confirmPublish: 'تأكيد ونشر',
+    backToEdit: 'عودة للتعديل',
+    headline: 'العنوان',
+    postDetails: 'تفاصيل المنشور',
+    specTitle: 'المواصفات',
+    stampTitle: 'الختم',
+    attachedFiles: 'الملفات المرفقة',
+    remove: 'إزالة',
+  },
+};
+
+function getCreateStrings(appLanguage) {
+  const ov = CREATE_LANG_OVERRIDES[appLanguage];
+  return ov ? { ...BASE_CREATE_STRINGS, ...ov } : BASE_CREATE_STRINGS;
+}
 
 const FALLBACK_DARK = {
   bg: '#0C141D',
@@ -152,11 +281,18 @@ function mergeSpokenText(existing, spoken) {
 export default function CreatePostScreen({
   theme = 'dark',
   isDark: isDarkProp,
+  appLanguage = 'English',
+  fontScale = 1,
   onClose,
   onPublishPost,
 }) {
   const isDark = typeof isDarkProp === 'boolean' ? isDarkProp : theme !== 'light';
   const T = resolveTheme(isDark);
+
+  const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
+  const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
+
+  const strings = useMemo(() => getCreateStrings(appLanguage), [appLanguage]);
 
   const [postType, setPostType] = useState('Sell Offer');
   const [headline, setHeadline] = useState('');
@@ -173,7 +309,7 @@ export default function CreatePostScreen({
   const [previewMode, setPreviewMode] = useState(false);
 
   const [voiceLang, setVoiceLang] = useState(VOICE_LANGUAGES[0].code);
-  const [listeningField, setListeningField] = useState(null); // 'headline' | 'details' | null
+  const [listeningField, setListeningField] = useState(null);
   const activeVoiceFieldRef = useRef(null);
   const lastAppliedTranscriptRef = useRef('');
 
@@ -225,9 +361,7 @@ export default function CreatePostScreen({
             activeVoiceFieldRef.current = null;
           })
         );
-      } catch (e) {
-        // ignore listener setup issues
-      }
+      } catch (_e) {}
     }
 
     if (VoiceModule && typeof VoiceModule === 'object') {
@@ -286,8 +420,7 @@ export default function CreatePostScreen({
       if (VoiceModule && typeof VoiceModule.stop === 'function') {
         await VoiceModule.stop();
       }
-    } catch (e) {
-      // ignore
+    } catch (_e) {
     } finally {
       setListeningField(null);
       activeVoiceFieldRef.current = null;
@@ -479,9 +612,9 @@ export default function CreatePostScreen({
       post_type: postType,
       title: cleanTitle || `${postType} Update`,
       desc: finalDesc,
-      qty: specQty.trim() || 'As per inquiry',
-      port: specRouteOrPort.trim() || 'EXIM / Domestic Route',
-      price: specRateOrTerms.trim() || 'Negotiable / Best Quote',
+      qty: specQty.trim() || strings.defaultQty,
+      port: specRouteOrPort.trim() || strings.defaultPort,
+      price: specRateOrTerms.trim() || strings.defaultRate,
       stamp: stampLabel,
       stampKey: enableStamp ? activeStampObj.key : '',
       media: attachedMedia[0] || null,
@@ -511,19 +644,21 @@ export default function CreatePostScreen({
             />
           ) : (
             <View style={[styles.inlineFileTag, { backgroundColor: T.pill, borderColor: T.accent }]}>
-              <Text style={[styles.inlineFileTagTxt, { color: T.accent }]}>
+              <Text style={[styles.inlineFileTagTxt, { color: T.accent, fontSize: fs(10) }]}>
                 {m.type === 'video' ? 'VID' : 'PDF'}
               </Text>
             </View>
           )}
-          <Text style={[styles.attachedTxt, { color: T.text }]} numberOfLines={1}>
+          <Text style={[styles.attachedTxt, { color: T.text, fontSize: fs(12) }]} numberOfLines={1}>
             {m.label}
           </Text>
         </View>
         <TouchableOpacity
           onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
         >
-          <Text style={{ color: T.danger, fontSize: 12, fontWeight: '800' }}>Remove</Text>
+          <Text style={{ color: T.danger, fontSize: fs(12), fontWeight: '800' }}>
+            {strings.remove}
+          </Text>
         </TouchableOpacity>
       </View>
     );
@@ -539,7 +674,6 @@ export default function CreatePostScreen({
         { backgroundColor: T.bg, paddingTop: Platform.OS === 'android' ? 6 : 0 },
       ]}
     >
-      {/* Top Header with Back, Top + Attach, Preview & Publish */}
       <View style={[styles.header, { backgroundColor: T.card, borderBottomColor: T.border }]}>
         <TouchableOpacity
           activeOpacity={0.8}
@@ -549,13 +683,13 @@ export default function CreatePostScreen({
           }}
           style={[styles.hdrBtn, { backgroundColor: T.pill, borderColor: T.border }]}
         >
-          <Text style={[styles.hdrBtnTxt, { color: T.text }]}>
-            {previewMode ? '← Edit' : '← Back'}
+          <Text style={[styles.hdrBtnTxt, { color: T.text, fontSize: fs(12) }]}>
+            {previewMode ? strings.edit : strings.back}
           </Text>
         </TouchableOpacity>
 
-        <Text style={[styles.headerTitle, { color: T.text }]} numberOfLines={1}>
-          {previewMode ? 'Post Preview' : 'Create Post'}
+        <Text style={[styles.headerTitle, { color: T.text, fontSize: fs(15) }]} numberOfLines={1}>
+          {previewMode ? strings.previewTitle : strings.createTitle}
         </Text>
 
         <View style={styles.hdrRightGroup}>
@@ -571,7 +705,12 @@ export default function CreatePostScreen({
                 },
               ]}
             >
-              <Text style={[styles.plusHdrTxt, { color: showMediaPicker ? T.accent : T.text }]}>
+              <Text
+                style={[
+                  styles.plusHdrTxt,
+                  { color: showMediaPicker ? T.accent : T.text, fontSize: fs(18) },
+                ]}
+              >
                 +
               </Text>
             </TouchableOpacity>
@@ -588,8 +727,13 @@ export default function CreatePostScreen({
               },
             ]}
           >
-            <Text style={[styles.previewHdrTxt, { color: previewMode ? T.accent : T.text }]}>
-              {previewMode ? 'Form' : 'Preview'}
+            <Text
+              style={[
+                styles.previewHdrTxt,
+                { color: previewMode ? T.accent : T.text, fontSize: fs(11.5) },
+              ]}
+            >
+              {previewMode ? strings.formBtn : strings.previewBtn}
             </Text>
           </TouchableOpacity>
 
@@ -598,12 +742,13 @@ export default function CreatePostScreen({
             onPress={handlePublish}
             style={[styles.publishBtn, { backgroundColor: T.accent }]}
           >
-            <Text style={styles.publishBtnTxt}>Publish</Text>
+            <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
+              {strings.publishBtn}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Top + Attachment Drawer Strip */}
       {!previewMode && showMediaPicker ? (
         <View style={[styles.topPickerBar, { backgroundColor: T.surface, borderBottomColor: T.border }]}>
           <TouchableOpacity
@@ -612,8 +757,8 @@ export default function CreatePostScreen({
             onPress={() => handleAttach('image')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>
-              {pickingMedia ? 'Opening...' : '+ Image'}
+            <Text style={[styles.miniPickTxt, { color: T.text, fontSize: fs(12) }]}>
+              {pickingMedia ? strings.opening : strings.addImage}
             </Text>
           </TouchableOpacity>
 
@@ -623,8 +768,8 @@ export default function CreatePostScreen({
             onPress={() => handleAttach('video')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>
-              {pickingMedia ? 'Opening...' : '+ Video'}
+            <Text style={[styles.miniPickTxt, { color: T.text, fontSize: fs(12) }]}>
+              {pickingMedia ? strings.opening : strings.addVideo}
             </Text>
           </TouchableOpacity>
 
@@ -634,8 +779,8 @@ export default function CreatePostScreen({
             onPress={() => handleAttach('pdf')}
             style={[styles.miniPickBtn, { backgroundColor: T.card, borderColor: T.border }]}
           >
-            <Text style={[styles.miniPickTxt, { color: T.text }]}>
-              {pickingMedia ? 'Opening...' : '+ PDF'}
+            <Text style={[styles.miniPickTxt, { color: T.text, fontSize: fs(12) }]}>
+              {pickingMedia ? strings.opening : strings.addPdf}
             </Text>
           </TouchableOpacity>
         </View>
@@ -647,46 +792,66 @@ export default function CreatePostScreen({
         keyboardShouldPersistTaps="handled"
       >
         {previewMode ? (
-          /* PREVIEW VIEW BEFORE PUBLISHING */
           <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
             <View style={styles.previewTopMeta}>
-              <Text style={[styles.previewTypePill, { color: T.accent, backgroundColor: T.accentSoft }]}>
+              <Text
+                style={[
+                  styles.previewTypePill,
+                  { color: T.accent, backgroundColor: T.accentSoft, fontSize: fs(11.5) },
+                ]}
+              >
                 {postType}
               </Text>
               {enableStamp ? (
                 <View style={[styles.stampBadge, { backgroundColor: T.pill, borderColor: T.accent }]}>
-                  <Text style={[styles.stampBadgeTxt, { color: T.accent }]}>
+                  <Text style={[styles.stampBadgeTxt, { color: T.accent, fontSize: fs(11) }]}>
                     ✓ {activeStampObj.label}
                   </Text>
                 </View>
               ) : null}
             </View>
 
-            <Text style={[styles.previewHeadline, { color: T.text }]}>
+            <Text
+              style={[
+                styles.previewHeadline,
+                { color: T.text, fontSize: fs(17), lineHeight: Math.round(fs(17) * 1.35) },
+              ]}
+            >
               {headline.trim() || `${postType} Update`}
             </Text>
 
-            <Text style={[styles.previewBody, { color: T.subtext }]}>
-              {details.trim() || 'No extra details entered.'}
+            <Text
+              style={[
+                styles.previewBody,
+                { color: T.subtext, fontSize: fs(13.5), lineHeight: Math.round(fs(13.5) * 1.48) },
+              ]}
+            >
+              {details.trim() || strings.noDetails}
             </Text>
 
             <View style={[styles.previewSpecBox, { backgroundColor: T.surface, borderColor: T.border }]}>
               <View style={styles.previewSpecRow}>
-                <Text style={[styles.previewSpecKey, { color: T.muted }]}>QUANTITY</Text>
-                <Text style={[styles.previewSpecVal, { color: T.text }]}>
-                  {specQty.trim() || 'As per inquiry'}
+                <Text style={[styles.previewSpecKey, { color: T.muted, fontSize: fs(11) }]}>
+                  {strings.qtyLabel}
+                </Text>
+                <Text style={[styles.previewSpecVal, { color: T.text, fontSize: fs(12.5) }]}>
+                  {specQty.trim() || strings.defaultQty}
                 </Text>
               </View>
               <View style={styles.previewSpecRow}>
-                <Text style={[styles.previewSpecKey, { color: T.muted }]}>PORT / ROUTE</Text>
-                <Text style={[styles.previewSpecVal, { color: T.text }]}>
-                  {specRouteOrPort.trim() || 'EXIM / Domestic Route'}
+                <Text style={[styles.previewSpecKey, { color: T.muted, fontSize: fs(11) }]}>
+                  {strings.portLabel}
+                </Text>
+                <Text style={[styles.previewSpecVal, { color: T.text, fontSize: fs(12.5) }]}>
+                  {specRouteOrPort.trim() || strings.defaultPort}
                 </Text>
               </View>
               <View style={styles.previewSpecRow}>
-                <Text style={[styles.previewSpecKey, { color: T.muted }]}>RATE / TERMS</Text>
-                <Text style={[styles.previewSpecVal, { color: T.accent }]}>
-                  {specRateOrTerms.trim() || 'Negotiable / Best Quote'}
+                <Text style={[styles.previewSpecKey, { color: T.muted, fontSize: fs(11) }]}>
+                  {strings.rateLabel}
+                </Text>
+                <Text style={[styles.previewSpecVal, { color: T.accent, fontSize: fs(12.5) }]}>
+                  {specRateOrTerms.trim() || strings.defaultRate}
                 </Text>
               </View>
             </View>
@@ -703,7 +868,9 @@ export default function CreatePostScreen({
                 onPress={() => setPreviewMode(false)}
                 style={[styles.secondaryActionBtn, { backgroundColor: T.pill, borderColor: T.border }]}
               >
-                <Text style={[styles.secondaryActionTxt, { color: T.text }]}>Back to Edit</Text>
+                <Text style={[styles.secondaryActionTxt, { color: T.text, fontSize: fs(12.5) }]}>
+                  {strings.backToEdit}
+                </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -711,22 +878,23 @@ export default function CreatePostScreen({
                 onPress={handlePublish}
                 style={[styles.primaryActionBtn, { backgroundColor: T.accent }]}
               >
-                <Text style={styles.publishBtnTxt}>Confirm & Publish</Text>
+                <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
+                  {strings.confirmPublish}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
-          /* CREATE FORM */
           <>
-            {/* Post Type */}
             <View style={styles.typeRow}>
-              {POST_TYPES.map((tp) => {
-                const active = postType === tp;
+              {POST_TYPE_OPTIONS.map((tp) => {
+                const active = postType === tp.key;
+                const displayTxt = tp.labels[appLanguage] || tp.labels.English;
                 return (
                   <TouchableOpacity
-                    key={tp}
+                    key={tp.key}
                     activeOpacity={0.85}
-                    onPress={() => setPostType(tp)}
+                    onPress={() => setPostType(tp.key)}
                     style={[
                       styles.typeChip,
                       { backgroundColor: T.card, borderColor: T.border },
@@ -736,18 +904,17 @@ export default function CreatePostScreen({
                     <Text
                       style={[
                         styles.typeChipTxt,
-                        { color: T.text },
+                        { color: T.text, fontSize: fs(12) },
                         active && { color: T.accent, fontWeight: '800' },
                       ]}
                     >
-                      {tp}
+                      {displayTxt}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* Voice Language Selector */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -769,7 +936,7 @@ export default function CreatePostScreen({
                     <Text
                       style={[
                         styles.langChipTxt,
-                        { color: active ? T.accent : T.subtext },
+                        { color: active ? T.accent : T.subtext, fontSize: fs(11.5) },
                         active && { fontWeight: '800' },
                       ]}
                     >
@@ -780,10 +947,11 @@ export default function CreatePostScreen({
               })}
             </ScrollView>
 
-            {/* Headline + Single Large Details Box with Voice Mic */}
             <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
               <View style={styles.fieldHeaderRow}>
-                <Text style={[styles.label, { color: T.text }]}>Headline</Text>
+                <Text style={[styles.label, { color: T.text, fontSize: fs(14) }]}>
+                  {strings.headline}
+                </Text>
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => handleToggleMic('headline')}
@@ -798,10 +966,10 @@ export default function CreatePostScreen({
                   <Text
                     style={[
                       styles.micChipTxt,
-                      { color: headlineListening ? T.accent : T.subtext },
+                      { color: headlineListening ? T.accent : T.subtext, fontSize: fs(11.5) },
                     ]}
                   >
-                    {headlineListening ? '🎙 Listening...' : '🎙 Speak'}
+                    {headlineListening ? strings.listening : strings.speak}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -809,16 +977,18 @@ export default function CreatePostScreen({
               <TextInput
                 value={headline}
                 onChangeText={setHeadline}
-                placeholder="Write or speak headline (commodity, route, or requirement)..."
+                placeholder={strings.headlinePlaceholder}
                 placeholderTextColor={T.muted}
                 style={[
                   styles.input,
-                  { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, fontSize: fs(13.5) },
                 ]}
               />
 
               <View style={[styles.fieldHeaderRow, { marginTop: 12 }]}>
-                <Text style={[styles.label, { color: T.text }]}>Post Details</Text>
+                <Text style={[styles.label, { color: T.text, fontSize: fs(14) }]}>
+                  {strings.postDetails}
+                </Text>
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => handleToggleMic('details')}
@@ -833,10 +1003,10 @@ export default function CreatePostScreen({
                   <Text
                     style={[
                       styles.micChipTxt,
-                      { color: detailsListening ? T.accent : T.subtext },
+                      { color: detailsListening ? T.accent : T.subtext, fontSize: fs(11.5) },
                     ]}
                   >
-                    {detailsListening ? '🎙 Listening...' : '🎙 Speak Details'}
+                    {detailsListening ? strings.listening : strings.speakDetails}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -844,17 +1014,22 @@ export default function CreatePostScreen({
               <TextInput
                 value={details}
                 onChangeText={setDetails}
-                placeholder="Bolkar ya likhkar puri jankari dalein—specs, packing, mandi/port, schedule, rate ya #hashtags..."
+                placeholder={strings.detailsPlaceholder}
                 placeholderTextColor={T.muted}
                 multiline
                 textAlignVertical="top"
                 style={[
                   styles.largeDetailsBox,
-                  { backgroundColor: T.surface, borderColor: T.border, color: T.text },
+                  {
+                    backgroundColor: T.surface,
+                    borderColor: T.border,
+                    color: T.text,
+                    fontSize: fs(13.5),
+                    lineHeight: Math.round(fs(13.5) * 1.48),
+                  },
                 ]}
               />
 
-              {/* Compact Media Preview right inside form */}
               {attachedMedia.length > 0 ? (
                 <View style={styles.mediaListWrap}>
                   {attachedMedia.map(renderMediaItem)}
@@ -862,54 +1037,56 @@ export default function CreatePostScreen({
               ) : null}
             </View>
 
-            {/* Separate Specification Box */}
             <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-              <Text style={[styles.label, { color: T.text }]}>Specification</Text>
-              <Text style={[styles.subLabel, { color: T.subtext }]}>
-                Key quick figures for trade or logistics
+              <Text style={[styles.label, { color: T.text, fontSize: fs(14) }]}>
+                {strings.specTitle}
+              </Text>
+              <Text style={[styles.subLabel, { color: T.subtext, fontSize: fs(11.5) }]}>
+                {strings.specSub}
               </Text>
 
               <TextInput
                 value={specQty}
                 onChangeText={setSpecQty}
-                placeholder="Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)"
+                placeholder={strings.qtyPlaceholder}
                 placeholderTextColor={T.muted}
                 style={[
                   styles.input,
-                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, fontSize: fs(13.5), marginTop: 8 },
                 ]}
               />
 
               <TextInput
                 value={specRouteOrPort}
                 onChangeText={setSpecRouteOrPort}
-                placeholder="Port / Corridor (e.g., FOB JNPT or Raipur -> Vizag)"
+                placeholder={strings.portPlaceholder}
                 placeholderTextColor={T.muted}
                 style={[
                   styles.input,
-                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, fontSize: fs(13.5), marginTop: 8 },
                 ]}
               />
 
               <TextInput
                 value={specRateOrTerms}
                 onChangeText={setSpecRateOrTerms}
-                placeholder="Target Rate / Terms (e.g., USD 465/MT or ₹2,150/MT)"
+                placeholder={strings.ratePlaceholder}
                 placeholderTextColor={T.muted}
                 style={[
                   styles.input,
-                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, marginTop: 8 },
+                  { backgroundColor: T.surface, borderColor: T.border, color: T.text, fontSize: fs(13.5), marginTop: 8 },
                 ]}
               />
             </View>
 
-            {/* Stamp Option */}
             <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
               <View style={styles.stampHeaderRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: T.text }]}>Post Stamp</Text>
-                  <Text style={[styles.subLabel, { color: T.subtext }]}>
-                    Attach a stamp tag to your post before publish
+                  <Text style={[styles.label, { color: T.text, fontSize: fs(14) }]}>
+                    {strings.stampTitle}
+                  </Text>
+                  <Text style={[styles.subLabel, { color: T.subtext, fontSize: fs(11.5) }]}>
+                    {strings.stampSub}
                   </Text>
                 </View>
                 <Switch
@@ -938,7 +1115,7 @@ export default function CreatePostScreen({
                         <Text
                           style={[
                             styles.stampChipTxt,
-                            { color: T.text },
+                            { color: T.text, fontSize: fs(11.5) },
                             active && { color: T.accent, fontWeight: '800' },
                           ]}
                         >
@@ -951,10 +1128,11 @@ export default function CreatePostScreen({
               ) : null}
             </View>
 
-            {/* Attached Media Summary (added via top + button) */}
             {attachedMedia.length > 0 ? (
               <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
-                <Text style={[styles.label, { color: T.text }]}>Attached Files</Text>
+                <Text style={[styles.label, { color: T.text, fontSize: fs(14) }]}>
+                  {strings.attachedFiles}
+                </Text>
                 {attachedMedia.map(renderMediaItem)}
               </View>
             ) : null}
@@ -982,8 +1160,8 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  hdrBtnTxt: { fontSize: 12, fontWeight: '700' },
-  headerTitle: { flex: 1, fontSize: 15, fontWeight: '900', textAlign: 'center' },
+  hdrBtnTxt: { fontWeight: '700' },
+  headerTitle: { flex: 1, fontWeight: '900', textAlign: 'center' },
   hdrRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   plusHdrBtn: {
     width: 30,
@@ -993,20 +1171,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  plusHdrTxt: { fontSize: 18, fontWeight: '800', lineHeight: 20 },
+  plusHdrTxt: { fontWeight: '800', lineHeight: 20 },
   previewHdrBtn: {
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 8,
     borderWidth: 1,
   },
-  previewHdrTxt: { fontSize: 11.5, fontWeight: '800' },
+  previewHdrTxt: { fontWeight: '800' },
   publishBtn: {
     paddingHorizontal: 11,
     paddingVertical: 7,
     borderRadius: 8,
   },
-  publishBtnTxt: { color: '#F2F4F7', fontSize: 12, fontWeight: '900' },
+  publishBtnTxt: { color: '#F2F4F7', fontWeight: '900' },
   topPickerBar: {
     flexDirection: 'row',
     paddingHorizontal: 12,
@@ -1021,7 +1199,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
   },
-  miniPickTxt: { fontSize: 12, fontWeight: '800' },
+  miniPickTxt: { fontWeight: '800' },
   scroll: { padding: 12, paddingBottom: 32, gap: 12 },
   typeRow: { flexDirection: 'row', gap: 8 },
   typeChip: {
@@ -1031,7 +1209,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
   },
-  typeChipTxt: { fontSize: 12, fontWeight: '700' },
+  typeChipTxt: { fontWeight: '700' },
   langRow: { gap: 6, paddingVertical: 2 },
   langChip: {
     paddingHorizontal: 10,
@@ -1039,7 +1217,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  langChipTxt: { fontSize: 11.5, fontWeight: '700' },
+  langChipTxt: { fontWeight: '700' },
   card: { borderRadius: 14, borderWidth: 1, padding: 14 },
   fieldHeaderRow: {
     flexDirection: 'row',
@@ -1053,15 +1231,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  micChipTxt: { fontSize: 11.5, fontWeight: '800' },
-  label: { fontSize: 14, fontWeight: '800' },
-  subLabel: { fontSize: 11.5, marginTop: 2 },
+  micChipTxt: { fontWeight: '800' },
+  label: { fontWeight: '800' },
+  subLabel: { marginTop: 2 },
   input: {
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    fontSize: 13.5,
     marginTop: 6,
   },
   largeDetailsBox: {
@@ -1069,8 +1246,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 12,
-    fontSize: 13.5,
-    lineHeight: 20,
     minHeight: 155,
     marginTop: 6,
   },
@@ -1091,7 +1266,7 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  stampChipTxt: { fontSize: 11.5, fontWeight: '700' },
+  stampChipTxt: { fontWeight: '700' },
   mediaListWrap: { marginTop: 10 },
   attachedRow: {
     flexDirection: 'row',
@@ -1122,10 +1297,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   inlineFileTagTxt: {
-    fontSize: 10,
     fontWeight: '900',
   },
-  attachedTxt: { fontSize: 12, fontWeight: '700', flex: 1 },
+  attachedTxt: { fontWeight: '700', flex: 1 },
   previewTopMeta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1134,7 +1308,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   previewTypePill: {
-    fontSize: 11.5,
     fontWeight: '800',
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -1146,9 +1319,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
   },
-  stampBadgeTxt: { fontSize: 11, fontWeight: '800' },
-  previewHeadline: { fontSize: 17, fontWeight: '900', marginTop: 12, lineHeight: 23 },
-  previewBody: { fontSize: 13.5, marginTop: 8, lineHeight: 20 },
+  stampBadgeTxt: { fontWeight: '800' },
+  previewHeadline: { fontWeight: '900', marginTop: 12 },
+  previewBody: { marginTop: 8 },
   previewSpecBox: {
     marginTop: 14,
     borderRadius: 10,
@@ -1161,8 +1334,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  previewSpecKey: { fontSize: 11, fontWeight: '800' },
-  previewSpecVal: { fontSize: 12.5, fontWeight: '800' },
+  previewSpecKey: { fontWeight: '800' },
+  previewSpecVal: { fontWeight: '800' },
   previewActionBar: {
     flexDirection: 'row',
     gap: 10,
@@ -1175,7 +1348,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
   },
-  secondaryActionTxt: { fontSize: 12.5, fontWeight: '800' },
+  secondaryActionTxt: { fontWeight: '800' },
   primaryActionBtn: {
     flex: 1.3,
     paddingVertical: 10,
