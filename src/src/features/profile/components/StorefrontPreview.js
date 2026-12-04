@@ -45,7 +45,6 @@ const STOREFRONT_STRINGS = {
     qrSectionTitle: 'Unique Buyer Connect QRs',
     profileQrLabel: 'Unique Profile QR',
     deskQrLabel: 'Setu Desk QR',
-    // Modal strings
     modalTitle: 'Quick Company Profile (Max 2 Pages)',
     modalSub: 'Tailor a crisp 2-page profile for a specific buyer inquiry',
     themeLabel: 'Trade SETUU Theme',
@@ -325,9 +324,7 @@ export default function StorefrontPreview({
         message: `${business.companyName || 'Trade SETUU Storefront'}: ${shareableStoreUrl}`,
         url: shareableStoreUrl,
       });
-    } catch (_e) {
-      // Ignore user cancel
-    }
+    } catch (_e) {}
   };
 
   const handleExportFullCatalog = () => {
@@ -395,7 +392,6 @@ export default function StorefrontPreview({
 
   return (
     <View style={[styles.wrap, style]}>
-      {/* Main Storefront Card */}
       <View
         style={[
           styles.card,
@@ -409,7 +405,6 @@ export default function StorefrontPreview({
           {strings.headerSub}
         </Text>
 
-        {/* Shareable Web URL Box */}
         <View
           style={[
             styles.urlBox,
@@ -438,7 +433,6 @@ export default function StorefrontPreview({
           </TouchableOpacity>
         </View>
 
-        {/* Plan & Minimum Product Guidance (Soft Amber highlight) */}
         <View
           style={[
             styles.infoBanner,
@@ -455,7 +449,6 @@ export default function StorefrontPreview({
           ) : null}
         </View>
 
-        {/* 3-Part Catalog Structure */}
         <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
           {strings.catalogStructureTitle}
         </Text>
@@ -483,7 +476,6 @@ export default function StorefrontPreview({
           ))}
         </View>
 
-        {/* Unique QR Strip (Profile QR + Setu Desk QR) */}
         <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
           {strings.qrSectionTitle}
         </Text>
@@ -529,7 +521,6 @@ export default function StorefrontPreview({
           </View>
         </View>
 
-        {/* Primary Export & Builder Buttons */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             activeOpacity={0.85}
@@ -556,7 +547,6 @@ export default function StorefrontPreview({
         </View>
       </View>
 
-      {/* Max 2-Page Editable Company Profile Modal */}
       <Modal
         visible={builderOpen}
         animationType="slide"
@@ -593,7 +583,6 @@ export default function StorefrontPreview({
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.modalBody}
             >
-              {/* Theme Selector */}
               <Text style={[styles.fieldLabel, { color: palette.amber, fontSize: fs(12) }]}>
                 {strings.themeLabel}
               </Text>
@@ -621,7 +610,6 @@ export default function StorefrontPreview({
                 })}
               </View>
 
-              {/* Page 1: Company Overview + SETU AI Co-Pilot */}
               <View
                 style={[
                   styles.pageBlock,
@@ -717,7 +705,6 @@ export default function StorefrontPreview({
                 ) : null}
               </View>
 
-              {/* Page 2: Selected Products/Varieties, Monthly Capacity & Payment Terms */}
               <View
                 style={[
                   styles.pageBlock,
@@ -732,7 +719,6 @@ export default function StorefrontPreview({
                   {strings.selectProductsLabel}
                 </Text>
 
-                {/* Quick Add Product / Variety */}
                 <View style={styles.quickAddRow}>
                   <TextInput
                     value={quickItemText}
@@ -854,7 +840,6 @@ export default function StorefrontPreview({
                 </View>
               </View>
 
-              {/* Inline 2-Page Preview Card */}
               {showTwoPagePreview ? (
                 <View
                   style={[
@@ -899,7 +884,6 @@ export default function StorefrontPreview({
                 </View>
               ) : null}
 
-              {/* Modal Bottom Actions */}
               <View style={styles.actionRow}>
                 <TouchableOpacity
                   onPress={() => setShowTwoPagePreview((v) => !v)}
@@ -1115,4 +1099,107 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   pageBlockHeader: {
-    font
+    fontWeight: '900',
+  },
+  textArea: {
+    minHeight: 74,
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 10,
+    textAlignVertical: 'top',
+  },
+  singleInput: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+  },
+  aiBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  aiMiniBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  aiMiniBtnTxt: {
+    fontWeight: '800',
+  },
+  aiSuggestionCard: {
+    borderRadius: 11,
+    borderWidth: 1,
+    padding: 10,
+    gap: 6,
+  },
+  aiSuggestionHead: {
+    fontWeight: '900',
+  },
+  aiSuggestionBody: {
+    fontWeight: '500',
+  },
+  aiSuggestionActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 2,
+  },
+  applyBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  applyBtnTxt: {
+    color: '#061318',
+    fontWeight: '900',
+  },
+  dismissBtn: {
+    paddingVertical: 6,
+  },
+  quickAddRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickInput: {
+    flex: 1,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  quickAddBtn: {
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  quickAddBtnTxt: {
+    color: '#061318',
+    fontWeight: '900',
+  },
+  emptyTxt: {
+    fontWeight: '500',
+  },
+  itemsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  itemChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  previewCard: {
+    borderRadius: 13,
+    borderWidth: 1.5,
+    padding: 12,
+  },
+  previewDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    marginVertical: 8,
+  },
+});
