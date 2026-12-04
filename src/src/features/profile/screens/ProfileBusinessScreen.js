@@ -1,13 +1,11 @@
 /**
  * Trade SETUU — Profile & Business Screen
- * File: src/features/profile/screens/ProfileBusinessScreen.js
  *
- * - Single circular portrait + editable cover banner (no side square logo box)
+ * - Edit Profile button placed in profile body (as in reference), never in top bar
+ * - Shown only for own profile (!isVisitorPreview && isOwnProfile !== false)
+ * - Hidden for visitors / other users for a clean profile view
+ * - App-style Bottom Navigation (no center '+' button): Overview | Storefront | Documents | Activity | More
  * - Teal + Soft Amber visual system
- * - Single top Pen (Edit) button that hides after saving & can be unlocked again
- * - App-style Bottom Navigation (without center '+'):
- *   Overview | Storefront | Documents | Activity | More
- * - Includes: Established, In-App Ratings & Reviews, and Active badge from Documents & Activity
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -33,7 +31,7 @@ import {
   deriveBadgeStates,
 } from '../components/ProfileBadges';
 
-const PROFILE_NAV_TABS = [
+const PROFILE_BOTTOM_TABS = [
   { id: 'overview', label: 'Overview', hiLabel: 'ओवरव्यू', icon: '⌂' },
   { id: 'storefront', label: 'Storefront', hiLabel: 'स्टोरफ़्रंट', icon: '❖' },
   { id: 'documents', label: 'Documents', hiLabel: 'डॉक्यूमेंट्स', icon: '▤' },
@@ -42,10 +40,10 @@ const PROFILE_NAV_TABS = [
 ];
 
 const DEFAULT_CATEGORIES = [
-  { id: 'rice', name: 'Rice' },
-  { id: 'maize', name: 'Maize' },
-  { id: 'turmeric', name: 'Turmeric' },
-  { id: 'spices', name: 'Spices' },
+  { id: 'rice', name: 'Rice', icon: '🌾' },
+  { id: 'maize', name: 'Maize', icon: '🌽' },
+  { id: 'turmeric', name: 'Turmeric', icon: '🟡' },
+  { id: 'spices', name: 'Spices', icon: '🌶' },
 ];
 
 export default function ProfileBusinessScreen({
@@ -53,6 +51,7 @@ export default function ProfileBusinessScreen({
   products: rawProducts = [],
   documents: rawDocuments = [],
   reviews: rawReviews = [],
+  isOwnProfile = true,
   isDark = true,
   themeColors = null,
   appLanguage = 'English',
@@ -82,13 +81,25 @@ export default function ProfileBusinessScreen({
     if (isSaved) setEditPenVisible(false);
   }, [isSaved]);
 
+  const canShowEditControls =
+    isOwnProfile !== false && !isVisitorPreview && editPenVisible;
+
   const normalized = useMemo(
     () => createNormalizedProfile(rawProfile),
     [rawProfile]
   );
 
   const palette = useMemo(() => {
-    if (themeColors) return themeColors;
+    if (themeColors) {
+      return {
+        teal: themeColors.accent || '#14B8A6',
+        tealSoft: themeColors.accentSoft || 'rgba(20, 184, 166, 0.16)',
+        amber: themeColors.gold || '#F59E0B',
+        amberSoft: 'rgba(245, 158, 11, 0.16)',
+        dockBg: themeColors.dockBg || '#081520',
+        ...themeColors,
+      };
+    }
     return isDark
       ? {
           bg: '#06121C',
@@ -195,7 +206,6 @@ export default function ProfileBusinessScreen({
     return (sum / reviewsList.length).toFixed(1);
   }, [reviewsList]);
 
-  // Active badge when documents are uploaded and activity is recorded
   const isActiveCompany = useMemo(() => {
     const hasDocs = documentsList.length > 0;
     const hasActivity =
@@ -204,7 +214,12 @@ export default function ProfileBusinessScreen({
       productsList.length > 0 ||
       Boolean(normalized.responsePerformance?.responseRate);
     return hasDocs && hasActivity;
-  }, [documentsList.length, normalized.activityStats, normalized.responsePerformance, productsList.length]);
+  }, [
+    documentsList.length,
+    normalized.activityStats,
+    normalized.responsePerformance,
+    productsList.length,
+  ]);
 
   const strengthPercent = useMemo(() => {
     let score = 25;
@@ -218,13 +233,13 @@ export default function ProfileBusinessScreen({
   }, [personal, business, productsList]);
 
   const triggerEdit = useCallback(() => {
-    if (isVisitorPreview) return;
+    if (!canShowEditControls) return;
     if (typeof onEditProfile === 'function') {
       onEditProfile(normalized);
     }
-  }, [isVisitorPreview, onEditProfile, normalized]);
+  }, [canShowEditControls, onEditProfile, normalized]);
 
-  const handleShareProfile = useCallback(async () => {
+  const handleShareStore = useCallback(async () => {
     if (typeof onShareStore === 'function') {
       onShareStore(`https://${storeUrl}`);
       return;
@@ -313,7 +328,7 @@ export default function ProfileBusinessScreen({
           </View>
         )}
 
-        {!isVisitorPreview && editPenVisible ? (
+        {canShowEditControls ? (
           <TouchableOpacity
             onPress={triggerEdit}
             activeOpacity={0.85}
@@ -323,13 +338,13 @@ export default function ProfileBusinessScreen({
             ]}
           >
             <Text style={[styles.changeCoverTxt, { color: palette.text, fontSize: fs(11) }]}>
-              📷 {isHi ? 'कवर / लोगो बदलें' : 'Change Cover'}
+              📷 {isHi ? 'कवर बदलें' : 'Change Cover'}
             </Text>
           </TouchableOpacity>
         ) : null}
       </View>
 
-      {/* Single Circular Portrait + Badges Strip (No Side Square Box) */}
+      {/* Circular Portrait + Badges Strip */}
       <View style={styles.identityRow}>
         <View
           style={[
@@ -363,7 +378,7 @@ export default function ProfileBusinessScreen({
               </Text>
             </View>
           )}
-          {!isVisitorPreview && editPenVisible ? (
+          {canShowEditControls ? (
             <TouchableOpacity
               onPress={triggerEdit}
               style={[
@@ -438,9 +453,9 @@ export default function ProfileBusinessScreen({
         ) : null}
       </View>
 
-      {/* Quick Actions Row */}
+      {/* Quick Actions (Edit Profile only for own profile & non-visitor) */}
       <View style={styles.quickActionsRow}>
-        {!isVisitorPreview && editPenVisible ? (
+        {canShowEditControls ? (
           <TouchableOpacity
             onPress={triggerEdit}
             activeOpacity={0.85}
@@ -453,7 +468,7 @@ export default function ProfileBusinessScreen({
         ) : null}
 
         <TouchableOpacity
-          onPress={handleShareProfile}
+          onPress={handleShareStore}
           activeOpacity={0.85}
           style={[
             styles.secondaryActionBtn,
@@ -465,35 +480,37 @@ export default function ProfileBusinessScreen({
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={() => setIsVisitorPreview((v) => !v)}
-          activeOpacity={0.85}
-          style={[
-            styles.secondaryActionBtn,
-            {
-              backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
-              borderColor: isVisitorPreview ? palette.amber : palette.border,
-            },
-          ]}
-        >
-          <Text
+        {isOwnProfile !== false ? (
+          <TouchableOpacity
+            onPress={() => setIsVisitorPreview((v) => !v)}
+            activeOpacity={0.85}
             style={[
-              styles.secondaryActionTxt,
+              styles.secondaryActionBtn,
               {
-                color: isVisitorPreview ? palette.amber : palette.text,
-                fontSize: fs(12),
+                backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
+                borderColor: isVisitorPreview ? palette.amber : palette.border,
               },
             ]}
-            numberOfLines={1}
           >
-            👁 {isVisitorPreview
-              ? isHi ? 'एडिट व्यू' : 'Exit Preview'
-              : isHi ? 'विज़िटर व्यू' : 'Preview as Visitor'}
-          </Text>
-        </TouchableOpacity>
+            <Text
+              style={[
+                styles.secondaryActionTxt,
+                {
+                  color: isVisitorPreview ? palette.amber : palette.text,
+                  fontSize: fs(12),
+                },
+              ]}
+              numberOfLines={1}
+            >
+              👁 {isVisitorPreview
+                ? isHi ? 'एडिट व्यू' : 'Exit Preview'
+                : isHi ? 'विज़िटर व्यू' : 'Preview as Visitor'}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      {/* 4 Stats Strip */}
+      {/* Stats Strip */}
       <View style={styles.statsGrid}>
         {statsRow.map((st) => (
           <View
@@ -541,7 +558,7 @@ export default function ProfileBusinessScreen({
         ) : null}
       </View>
 
-      {/* Business at a Glance + Profile Strength Ring */}
+      {/* Business at a Glance + Profile Strength */}
       <View
         style={[
           styles.sectionCard,
@@ -589,7 +606,7 @@ export default function ProfileBusinessScreen({
               </Text>
             </View>
 
-            {!isVisitorPreview ? (
+            {canShowEditControls ? (
               <TouchableOpacity
                 onPress={() => {
                   setEditPenVisible(true);
@@ -606,7 +623,7 @@ export default function ProfileBusinessScreen({
         </View>
       </View>
 
-      {/* Quick Storefront Jump Card */}
+      {/* Storefront Preview Card -> Opens Storefront Tab */}
       <TouchableOpacity
         onPress={() => setActiveTab('storefront')}
         activeOpacity={0.85}
@@ -617,7 +634,7 @@ export default function ProfileBusinessScreen({
       >
         <View style={{ flex: 1 }}>
           <Text style={[styles.storeJumpTitle, { color: palette.amber, fontSize: fs(13.5) }]}>
-            ❖ {isHi ? 'स्टोरफ़्रंट, कैटलॉग और 2-पेज प्रोफ़ाइल PDF' : 'Storefront, Catalog & 2-Page Profile PDF'}
+            ❖ {isHi ? 'स्टोरफ़्रंट · कैटलॉग व PDF देखें' : 'Open Storefront · Catalog & PDFs'}
           </Text>
           <Text style={[styles.storeJumpSub, { color: palette.text, fontSize: fs(11.5) }]} numberOfLines={1}>
             {storeUrl}
@@ -630,7 +647,6 @@ export default function ProfileBusinessScreen({
 
   const renderStorefrontTab = () => (
     <View style={styles.tabGroup}>
-      {/* Store Banner + PDF Actions */}
       <View
         style={[
           styles.sectionCard,
@@ -649,7 +665,7 @@ export default function ProfileBusinessScreen({
                   : 'Our Products · Our Capabilities · For Global Buyers')}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleShareProfile} style={styles.extLinkBtn}>
+          <TouchableOpacity onPress={handleShareStore} style={styles.extLinkBtn}>
             <Text style={{ color: palette.teal, fontSize: fs(15), fontWeight: '800' }}>↗</Text>
           </TouchableOpacity>
         </View>
@@ -672,9 +688,7 @@ export default function ProfileBusinessScreen({
                 {displayCompanyName}
               </Text>
               <Text style={[styles.storeBannerSub, { color: palette.text, fontSize: fs(11.5) }]}>
-                {isHi
-                  ? 'एग्रो कमोडिटीज़ · फ़ूड प्रोडक्ट्स · इंडस्ट्रियल सप्लाई'
-                  : 'Agro Commodities · Food Products · Industrial Raw Materials'}
+                {storeUrl}
               </Text>
             </View>
           )}
@@ -731,7 +745,6 @@ export default function ProfileBusinessScreen({
         </View>
       </View>
 
-      {/* Product Categories */}
       <View
         style={[
           styles.sectionCard,
@@ -751,7 +764,7 @@ export default function ProfileBusinessScreen({
               ]}
             >
               <View style={[styles.catThumb, { backgroundColor: palette.amberSoft }]}>
-                <Text style={{ fontSize: fs(18), color: palette.amber }}>🌾</Text>
+                <Text style={{ fontSize: fs(18) }}>{cat.icon}</Text>
               </View>
               <Text style={[styles.catLabel, { color: palette.text, fontSize: fs(11.5) }]} numberOfLines={1}>
                 {cat.name}
@@ -761,7 +774,6 @@ export default function ProfileBusinessScreen({
         </ScrollView>
       </View>
 
-      {/* Featured Products */}
       <View
         style={[
           styles.sectionCard,
@@ -822,7 +834,6 @@ export default function ProfileBusinessScreen({
         </View>
       </View>
 
-      {/* Store Details & Bottom CTA */}
       <View
         style={[
           styles.sectionCard,
@@ -865,7 +876,7 @@ export default function ProfileBusinessScreen({
         <TouchableOpacity
           onPress={() => {
             if (typeof onSendEnquiry === 'function') onSendEnquiry(normalized);
-            else handleShareProfile();
+            else handleShareStore();
           }}
           activeOpacity={0.85}
           style={[styles.enquiryBtn, { backgroundColor: palette.teal }]}
@@ -878,7 +889,7 @@ export default function ProfileBusinessScreen({
         <TouchableOpacity
           onPress={() => {
             if (typeof onOpenFullStore === 'function') onOpenFullStore(normalized);
-            else handleShareProfile();
+            else handleShareStore();
           }}
           activeOpacity={0.85}
           style={[
@@ -887,7 +898,7 @@ export default function ProfileBusinessScreen({
           ]}
         >
           <Text style={[styles.fullStoreBtnTxt, { color: palette.amber, fontSize: fs(12.5) }]} numberOfLines={1}>
-            ↗ {isHi ? 'स्टोर लिंक शेयर' : 'Share Full Store'}
+            ↗ {isHi ? 'पूरा स्टोर देखें' : 'View Full Store'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -997,7 +1008,6 @@ export default function ProfileBusinessScreen({
         </View>
       </View>
 
-      {/* In-App Ratings & Reviews */}
       <View
         style={[
           styles.sectionCard,
@@ -1059,7 +1069,7 @@ export default function ProfileBusinessScreen({
 
         <View style={styles.pdfActionsRow}>
           <TouchableOpacity
-            onPress={handleShareProfile}
+            onPress={handleShareStore}
             style={[
               styles.pdfActionBtn,
               { backgroundColor: palette.tealSoft, borderColor: palette.teal },
@@ -1093,7 +1103,7 @@ export default function ProfileBusinessScreen({
         backgroundColor={palette.bg}
       />
 
-      {/* Top Header Bar */}
+      {/* Clean Top Header (No Edit Pen in Top Bar) */}
       <View
         style={[
           styles.topBar,
@@ -1139,20 +1149,6 @@ export default function ProfileBusinessScreen({
           </View>
         ) : null}
 
-        {/* Single Pen (Edit) Button — Hides after Save */}
-        {!isVisitorPreview && editPenVisible ? (
-          <TouchableOpacity
-            onPress={triggerEdit}
-            activeOpacity={0.85}
-            style={[
-              styles.topPenBtn,
-              { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-            ]}
-          >
-            <Text style={[styles.topPenTxt, { color: palette.amber, fontSize: fs(14) }]}>✎</Text>
-          </TouchableOpacity>
-        ) : null}
-
         <TouchableOpacity
           onPress={() => onOpenSearch?.()}
           style={styles.topIconTouch}
@@ -1162,7 +1158,7 @@ export default function ProfileBusinessScreen({
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={handleShareProfile}
+          onPress={handleShareStore}
           style={styles.topIconTouch}
           activeOpacity={0.8}
         >
@@ -1178,7 +1174,7 @@ export default function ProfileBusinessScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Main Content Area */}
+      {/* Active Tab Content */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollBody}
@@ -1189,8 +1185,8 @@ export default function ProfileBusinessScreen({
         {activeTab === 'activity' ? renderActivityTab() : null}
         {activeTab === 'more' ? renderMoreTab() : null}
 
-        {/* Re-enable Edit Option when Pen is hidden after Save */}
-        {!isVisitorPreview && !editPenVisible ? (
+        {/* Re-enable Edit Option for Own Profile when Hidden after Save */}
+        {isOwnProfile !== false && !isVisitorPreview && !editPenVisible ? (
           <TouchableOpacity
             onPress={() => {
               setEditPenVisible(true);
@@ -1209,14 +1205,14 @@ export default function ProfileBusinessScreen({
         ) : null}
       </ScrollView>
 
-      {/* App-Style Bottom Navigation Bar (Plain Items, No Center '+') */}
+      {/* Bottom Navigation (No Center '+' Button) */}
       <View
         style={[
           styles.bottomDock,
           { backgroundColor: palette.dockBg, borderTopColor: palette.border },
         ]}
       >
-        {PROFILE_NAV_TABS.map((tab) => {
+        {PROFILE_BOTTOM_TABS.map((tab) => {
           const active = activeTab === tab.id;
           return (
             <TouchableOpacity
@@ -1235,7 +1231,7 @@ export default function ProfileBusinessScreen({
                 style={[
                   styles.bottomTabIcon,
                   {
-                    color: active ? palette.amber : palette.subtext,
+                    color: active ? palette.amber : palette.teal,
                     fontSize: fs(15),
                   },
                 ]}
@@ -1300,15 +1296,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   activeTopTxt: { fontWeight: '800' },
-  topPenBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  topPenTxt: { fontWeight: '900' },
   topIconTouch: { padding: 3 },
   scrollBody: { padding: 14, gap: 12, paddingBottom: 92 },
   tabGroup: { gap: 12 },
