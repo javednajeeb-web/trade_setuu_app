@@ -1,10 +1,6 @@
 /**
  * Trade SETUU — Document Showcase Component
  * File: src/src/features/profile/components/DocumentShowcase.js
- *
- * Displays business/compliance documents & verification status safely:
- * - Shows document category & status without exposing sensitive raw files by default
- * - Supports owner upload/manage tap, visitor status/request-access tap, and controlled share
  */
 
 import React, { useMemo, useCallback } from 'react';
@@ -15,6 +11,7 @@ const DOC_STRINGS = {
   English: {
     title: 'Compliance & Business Documents',
     subtitle: 'Verified status shown safely; sensitive files stay protected',
+    activeBadge: 'Active',
     verified: 'Verified',
     pending: 'Pending / Review',
     notAdded: 'Not Added',
@@ -27,6 +24,7 @@ const DOC_STRINGS = {
   हिन्दी: {
     title: 'कम्प्लायंस और बिज़नेस डॉक्यूमेंट्स',
     subtitle: 'सत्यापन स्थिति सुरक्षित रूप से दिखती है; संवेदनशील फ़ाइलें सुरक्षित रहती हैं',
+    activeBadge: 'एक्टिव',
     verified: 'सत्यापित',
     pending: 'लंबित / जाँच में',
     notAdded: 'नहीं जोड़ा गया',
@@ -44,6 +42,7 @@ function getDocStrings(appLanguage) {
 
 export default function DocumentShowcase({
   documents = [],
+  hasActivity = false,
   isVisitorView = false,
   canShareSummary = true,
   onSelectDocument,
@@ -61,36 +60,57 @@ export default function DocumentShowcase({
   const strings = useMemo(() => getDocStrings(appLanguage), [appLanguage]);
 
   const palette = useMemo(() => {
-    if (themeColors) return themeColors;
-    return isDark
+    const base = isDark
       ? {
-          card: '#151F29',
-          surface: '#101923',
-          border: '#243547',
-          divider: '#1F2D3B',
-          text: '#E7EDF2',
-          subtext: '#9AA8B6',
-          accent: '#1AB3A6',
-          accentSoft: 'rgba(26, 179, 166, 0.16)',
-          warnBg: 'rgba(245, 158, 11, 0.14)',
+          card: '#0C1E2C',
+          surface: '#091722',
+          border: '#1B3A4E',
+          divider: '#173041',
+          text: '#F0F6FA',
+          subtext: '#95AEC0',
+          teal: '#14B8A6',
+          tealSoft: 'rgba(20, 184, 166, 0.16)',
+          amber: '#F59E0B',
+          amberSoft: 'rgba(245, 158, 11, 0.16)',
+          accent: '#14B8A6',
+          accentSoft: 'rgba(20, 184, 166, 0.16)',
+          warnBg: 'rgba(245, 158, 11, 0.15)',
           warnTxt: '#FBBF24',
-          okBg: 'rgba(34, 197, 94, 0.14)',
-          okTxt: '#4ADE80',
+          okBg: 'rgba(20, 184, 166, 0.16)',
+          okTxt: '#2DD4BF',
         }
       : {
-          card: '#F2F4F7',
-          surface: '#ECEFF2',
-          border: '#C3CCD5',
+          card: '#FFFFFF',
+          surface: '#E9EEF3',
+          border: '#CBD5E1',
           divider: '#D2D9E0',
-          text: '#1F2933',
-          subtext: '#52606D',
+          text: '#0F172A',
+          subtext: '#475569',
+          teal: '#0F8A80',
+          tealSoft: 'rgba(15, 138, 128, 0.14)',
+          amber: '#D97706',
+          amberSoft: 'rgba(217, 119, 6, 0.14)',
           accent: '#0F8A80',
           accentSoft: 'rgba(15, 138, 128, 0.14)',
-          warnBg: 'rgba(217, 119, 6, 0.12)',
+          warnBg: 'rgba(217, 119, 6, 0.14)',
           warnTxt: '#B45309',
-          okBg: 'rgba(22, 163, 74, 0.12)',
-          okTxt: '#15803D',
+          okBg: 'rgba(15, 138, 128, 0.14)',
+          okTxt: '#0F766E',
         };
+
+    if (!themeColors) return base;
+    const mergedTeal = themeColors.teal || themeColors.accent || base.teal;
+    const mergedAmber = themeColors.amber || themeColors.gold || base.amber;
+    return {
+      ...base,
+      ...themeColors,
+      teal: mergedTeal,
+      tealSoft: themeColors.tealSoft || themeColors.accentSoft || base.tealSoft,
+      amber: mergedAmber,
+      amberSoft: themeColors.amberSoft || base.amberSoft,
+      accent: mergedTeal,
+      accentSoft: themeColors.accentSoft || base.accentSoft,
+    };
   }, [themeColors, isDark]);
 
   const docMap = useMemo(() => {
@@ -115,6 +135,15 @@ export default function DocumentShowcase({
           { id: 'gst', label: 'GST Registration', sensitive: true },
           { id: 'iso', label: 'ISO Certificate', sensitive: false },
         ];
+
+  const hasUploadedDoc = useMemo(
+    () =>
+      Array.isArray(documents) &&
+      documents.some((d) => d && d.status && d.status !== 'not_added'),
+    [documents]
+  );
+
+  const showActiveBadge = hasUploadedDoc && Boolean(hasActivity);
 
   const handleRowPress = (cat, docRecord) => {
     if (isVisitorView) {
@@ -143,9 +172,23 @@ export default function DocumentShowcase({
     >
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { color: palette.text, fontSize: fs(14.5) }]}>
-            {strings.title}
-          </Text>
+          <View style={styles.titleLine}>
+            <Text style={[styles.title, { color: palette.amber, fontSize: fs(14.5) }]}>
+              {strings.title}
+            </Text>
+            {showActiveBadge ? (
+              <View
+                style={[
+                  styles.activePill,
+                  { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+                ]}
+              >
+                <Text style={[styles.activeTxt, { color: palette.teal, fontSize: fs(10.5) }]}>
+                  {`● ${strings.activeBadge}`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <Text style={[styles.subtitle, { color: palette.subtext, fontSize: fs(11.5) }]}>
             {strings.subtitle}
           </Text>
@@ -155,7 +198,7 @@ export default function DocumentShowcase({
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={() => onUploadDocument(null)}
-            style={[styles.uploadBtn, { backgroundColor: palette.accent }]}
+            style={[styles.uploadBtn, { backgroundColor: palette.teal }]}
           >
             <Text style={[styles.uploadBtnTxt, { fontSize: fs(11.5) }]}>
               {`+ ${strings.uploadOrManage}`}
@@ -215,10 +258,10 @@ export default function DocumentShowcase({
           onPress={onShareSummary}
           style={[
             styles.shareBtn,
-            { backgroundColor: palette.surface, borderColor: palette.border },
+            { backgroundColor: palette.amberSoft, borderColor: palette.amber },
           ]}
         >
-          <Text style={[styles.shareBtnTxt, { color: palette.accent, fontSize: fs(12) }]}>
+          <Text style={[styles.shareBtnTxt, { color: palette.amber, fontSize: fs(12) }]}>
             {`⤴ ${strings.shareSummary}`}
           </Text>
         </TouchableOpacity>
@@ -240,7 +283,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 10,
   },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   title: {
+    fontWeight: '800',
+  },
+  activePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  activeTxt: {
     fontWeight: '800',
   },
   subtitle: {
