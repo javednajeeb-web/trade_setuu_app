@@ -1,12 +1,6 @@
 /**
  * Trade SETUU — Profile & Business Screen
  * File: src/src/features/profile/screens/ProfileBusinessScreen.js
- *
- * Integrates:
- * - Single circular portrait + editable cover banner (Teal + Soft Amber palette)
- * - Edit Profile button in profile body (own profile only; hides after save & can re-open)
- * - Active badge (when documents & activity exist), Established year, and In-App Ratings & Reviews
- * - Modular components: ProfileOverview, StorefrontPreview, DocumentShowcase, ActivityStats, ProfileBottomNav
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -25,9 +19,8 @@ import {
   PROFILE_IDENTITY_MODES,
   createNormalizedProfile,
 } from '../data/profileSchema';
-import {
+import ProfileBadges, {
   VerificationInlineTicks,
-  ProfileBadgesStrip,
   deriveBadgeStates,
 } from '../components/ProfileBadges';
 import ProfileOverview from '../components/ProfileOverview';
@@ -248,7 +241,6 @@ export default function ProfileBusinessScreen({
         backgroundColor={palette.bg}
       />
 
-      {/* Top Header */}
       <View
         style={[
           styles.topBar,
@@ -319,12 +311,10 @@ export default function ProfileBusinessScreen({
         </TouchableOpacity>
       </View>
 
-      {/* Main Content */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollBody}
       >
-        {/* Cover Banner */}
         <View
           style={[
             styles.coverBox,
@@ -364,7 +354,6 @@ export default function ProfileBusinessScreen({
           ) : null}
         </View>
 
-        {/* Single Circular Portrait + Badges Strip */}
         <View style={styles.identityRow}>
           <View
             style={[
@@ -425,19 +414,16 @@ export default function ProfileBusinessScreen({
               </View>
             ) : null}
 
-            <ProfileBadgesStrip
+            <ProfileBadges
               verification={normalized.verification}
               subscription={normalized.subscription}
               responsePerformance={normalized.responsePerformance}
-              isDark={isDark}
-              themeColors={{ accent: palette.teal }}
               appLanguage={appLanguage}
               fontScale={scale}
             />
           </View>
         </View>
 
-        {/* Name, Role, Company & Location */}
         <View style={styles.metaBlock}>
           <View style={styles.nameInline}>
             <Text style={[styles.personNameTxt, { color: palette.text, fontSize: fs(20) }]} numberOfLines={1}>
@@ -473,7 +459,6 @@ export default function ProfileBusinessScreen({
           ) : null}
         </View>
 
-        {/* Quick Actions in Profile Body (Edit Profile only for own profile & non-visitor) */}
         <View style={styles.quickActionsRow}>
           {canShowEditControls ? (
             <TouchableOpacity
@@ -536,7 +521,6 @@ export default function ProfileBusinessScreen({
           ) : null}
         </View>
 
-        {/* Tab 1: Overview */}
         {activeTab === 'overview' ? (
           <ProfileOverview
             profile={normalized}
@@ -554,7 +538,6 @@ export default function ProfileBusinessScreen({
           />
         ) : null}
 
-        {/* Tab 2: Storefront */}
         {activeTab === 'storefront' ? (
           <StorefrontPreview
             profile={normalized}
@@ -572,7 +555,6 @@ export default function ProfileBusinessScreen({
           />
         ) : null}
 
-        {/* Tab 3: Documents */}
         {activeTab === 'documents' ? (
           <DocumentShowcase
             documents={documentsList}
@@ -589,7 +571,6 @@ export default function ProfileBusinessScreen({
           />
         ) : null}
 
-        {/* Tab 4: Activity + In-App Ratings & Reviews */}
         {activeTab === 'activity' ? (
           <View style={styles.activityStack}>
             <ActivityStats
@@ -648,7 +629,6 @@ export default function ProfileBusinessScreen({
           </View>
         ) : null}
 
-        {/* Tab 5: More */}
         {activeTab === 'more' ? (
           <View
             style={[
@@ -676,7 +656,6 @@ export default function ProfileBusinessScreen({
           </View>
         ) : null}
 
-        {/* Re-enable Edit when Hidden after Save */}
         {isOwnProfile !== false && !isVisitorPreview && !editPenVisible ? (
           <TouchableOpacity
             onPress={() => {
@@ -696,7 +675,6 @@ export default function ProfileBusinessScreen({
         ) : null}
       </ScrollView>
 
-      {/* Profile Bottom Navigation (No '+' Button) */}
       <ProfileBottomNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
