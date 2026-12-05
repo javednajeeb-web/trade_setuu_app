@@ -99,7 +99,7 @@ try {
   ProfileEditScreen = m?.default || m || null;
 } catch (e1) {
   try {
-    const mAlt = require('./src/features/profile/screens/ProfileEditScreen');
+    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
     ProfileEditScreen = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
@@ -1481,10 +1481,7 @@ function TradeSetuuMainApp() {
       <TouchableOpacity
         activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => {
-          if (NotificationsScreen) setShowNotificationsScreen(true);
-          else setModal('bell');
-        }}
+        onPress={() => setShowNotificationsScreen(true)}
       >
         <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>🔔</Text>
       </TouchableOpacity>
@@ -1707,6 +1704,75 @@ function TradeSetuuMainApp() {
         </>
       )}
 
+      {/* Full-Screen Notifications View */}
+      <Modal
+        visible={showNotificationsScreen}
+        animationType="slide"
+        onRequestClose={() => setShowNotificationsScreen(false)}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}>
+          {NotificationsScreen ? (
+            <ModuleErrorBoundary
+              label="Notifications"
+              onError={(err) =>
+                logDiagnostic('error', 'NotificationsScreen', 'Notifications screen failure', err)
+              }
+            >
+              <NotificationsScreen
+                visible={true}
+                theme={themeString}
+                isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+                onClose={() => setShowNotificationsScreen(false)}
+                initialPrefs={notifPrefs}
+                onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
+                onNavigateTarget={(target) => {
+                  setShowNotificationsScreen(false);
+                  if (target?.module === 'connect' && ConnectHomeScreen) {
+                    setShowConnectScreen(true);
+                  } else if (target?.module === 'market_pulse') {
+                    switchTab('mandi');
+                  } else if (target?.module === 'logistics') {
+                    switchTab('logistics');
+                  }
+                }}
+              />
+            </ModuleErrorBoundary>
+          ) : (
+            <View style={{ flex: 1, backgroundColor: T.bg, padding: 16 }}>
+              <View style={[styles.rowBetween, { marginBottom: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: T.border }]}>
+                <Text style={{ color: T.text, fontSize: fs(17), fontWeight: '900' }}>Notifications</Text>
+                <TouchableOpacity onPress={() => setShowNotificationsScreen(false)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: T.pill }}>
+                  <Text style={{ color: T.text, fontSize: fs(12), fontWeight: '800' }}>{uiStrings.close}</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                <View style={{ backgroundColor: T.card, borderColor: T.border, borderWidth: 1, borderRadius: 12, padding: 12 }}>
+                  <Text style={{ color: T.accent, fontSize: fs(12), fontWeight: '800' }}>FX & Market</Text>
+                  <Text style={{ color: T.text, fontSize: fs(14), fontWeight: '800', marginTop: 2 }}>USD/INR Rate: ₹{usdInr}</Text>
+                  <Text style={{ color: T.sub, fontSize: fs(12), marginTop: 4 }}>{priceAlerts.join(' • ')}</Text>
+                </View>
+                {newsList.map((nw) => (
+                  <TouchableOpacity
+                    key={nw.id}
+                    onPress={() => {
+                      setShowNotificationsScreen(false);
+                      setSelectedNews(nw);
+                    }}
+                    style={{ backgroundColor: T.card, borderColor: T.border, borderWidth: 1, borderRadius: 12, padding: 12 }}
+                  >
+                    <Text style={{ color: T.accent, fontSize: fs(11), fontWeight: '800' }}>{nw.source} • {nw.date}</Text>
+                    <Text style={{ color: T.text, fontSize: fs(13.5), fontWeight: '800', marginTop: 3 }}>{nw.title}</Text>
+                    <Text style={{ color: T.sub, fontSize: fs(12), marginTop: 4 }} numberOfLines={2}>{nw.summary}</Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+        </SafeAreaView>
+      </Modal>
+
       {/* Direct Profile & Business Screen (Opened first; never opens EditScreen automatically) */}
       {ProfileBusinessScreen ? (
         <Modal
@@ -1830,51 +1896,6 @@ function TradeSetuuMainApp() {
             appLanguage={appLanguage}
             fontScale={fontScale}
             onClose={() => setShowConnectScreen(false)}
-          />
-        </ModuleErrorBoundary>
-      ) : null}
-
-      {NotificationsScreen ? (
-        <ModuleErrorBoundary
-          label="Notifications"
-          fallback={
-            showNotificationsScreen ? (
-              <Modal visible={showNotificationsScreen} transparent animationType="slide">
-                <View style={styles.modalOverlay}>
-                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
-                    <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Notifications</Text>
-                    <Text style={{ color: T.sub, fontSize: fs(13) }}>
-                      USD/INR Live: ₹{usdInr} • Alerts: {priceAlerts.join(', ')}
-                    </Text>
-                    <TouchableOpacity
-                      style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
-                      onPress={() => setShowNotificationsScreen(false)}
-                    >
-                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </Modal>
-            ) : null
-          }
-        >
-          <NotificationsScreen
-            visible={showNotificationsScreen}
-            appLanguage={appLanguage}
-            fontScale={fontScale}
-            onClose={() => setShowNotificationsScreen(false)}
-            initialPrefs={notifPrefs}
-            onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
-            onNavigateTarget={(target) => {
-              setShowNotificationsScreen(false);
-              if (target?.module === 'connect' && ConnectHomeScreen) {
-                setShowConnectScreen(true);
-              } else if (target?.module === 'market_pulse') {
-                switchTab('mandi');
-              } else if (target?.module === 'logistics') {
-                switchTab('logistics');
-              }
-            }}
           />
         </ModuleErrorBoundary>
       ) : null}
@@ -2174,16 +2195,13 @@ function TradeSetuuMainApp() {
 
               {(modal === 'catalogue' ||
                 modal === 'dashboard' ||
-                modal === 'chat' ||
-                modal === 'bell') && (
+                modal === 'chat') && (
                 <View>
                   <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>{modal.toUpperCase()}</Text>
                   <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.55) }}>
                     {modal === 'catalogue'
                       ? '• 1121 Sella Basmati Rice\n• IR-64 Parboiled Rice (5% Broken)\n• Yellow Maize Feed Grade\n• Nutmeg ABC Grade'
-                      : modal === 'bell'
-                        ? `• USD/INR Live: ₹${usdInr}\n• Active Price Alerts: ${priceAlerts.join(', ')}`
-                        : `${userName} (${userRole}) • ${userCompany}\nIEC, GSTIN & LUT Verified`}
+                      : `${userName} (${userRole}) • ${userCompany}\nIEC, GSTIN & LUT Verified`}
                   </Text>
                 </View>
               )}
@@ -2268,10 +2286,7 @@ function TradeSetuuMainApp() {
                 setModal('dashboard');
               }
             }}
-            onOpenNotifications={() => {
-              if (NotificationsScreen) setShowNotificationsScreen(true);
-              else setModal('bell');
-            }}
+            onOpenNotifications={() => setShowNotificationsScreen(true)}
             onOpenSettings={() => {
               setShowCreatePostScreen(false);
               setShowSettingsScreen(true);
