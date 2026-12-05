@@ -188,9 +188,7 @@ export default function SideDrawer({
         message: `${displayCompany} — Trade SETUU Storefront / Profile: ${uniqueQrValue}`,
         url: uniqueQrValue,
       });
-    } catch (_e) {
-      // Ignore share cancellation
-    }
+    } catch (_e) {}
   };
 
   const handleLogoutPress = () => {
@@ -231,7 +229,6 @@ export default function SideDrawer({
         ]}
       >
         <SafeAreaView style={styles.safeArea}>
-          {/* Top Bar: Brand + Right-Top Mini QR + Close */}
           <View style={styles.topHeader}>
             <View style={styles.logoRing}>
               <View style={styles.logoInner}>
@@ -254,7 +251,6 @@ export default function SideDrawer({
               <Text style={styles.brandSub}>Global Trade OS</Text>
             </View>
 
-            {/* Right-Top Unique Mini QR Trigger */}
             <TouchableOpacity
               onPress={() => setQrModalVisible(true)}
               style={styles.topMiniQrBtn}
@@ -278,7 +274,6 @@ export default function SideDrawer({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollBody}
           >
-            {/* 1. Profile Header Card */}
             <TouchableOpacity
               style={styles.profileCard}
               activeOpacity={0.85}
@@ -338,7 +333,6 @@ export default function SideDrawer({
               </TouchableOpacity>
             </TouchableOpacity>
 
-            {/* Quick Summary Strip: Wallet | Escrow | Plan */}
             <View style={styles.statsCard}>
               <TouchableOpacity
                 style={styles.statCol}
@@ -378,7 +372,6 @@ export default function SideDrawer({
               </TouchableOpacity>
             </View>
 
-            {/* 2. My Business */}
             <Text style={styles.sectionHeading}>My Business</Text>
             <View style={styles.menuGroup}>
               <TouchableOpacity
@@ -475,7 +468,6 @@ export default function SideDrawer({
               </TouchableOpacity>
             </View>
 
-            {/* 3. Smart Utilities */}
             <Text style={styles.sectionHeading}>Smart Utilities</Text>
             <View style={styles.menuGroup}>
               <TouchableOpacity
@@ -556,7 +548,6 @@ export default function SideDrawer({
               </TouchableOpacity>
             </View>
 
-            {/* 4. Account & Benefits */}
             <Text style={styles.sectionHeading}>Account & Benefits</Text>
             <View style={styles.menuGroup}>
               {[
@@ -584,7 +575,6 @@ export default function SideDrawer({
 
             <View style={styles.sectionRule} />
 
-            {/* 6. More */}
             <Text style={styles.sectionHeading}>More</Text>
             <View style={styles.secondaryGroup}>
               {[
@@ -608,7 +598,6 @@ export default function SideDrawer({
               ))}
             </View>
 
-            {/* 7. Footer: Logout + App Version */}
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleLogoutPress}
@@ -622,7 +611,6 @@ export default function SideDrawer({
         </SafeAreaView>
       </Animated.View>
 
-      {/* Large Unique QR Modal on Tap */}
       <Modal
         visible={qrModalVisible}
         transparent
