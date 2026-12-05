@@ -948,6 +948,14 @@ function TradeSetuuMainApp() {
     setProfileScreenOpen(true);
   }, []);
 
+  useEffect(() => {
+    console.log('========== PROFILE DEBUG ==========');
+    console.log('Profile View Open:', profileScreenOpen);
+    console.log('Profile Edit Open:', profileEditOpen);
+    console.log('Profile Component Loaded:', !!ProfileBusinessScreen);
+    console.log('Edit Component Loaded:', !!ProfileEditScreen);
+  }, [profileScreenOpen, profileEditOpen]);
+
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
     setProfileRecord(updatedProfile);
@@ -1796,6 +1804,7 @@ function TradeSetuuMainApp() {
                 fontScale={fontScale}
                 onBack={() => setProfileScreenOpen(false)}
                 onEditProfile={() => {
+                  console.log('EDIT PROFILE BUTTON TRIGGERED');
                   if (ProfileEditScreen) {
                     setProfileEditOpen(true);
                   } else {
