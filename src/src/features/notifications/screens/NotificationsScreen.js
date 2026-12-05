@@ -1,5 +1,3 @@
-// src/features/notifications/screens/NotificationsScreen.js
-
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
@@ -222,261 +220,253 @@ export default function NotificationsScreen({
   ];
 
   return (
-    <Modal visible={visible} animationType="slide">
-      <SafeAreaView style={styles.container}>
-        {/* Top Header */}
-        <View style={styles.header}>
-          {onClose ? (
-            <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
-              <Text style={styles.iconBtnTxt}>←</Text>
-            </TouchableOpacity>
-          ) : null}
-
-          <View style={{ flex: 1 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Text style={styles.title}>Notifications</Text>
-              {unreadCount > 0 ? (
-                <View style={styles.unreadPill}>
-                  <Text style={styles.unreadPillTxt}>{unreadCount} Unread</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={styles.sub}>
-              {watchHsnList.length > 0 || watchCountryList.length > 0
-                ? `Radar Active: ${watchHsnList.join(', ') || 'All HSN'} • ${
-                    watchCountryList.join(', ') || 'All Countries'
-                  }`
-                : 'Trade, Policy Siren, Market & Network Alerts'}
-            </Text>
-          </View>
-
-          <TouchableOpacity onPress={() => setPrefsOpen(true)} style={styles.iconBtn}>
-            <Text style={styles.iconBtnTxt}>⚙</Text>
+    <SafeAreaView style={styles.container}>
+      <View style={styles.header}>
+        {onClose ? (
+          <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
+            <Text style={styles.iconBtnTxt}>←</Text>
           </TouchableOpacity>
-        </View>
+        ) : null}
 
-        {/* Filter Tabs */}
-        <View style={styles.tabBar}>
-          <FlatList
-            horizontal
-            data={FILTER_TABS}
-            keyExtractor={(t) => t.id}
-            showsHorizontalScrollIndicator={false}
-            renderItem={({ item: tab }) => {
-              const active = activeTab === tab.id;
-              return (
-                <TouchableOpacity
-                  onPress={() => setActiveTab(tab.id)}
-                  style={[styles.tabChip, active && styles.tabChipActive]}
-                >
-                  <Text style={[styles.tabTxt, active && { color: '#061318' }]}>
-                    {tab.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            }}
-          />
-        </View>
-
-        {/* Action Strip */}
-        <View style={styles.actionsStrip}>
-          <Text style={styles.countNote}>
-            Showing {visibleItems.length} alert{visibleItems.length === 1 ? '' : 's'}
-          </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            {items.length > 0 ? (
-              <>
-                <TouchableOpacity onPress={handleMarkAllRead}>
-                  <Text style={styles.markReadTxt}>Mark all read</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={handleClearAll}>
-                  <Text style={styles.clearTxt}>Clear</Text>
-                </TouchableOpacity>
-              </>
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Text style={styles.title}>Notifications</Text>
+            {unreadCount > 0 ? (
+              <View style={styles.unreadPill}>
+                <Text style={styles.unreadPillTxt}>{unreadCount} Unread</Text>
+              </View>
             ) : null}
           </View>
+          <Text style={styles.sub}>
+            {watchHsnList.length > 0 || watchCountryList.length > 0
+              ? `Radar Active: ${watchHsnList.join(', ') || 'All HSN'} • ${
+                  watchCountryList.join(', ') || 'All Countries'
+                }`
+              : 'Trade, Policy Siren, Market & Network Alerts'}
+          </Text>
         </View>
 
-        {/* Alerts List */}
+        <TouchableOpacity onPress={() => setPrefsOpen(true)} style={styles.iconBtn}>
+          <Text style={styles.iconBtnTxt}>⚙</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.tabBar}>
         <FlatList
-          data={visibleItems}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyTitle}>No notifications yet</Text>
-              <Text style={styles.emptySub}>
-                DGFT/EXIM policy sirens, HSN radar alerts, messages, and price updates will
-                appear here.
-              </Text>
-            </View>
-          }
-          renderItem={({ item }) => {
-            const isSiren = Boolean(item.isSiren || item.priority === 'urgent');
-            const isRadarHit = matchesRadar(item, watchHsnList, watchCountryList);
+          horizontal
+          data={FILTER_TABS}
+          keyExtractor={(t) => t.id}
+          showsHorizontalScrollIndicator={false}
+          renderItem={({ item: tab }) => {
+            const active = activeTab === tab.id;
             return (
               <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => handlePressItem(item)}
-                style={[
-                  styles.card,
-                  !item.read && styles.cardUnread,
-                  isSiren && styles.cardSiren,
-                ]}
+                onPress={() => setActiveTab(tab.id)}
+                style={[styles.tabChip, active && styles.tabChipActive]}
               >
-                <View style={styles.cardTop}>
-                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    {isSiren ? (
-                      <View style={styles.sirenBadge}>
-                        <Text style={styles.sirenBadgeTxt}>🚨 POLICY SIREN</Text>
-                      </View>
-                    ) : null}
-                    {isRadarHit ? (
-                      <View style={styles.radarBadge}>
-                        <Text style={styles.radarBadgeTxt}>RADAR</Text>
-                      </View>
-                    ) : null}
-                    <Text style={styles.cardTitle} numberOfLines={1}>
-                      {item.title}
-                    </Text>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Text style={styles.timeTxt}>{item.timeLabel || ''}</Text>
-                    {!item.read ? <View style={styles.amberDot} /> : null}
-                  </View>
-                </View>
-
-                <Text style={styles.cardBody} numberOfLines={2}>
-                  {item.body}
+                <Text style={[styles.tabTxt, active && { color: '#061318' }]}>
+                  {tab.label}
                 </Text>
               </TouchableOpacity>
             );
           }}
         />
+      </View>
 
-        {/* Preferences & HSN Radar Modal */}
-        <Modal visible={prefsOpen} transparent animationType="fade">
-          <View style={styles.modalBackdrop}>
-            <View style={styles.prefsBox}>
-              <View style={styles.prefsHeader}>
-                <Text style={styles.prefsTitle}>Notification & Radar Preferences</Text>
-                <TouchableOpacity onPress={() => setPrefsOpen(false)}>
-                  <Text style={styles.iconBtnTxt}>✕</Text>
-                </TouchableOpacity>
-              </View>
+      <View style={styles.actionsStrip}>
+        <Text style={styles.countNote}>
+          Showing {visibleItems.length} alert{visibleItems.length === 1 ? '' : 's'}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          {items.length > 0 ? (
+            <>
+              <TouchableOpacity onPress={handleMarkAllRead}>
+                <Text style={styles.markReadTxt}>Mark all read</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleClearAll}>
+                <Text style={styles.clearTxt}>Clear</Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+      </View>
 
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ gap: 9, paddingBottom: 4 }}
-              >
-                {categoryRows.map((row) => (
-                  <View key={row.key} style={styles.prefRow}>
-                    <Text style={styles.prefLabel}>{row.label}</Text>
-                    <Switch
-                      value={Boolean(prefs[row.key])}
-                      onValueChange={() => togglePref(row.key)}
-                      trackColor={{ false: '#23384D', true: '#1AB3A6' }}
-                      thumbColor="#FFFFFF"
-                    />
-                  </View>
-                ))}
-
-                <View style={styles.divider} />
-
-                <View style={styles.prefRow}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={styles.prefLabel}>DGFT / EXIM Policy Siren Alert</Text>
-                    <Text style={styles.prefHint}>
-                      Highlight urgent trade/duty/policy announcements
-                    </Text>
-                  </View>
-                  <Switch
-                    value={Boolean(prefs.sirenAlerts)}
-                    onValueChange={() => togglePref('sirenAlerts')}
-                    trackColor={{ false: '#23384D', true: '#F59E0B' }}
-                    thumbColor="#FFFFFF"
-                  />
+      <FlatList
+        data={visibleItems}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>No notifications yet</Text>
+            <Text style={styles.emptySub}>
+              DGFT/EXIM policy sirens, HSN radar alerts, messages, and price updates will
+              appear here.
+            </Text>
+          </View>
+        }
+        renderItem={({ item }) => {
+          const isSiren = Boolean(item.isSiren || item.priority === 'urgent');
+          const isRadarHit = matchesRadar(item, watchHsnList, watchCountryList);
+          return (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handlePressItem(item)}
+              style={[
+                styles.card,
+                !item.read && styles.cardUnread,
+                isSiren && styles.cardSiren,
+              ]}
+            >
+              <View style={styles.cardTop}>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {isSiren ? (
+                    <View style={styles.sirenBadge}>
+                      <Text style={styles.sirenBadgeTxt}>🚨 POLICY SIREN</Text>
+                    </View>
+                  ) : null}
+                  {isRadarHit ? (
+                    <View style={styles.radarBadge}>
+                      <Text style={styles.radarBadgeTxt}>RADAR</Text>
+                    </View>
+                  ) : null}
+                  <Text style={styles.cardTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
                 </View>
 
-                <Text style={styles.fieldLabel}>HSN Codes Watchlist (comma separated)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={prefs.watchHsnText}
-                  onChangeText={(txt) => persistPrefs({ ...prefs, watchHsnText: txt })}
-                  placeholder="e.g. 1006, 100590, 0908"
-                  placeholderTextColor="#6E8799"
-                />
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={styles.timeTxt}>{item.timeLabel || ''}</Text>
+                  {!item.read ? <View style={styles.amberDot} /> : null}
+                </View>
+              </View>
 
-                <Text style={styles.fieldLabel}>Target Countries (comma separated)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={prefs.watchCountriesText}
-                  onChangeText={(txt) => persistPrefs({ ...prefs, watchCountriesText: txt })}
-                  placeholder="e.g. UAE, Senegal, Gambia, China"
-                  placeholderTextColor="#6E8799"
-                />
+              <Text style={styles.cardBody} numberOfLines={2}>
+                {item.body}
+              </Text>
+            </TouchableOpacity>
+          );
+        }}
+      />
 
-                <View style={styles.prefRow}>
-                  <Text style={styles.prefLabel}>Show Only HSN / Country Radar Matches</Text>
+      <Modal visible={prefsOpen} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.prefsBox}>
+            <View style={styles.prefsHeader}>
+              <Text style={styles.prefsTitle}>Notification & Radar Preferences</Text>
+              <TouchableOpacity onPress={() => setPrefsOpen(false)}>
+                <Text style={styles.iconBtnTxt}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ gap: 9, paddingBottom: 4 }}
+            >
+              {categoryRows.map((row) => (
+                <View key={row.key} style={styles.prefRow}>
+                  <Text style={styles.prefLabel}>{row.label}</Text>
                   <Switch
-                    value={Boolean(prefs.radarOnly)}
-                    onValueChange={() => togglePref('radarOnly')}
+                    value={Boolean(prefs[row.key])}
+                    onValueChange={() => togglePref(row.key)}
                     trackColor={{ false: '#23384D', true: '#1AB3A6' }}
                     thumbColor="#FFFFFF"
                   />
                 </View>
+              ))}
 
-                <TouchableOpacity
-                  onPress={() => setPrefsOpen(false)}
-                  style={styles.doneBtn}
-                >
-                  <Text style={styles.doneBtnTxt}>Save & Done</Text>
-                </TouchableOpacity>
-              </ScrollView>
-            </View>
-          </View>
-        </Modal>
+              <View style={styles.divider} />
 
-        {/* Urgent DGFT / EXIM Siren Popup */}
-        <Modal visible={Boolean(activeSirenAlert)} transparent animationType="fade">
-          <View style={styles.modalBackdrop}>
-            <View style={styles.sirenModalBox}>
-              <Text style={styles.sirenModalTag}>🚨 URGENT TRADE & POLICY SIREN</Text>
-              <Text style={styles.sirenModalTitle}>
-                {activeSirenAlert?.title || 'Regulatory Announcement'}
-              </Text>
-              <Text style={styles.sirenModalBody}>
-                {activeSirenAlert?.body || ''}
-              </Text>
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                <TouchableOpacity
-                  style={styles.sirenDismissBtn}
-                  onPress={() => setActiveSirenAlert(null)}
-                >
-                  <Text style={styles.sirenDismissTxt}>Dismiss</Text>
-                </TouchableOpacity>
-
-                {activeSirenAlert?.target && onNavigateTarget ? (
-                  <TouchableOpacity
-                    style={styles.sirenOpenBtn}
-                    onPress={() => {
-                      const target = activeSirenAlert.target;
-                      setActiveSirenAlert(null);
-                      onNavigateTarget(target);
-                    }}
-                  >
-                    <Text style={styles.sirenOpenTxt}>View Details</Text>
-                  </TouchableOpacity>
-                ) : null}
+              <View style={styles.prefRow}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.prefLabel}>DGFT / EXIM Policy Siren Alert</Text>
+                  <Text style={styles.prefHint}>
+                    Highlight urgent trade/duty/policy announcements
+                  </Text>
+                </View>
+                <Switch
+                  value={Boolean(prefs.sirenAlerts)}
+                  onValueChange={() => togglePref('sirenAlerts')}
+                  trackColor={{ false: '#23384D', true: '#F59E0B' }}
+                  thumbColor="#FFFFFF"
+                />
               </View>
+
+              <Text style={styles.fieldLabel}>HSN Codes Watchlist (comma separated)</Text>
+              <TextInput
+                style={styles.input}
+                value={prefs.watchHsnText}
+                onChangeText={(txt) => persistPrefs({ ...prefs, watchHsnText: txt })}
+                placeholder="e.g. 1006, 100590, 0908"
+                placeholderTextColor="#6E8799"
+              />
+
+              <Text style={styles.fieldLabel}>Target Countries (comma separated)</Text>
+              <TextInput
+                style={styles.input}
+                value={prefs.watchCountriesText}
+                onChangeText={(txt) => persistPrefs({ ...prefs, watchCountriesText: txt })}
+                placeholder="e.g. UAE, Senegal, Gambia, China"
+                placeholderTextColor="#6E8799"
+              />
+
+              <View style={styles.prefRow}>
+                <Text style={styles.prefLabel}>Show Only HSN / Country Radar Matches</Text>
+                <Switch
+                  value={Boolean(prefs.radarOnly)}
+                  onValueChange={() => togglePref('radarOnly')}
+                  trackColor={{ false: '#23384D', true: '#1AB3A6' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setPrefsOpen(false)}
+                style={styles.doneBtn}
+              >
+                <Text style={styles.doneBtnTxt}>Save & Done</Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={Boolean(activeSirenAlert)} transparent animationType="fade">
+        <View style={styles.modalBackdrop}>
+          <View style={styles.sirenModalBox}>
+            <Text style={styles.sirenModalTag}>🚨 URGENT TRADE & POLICY SIREN</Text>
+            <Text style={styles.sirenModalTitle}>
+              {activeSirenAlert?.title || 'Regulatory Announcement'}
+            </Text>
+            <Text style={styles.sirenModalBody}>
+              {activeSirenAlert?.body || ''}
+            </Text>
+
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
+              <TouchableOpacity
+                style={styles.sirenDismissBtn}
+                onPress={() => setActiveSirenAlert(null)}
+              >
+                <Text style={styles.sirenDismissTxt}>Dismiss</Text>
+              </TouchableOpacity>
+
+              {activeSirenAlert?.target && onNavigateTarget ? (
+                <TouchableOpacity
+                  style={styles.sirenOpenBtn}
+                  onPress={() => {
+                    const target = activeSirenAlert.target;
+                    setActiveSirenAlert(null);
+                    onNavigateTarget(target);
+                  }}
+                >
+                  <Text style={styles.sirenOpenTxt}>View Details</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </View>
-        </Modal>
-      </SafeAreaView>
-    </Modal>
+        </View>
+      </Modal>
+    </SafeAreaView>
   );
 }
 
