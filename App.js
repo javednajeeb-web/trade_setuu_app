@@ -51,125 +51,81 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-let SplashScreen = null;
-try {
-  const m = require('./src/screens/SplashScreen');
-  SplashScreen = m?.default || m || null;
-} catch (e) {
-  logDiagnostic('error', 'SplashScreen', 'Failed to load SplashScreen', e);
-}
-
-let HomeScreen = null;
-try {
-  const m = require('./src/screens/HomeScreen');
-  HomeScreen = m?.default || m || null;
-} catch (e) {
-  logDiagnostic('error', 'HomeScreen', 'Failed to load HomeScreen', e);
-}
-
-let SideDrawer = null;
-try {
-  const m = require('./src/src/components/SideDrawer');
-  SideDrawer = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/components/SideDrawer');
-    SideDrawer = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('error', 'SideDrawer', 'Failed to load SideDrawer', e2);
+function safeRequireDefault(paths, label) {
+  for (const p of paths) {
+    try {
+      const m = require(p);
+      const comp = m?.default || m || null;
+      if (comp) return comp;
+    } catch (e) {
+      logDiagnostic('warn', label, `Failed path: ${p}`, e);
+    }
   }
+  logDiagnostic('error', label, `Could not load ${label} from any path`);
+  return null;
 }
 
-let ProfileBusinessScreen = null;
-try {
-  const m = require('./src/src/features/profile/screens/ProfileBusinessScreen');
-  ProfileBusinessScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/features/profile/screens/ProfileBusinessScreen');
-    ProfileBusinessScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileBusinessScreen not found yet', e2);
+function safeRequireModule(paths, label) {
+  for (const p of paths) {
+    try {
+      const m = require(p);
+      if (m) return m;
+    } catch (e) {
+      logDiagnostic('warn', label, `Failed module path: ${p}`, e);
+    }
   }
+  return null;
 }
 
-let ProfileEditScreen = null;
-try {
-  const m = require('./src/src/features/profile/screens/ProfileEditScreen');
-  ProfileEditScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
-    ProfileEditScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
-  }
-}
+const SplashScreen = safeRequireDefault(['./src/screens/SplashScreen'], 'SplashScreen');
+const HomeScreen = safeRequireDefault(['./src/screens/HomeScreen'], 'HomeScreen');
+const SideDrawer = safeRequireDefault(
+  ['./src/src/components/SideDrawer', './src/components/SideDrawer'],
+  'SideDrawer'
+);
+const ProfileBusinessScreen = safeRequireDefault(
+  [
+    './src/src/features/profile/screens/ProfileBusinessScreen',
+    './src/features/profile/screens/ProfileBusinessScreen',
+  ],
+  'ProfileBusinessScreen'
+);
+const ProfileEditScreen = safeRequireDefault(
+  [
+    './src/src/features/profile/screens/ProfileEditScreen',
+    './src/features/profile/screens/ProfileEditScreen',
+  ],
+  'ProfileEditScreen'
+);
+const NotificationsScreen = safeRequireDefault(
+  [
+    './src/src/features/notifications/screens/NotificationsScreen',
+    './src/features/notifications/screens/NotificationsScreen',
+  ],
+  'NotificationsScreen'
+);
+const SetuAiCopilotScreen = safeRequireDefault(
+  ['./src/screens/SetuAiCopilotV2Screen'],
+  'SetuAiCopilotScreen'
+);
+const SetuAiFloatingTrigger = safeRequireDefault(
+  ['./src/screens/SetuAiFloatingTrigger'],
+  'SetuAiFloatingTrigger'
+);
 
-let NotificationsScreen = null;
-try {
-  const m = require('./src/src/features/notifications/screens/NotificationsScreen');
-  NotificationsScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/features/notifications/screens/NotificationsScreen');
-    NotificationsScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e2);
-  }
-}
-
-let SetuAiCopilotScreen = null;
-try {
-  const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
-  SetuAiCopilotScreen = aiMod?.default || null;
-} catch (e) {
-  logDiagnostic('error', 'SetuAiCopilotScreen', 'Failed to load SetuAiCopilotV2Screen', e);
-}
-
-let SetuAiFloatingTrigger = null;
-try {
-  const trigMod = require('./src/screens/SetuAiFloatingTrigger');
-  SetuAiFloatingTrigger = trigMod?.SetuAiFloatingTrigger || trigMod?.default || null;
-} catch (e) {
-  logDiagnostic('error', 'SetuAiFloatingTrigger', 'Failed to load SetuAiFloatingTrigger', e);
-}
-
-let MemoryEngineModule = null;
-try {
-  MemoryEngineModule = require('./src/features/ai_memory/services/setuMemoryEngine');
-} catch (e) {
-  logDiagnostic('warn', 'setuMemoryEngine', 'setuMemoryEngine not available', e);
-}
-
-let FileSystemModule = null;
-try {
-  FileSystemModule = require('expo-file-system');
-} catch (e) {
-  logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
-}
-
-let SettingsSchemaModule = null;
-try {
-  SettingsSchemaModule = require('./src/src/features/settingsSchema');
-} catch (e1) {
-  try {
-    SettingsSchemaModule = require('./src/features/settingsSchema');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
-  }
-}
-
-let SettingsStorageModule = null;
-try {
-  SettingsStorageModule = require('./src/src/features/settingsStorage');
-} catch (e1) {
-  try {
-    SettingsStorageModule = require('./src/features/settingsStorage');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
-  }
-}
+const MemoryEngineModule = safeRequireModule(
+  ['./src/features/ai_memory/services/setuMemoryEngine'],
+  'setuMemoryEngine'
+);
+const FileSystemModule = safeRequireModule(['expo-file-system'], 'expo-file-system');
+const SettingsSchemaModule = safeRequireModule(
+  ['./src/src/features/settingsSchema', './src/features/settingsSchema'],
+  'settingsSchema'
+);
+const SettingsStorageModule = safeRequireModule(
+  ['./src/src/features/settingsStorage', './src/features/settingsStorage'],
+  'settingsStorage'
+);
 
 function resolveFontScale(rawFontPref) {
   if (typeof rawFontPref === 'number' && Number.isFinite(rawFontPref)) {
@@ -1710,7 +1666,7 @@ function TradeSetuuMainApp() {
         animationType="slide"
         onRequestClose={() => setShowNotificationsScreen(false)}
       >
-        <SafeAreaView style={{ flex: 1, backgroundColor: T.bg }}>
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
           {NotificationsScreen ? (
             <ModuleErrorBoundary
               label="Notifications"
@@ -1740,7 +1696,7 @@ function TradeSetuuMainApp() {
               />
             </ModuleErrorBoundary>
           ) : (
-            <View style={{ flex: 1, backgroundColor: T.bg, padding: 16 }}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, padding: 16 }}>
               <View style={[styles.rowBetween, { marginBottom: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: T.border }]}>
                 <Text style={{ color: T.text, fontSize: fs(17), fontWeight: '900' }}>Notifications</Text>
                 <TouchableOpacity onPress={() => setShowNotificationsScreen(false)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: T.pill }}>
@@ -1768,44 +1724,61 @@ function TradeSetuuMainApp() {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-            </View>
+            </SafeAreaView>
           )}
-        </SafeAreaView>
+        </View>
       </Modal>
 
       {/* Direct Profile & Business Screen (Opened first; never opens EditScreen automatically) */}
-      {ProfileBusinessScreen ? (
-        <Modal
-          visible={profileScreenOpen && !profileEditOpen}
-          animationType="slide"
-          onRequestClose={() => setProfileScreenOpen(false)}
-        >
-          <ModuleErrorBoundary
-            label="Profile & Business"
-            onError={(err) =>
-              logDiagnostic('error', 'ProfileBusinessScreen', 'Profile screen failure', err)
-            }
-          >
-            <ProfileBusinessScreen
-              profile={syncedProfile}
-              isOwnProfile={true}
-              isSaved={profileSaved}
-              isDark={isDark}
-              appLanguage={appLanguage}
-              fontScale={fontScale}
-              onBack={() => setProfileScreenOpen(false)}
-              onEditProfile={() => {
-                if (ProfileEditScreen) {
-                  setProfileEditOpen(true);
-                } else {
-                  Alert.alert('Edit Profile', 'ProfileEditScreen is loading.');
-                }
-              }}
-              onProfileChange={handleProfileSaved}
-            />
-          </ModuleErrorBoundary>
-        </Modal>
-      ) : null}
+      <Modal
+        visible={profileScreenOpen && !profileEditOpen}
+        animationType="slide"
+        onRequestClose={() => setProfileScreenOpen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {ProfileBusinessScreen ? (
+            <ModuleErrorBoundary
+              label="Profile & Business"
+              onError={(err) =>
+                logDiagnostic('error', 'ProfileBusinessScreen', 'Profile screen failure', err)
+              }
+            >
+              <ProfileBusinessScreen
+                profile={syncedProfile}
+                isOwnProfile={true}
+                isSaved={profileSaved}
+                isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+                onBack={() => setProfileScreenOpen(false)}
+                onEditProfile={() => {
+                  if (ProfileEditScreen) {
+                    setProfileEditOpen(true);
+                  } else {
+                    Alert.alert('Edit Profile', 'ProfileEditScreen is loading.');
+                  }
+                }}
+                onProfileChange={handleProfileSaved}
+              />
+            </ModuleErrorBoundary>
+          ) : (
+            <SafeAreaView style={errStyles.root}>
+              <View style={errStyles.card}>
+                <Text style={errStyles.title}>ProfileBusinessScreen Load Issue</Text>
+                <Text style={errStyles.msg}>
+                  ProfileBusinessScreen module could not be resolved. Check file path and sub-component imports.
+                </Text>
+                <TouchableOpacity
+                  style={errStyles.btn}
+                  onPress={() => setProfileScreenOpen(false)}
+                >
+                  <Text style={errStyles.btnTxt}>Close</Text>
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
+          )}
+        </View>
+      </Modal>
 
       {/* Edit Profile Screen (Opened only when Edit is triggered from ProfileBusinessScreen) */}
       {ProfileEditScreen ? (
