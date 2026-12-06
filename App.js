@@ -951,10 +951,10 @@ function TradeSetuuMainApp() {
   useEffect(() => {
     console.log('========== PROFILE DEBUG ==========');
     console.log('Profile View Open:', profileScreenOpen);
-    console.log('Profile Edit Open:', profileEditOpen);
+    console.log('Profile Edit Open:', false);
     console.log('Profile Component Loaded:', !!ProfileBusinessScreen);
     console.log('Edit Component Loaded:', !!ProfileEditScreen);
-  }, [profileScreenOpen, profileEditOpen]);
+  }, [profileScreenOpen]);
 
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
@@ -1006,14 +1006,7 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (profileEditOpen) {
-      baseCtx = {
-        entityKey: 'module:profile_edit',
-        screenName: 'ProfileEdit',
-        title: 'Edit Profile & Business',
-        summary: `Editing profile for ${userName} (${userCompany})`,
-      };
-    } else if (profileScreenOpen) {
+    if (profileScreenOpen) {
       baseCtx = {
         entityKey: 'module:profile_business',
         screenName: 'ProfileBusiness',
@@ -1084,7 +1077,6 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
-    profileEditOpen,
     profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
@@ -1167,11 +1159,6 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
-      if (profileEditOpen) {
-        setProfileEditOpen(false);
-        setProfileScreenOpen(true);
-        return true;
-      }
       if (profileScreenOpen) {
         setProfileScreenOpen(false);
         return true;
@@ -1225,7 +1212,6 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
-    profileEditOpen,
     profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
@@ -1781,13 +1767,26 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Direct Profile & Business Screen (Opened first; never opens EditScreen automatically) */}
+      {/* Direct Profile & Business Screen — ISOLATION TEST */}
       <Modal
-        visible={profileScreenOpen && !profileEditOpen}
+        visible={profileScreenOpen}
         animationType="slide"
         onRequestClose={() => setProfileScreenOpen(false)}
       >
         <View style={{ flex: 1, backgroundColor: T.bg }}>
+          <View
+            style={{
+              backgroundColor: '#F59E0B',
+              paddingVertical: 6,
+              paddingHorizontal: 12,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#06121C', fontWeight: '900', fontSize: 12 }}>
+              TEST BUILD #318 • PROFILE VIEW ACTIVE
+            </Text>
+          </View>
+
           {ProfileBusinessScreen ? (
             <ModuleErrorBoundary
               label="Profile & Business"
@@ -1804,12 +1803,8 @@ function TradeSetuuMainApp() {
                 fontScale={fontScale}
                 onBack={() => setProfileScreenOpen(false)}
                 onEditProfile={() => {
-                  console.log('EDIT PROFILE BUTTON TRIGGERED');
-                  if (ProfileEditScreen) {
-                    setProfileEditOpen(true);
-                  } else {
-                    Alert.alert('Edit Profile', 'ProfileEditScreen is loading.');
-                  }
+                  console.log('EDIT PROFILE BUTTON TRIGGERED (LOCKED FOR ISOLATION)');
+                  Alert.alert('Isolation Test', 'Edit Screen is temporarily locked for testing.');
                 }}
                 onProfileChange={handleProfileSaved}
               />
@@ -1833,36 +1828,8 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Edit Profile Screen (Opened only when Edit is triggered from ProfileBusinessScreen) */}
-      {ProfileEditScreen ? (
-        <Modal
-          visible={profileEditOpen}
-          animationType="slide"
-          onRequestClose={() => {
-            setProfileEditOpen(false);
-            setProfileScreenOpen(true);
-          }}
-        >
-          <ModuleErrorBoundary
-            label="Edit Profile"
-            onError={(err) =>
-              logDiagnostic('error', 'ProfileEditScreen', 'Profile edit screen failure', err)
-            }
-          >
-            <ProfileEditScreen
-              profile={syncedProfile}
-              isDark={isDark}
-              appLanguage={appLanguage}
-              fontScale={fontScale}
-              onCancel={() => {
-                setProfileEditOpen(false);
-                setProfileScreenOpen(true);
-              }}
-              onSave={handleProfileSaved}
-            />
-          </ModuleErrorBoundary>
-        </Modal>
-      ) : null}
+      {/* Edit Profile Screen — TEMPORARILY DISABLED FOR ISOLATION */}
+      {false && ProfileEditScreen ? null : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
         <ModuleErrorBoundary
