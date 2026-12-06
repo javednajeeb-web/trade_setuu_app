@@ -82,14 +82,19 @@ try {
 
 let ProfileBusinessScreen = null;
 try {
-  const m = require('./src/src/features/profile/screens/ProfileBusinessScreen');
-  ProfileBusinessScreen = m?.default || m || null;
-} catch (e1) {
+  const mView = require('./src/src/features/profile/screens/ProfileViewScreen');
+  ProfileBusinessScreen = mView?.default || mView || null;
+} catch (e0) {
   try {
-    const mAlt = require('./src/features/profile/screens/ProfileBusinessScreen');
-    ProfileBusinessScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileBusinessScreen not found yet', e2);
+    const m = require('./src/src/features/profile/screens/ProfileBusinessScreen');
+    ProfileBusinessScreen = m?.default || m || null;
+  } catch (e1) {
+    try {
+      const mAlt = require('./src/features/profile/screens/ProfileBusinessScreen');
+      ProfileBusinessScreen = mAlt?.default || mAlt || null;
+    } catch (e2) {
+      logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileViewScreen not found yet', e2);
+    }
   }
 }
 
@@ -1767,26 +1772,13 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Direct Profile & Business Screen — ISOLATION TEST */}
+      {/* Direct Profile & Business Screen (Beta View) */}
       <Modal
         visible={profileScreenOpen}
         animationType="slide"
         onRequestClose={() => setProfileScreenOpen(false)}
       >
         <View style={{ flex: 1, backgroundColor: T.bg }}>
-          <View
-            style={{
-              backgroundColor: '#F59E0B',
-              paddingVertical: 6,
-              paddingHorizontal: 12,
-              alignItems: 'center',
-            }}
-          >
-            <Text style={{ color: '#06121C', fontWeight: '900', fontSize: 12 }}>
-              TEST BUILD #318 • PROFILE VIEW ACTIVE
-            </Text>
-          </View>
-
           {ProfileBusinessScreen ? (
             <ModuleErrorBoundary
               label="Profile & Business"
@@ -1803,8 +1795,10 @@ function TradeSetuuMainApp() {
                 fontScale={fontScale}
                 onBack={() => setProfileScreenOpen(false)}
                 onEditProfile={() => {
-                  console.log('EDIT PROFILE BUTTON TRIGGERED (LOCKED FOR ISOLATION)');
-                  Alert.alert('Isolation Test', 'Edit Screen is temporarily locked for testing.');
+                  Alert.alert(
+                    'Beta Mode',
+                    'Profile editing is temporarily paused for beta stability.'
+                  );
                 }}
                 onProfileChange={handleProfileSaved}
               />
@@ -1814,7 +1808,7 @@ function TradeSetuuMainApp() {
               <View style={errStyles.card}>
                 <Text style={errStyles.title}>ProfileBusinessScreen Load Issue</Text>
                 <Text style={errStyles.msg}>
-                  ProfileBusinessScreen module could not be resolved. Check file path and sub-component imports.
+                  ProfileViewScreen module could not be resolved.
                 </Text>
                 <TouchableOpacity
                   style={errStyles.btn}
@@ -1828,7 +1822,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Edit Profile Screen — TEMPORARILY DISABLED FOR ISOLATION */}
+      {/* Edit Profile Screen — PAUSED FOR BETA STABILITY */}
       {false && ProfileEditScreen ? null : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
