@@ -104,7 +104,7 @@ try {
   ProfileEditScreen = m?.default || m || null;
 } catch (e1) {
   try {
-    const mAlt = require('./src/features/profile/screens/ProfileEditScreen');
+    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
     ProfileEditScreen = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
@@ -1800,6 +1800,7 @@ function TradeSetuuMainApp() {
                     'Profile editing is temporarily paused for beta stability.'
                   );
                 }}
+                onShareStore={(url) => shareText(userCompany, url)}
                 onProfileChange={handleProfileSaved}
               />
             </ModuleErrorBoundary>
