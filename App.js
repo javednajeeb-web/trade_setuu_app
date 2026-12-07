@@ -88,19 +88,6 @@ try {
   logDiagnostic('error', 'ProfileViewScreen', 'Failed to load ProfileViewScreen', e);
 }
 
-let ProfileEditScreen = null;
-try {
-  const m = require('./src/src/features/profile/screens/ProfileEditScreen');
-  ProfileEditScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/features/profile/screens/ProfileEditScreen');
-    ProfileEditScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
-  }
-}
-
 let NotificationsScreen = null;
 try {
   const m = require('./src/src/features/notifications/screens/NotificationsScreen');
@@ -796,7 +783,7 @@ function TradeSetuuMainApp() {
   const [loginMobile, setLoginMobile] = useState('+91 98261 00000');
 
   const [profileScreenOpen, setProfileScreenOpen] = useState(false);
-  const [profileEditOpen, setProfileEditOpen] = useState(false);
+  const [profileEditLocked, setProfileEditLocked] = useState(true);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileRecord, setProfileRecord] = useState(() => ({
     personal: {
@@ -846,7 +833,6 @@ function TradeSetuuMainApp() {
   const [translations, setTranslations] = useState({});
 
   const [vaultBalance, setVaultBalance] = useState(500);
-  const [loyaltyPts] = useState(320);
   const [isPaid, setIsPaid] = useState(false);
   const [planLabel, setPlanLabel] = useState('Free Member');
 
@@ -939,8 +925,17 @@ function TradeSetuuMainApp() {
   );
 
   const openDirectProfile = useCallback(() => {
-    setProfileEditOpen(false);
+    setProfileEditLocked(true);
+    setDrawerOpen(false);
     setProfileScreenOpen(true);
+  }, []);
+
+  const handleEditProfileRequest = useCallback(() => {
+    setProfileEditLocked(true);
+    Alert.alert(
+      'Beta Mode',
+      'Edit Profile screen is locked during beta layout verification.'
+    );
   }, []);
 
   const handleProfileSaved = useCallback((updatedProfile) => {
@@ -956,7 +951,7 @@ function TradeSetuuMainApp() {
       setUserRole(updatedProfile.personal.designation);
     }
     setProfileSaved(true);
-    setProfileEditOpen(false);
+    setProfileEditLocked(true);
     setProfileScreenOpen(true);
   }, []);
 
@@ -1531,8 +1526,7 @@ function TradeSetuuMainApp() {
     showNotificationsScreen ||
     showCreatePostScreen ||
     showSettingsScreen ||
-    profileScreenOpen ||
-    profileEditOpen;
+    profileScreenOpen;
   const triggerMode = isCompactSpaceScreen ? 'mini' : 'square';
 
   return (
@@ -1776,12 +1770,7 @@ function TradeSetuuMainApp() {
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onBack={() => setProfileScreenOpen(false)}
-                onEditProfile={() => {
-                  Alert.alert(
-                    'Beta Mode',
-                    'Profile editing is temporarily paused for beta stability.'
-                  );
-                }}
+                onEditProfile={handleEditProfileRequest}
                 onShareStore={(url) => shareText(userCompany, url)}
                 onProfileChange={handleProfileSaved}
               />
@@ -1805,8 +1794,8 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Edit Profile Screen — PAUSED FOR BETA STABILITY */}
-      {false && ProfileEditScreen ? null : null}
+      {/* Edit Profile Screen is intentionally kept locked while ProfileViewScreen is verified */}
+      {!profileEditLocked ? null : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
         <ModuleErrorBoundary
