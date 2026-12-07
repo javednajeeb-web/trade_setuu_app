@@ -1,5 +1,5 @@
 /**
- * Trade SETUU — Profile & Business View Screen (Final Beta Code)
+ * Trade SETUU — Profile & Business View Screen (Phase 1: Exact Reference Single-Scroll)
  * File: src/src/features/profile/screens/ProfileViewScreen.js
  */
 
@@ -8,12 +8,12 @@ import {
   SafeAreaView,
   View,
   Text,
-  TextInput,
   ScrollView,
   TouchableOpacity,
   Image,
   StyleSheet,
   StatusBar,
+  Modal,
   Share,
   Alert,
 } from 'react-native';
@@ -21,120 +21,77 @@ import {
   PROFILE_IDENTITY_MODES,
   createNormalizedProfile,
 } from '../data/profileSchema';
-import ProfileIdentity from '../components/ProfileIdentity';
-import ProfileBadges, {
+import {
   VerificationInlineTicks,
   deriveBadgeStates,
 } from '../components/ProfileBadges';
-import ProfileOverview from '../components/ProfileOverview';
 import StorefrontPreview from '../components/StorefrontPreview';
 import DocumentShowcase from '../components/DocumentShowcase';
-import ActivityStats from '../components/ActivityStats';
 
-const DEFAULT_CATEGORIES = [
-  { id: 'cat_rice', name: 'Rice', nameHi: 'चावल', icon: '🌾' },
-  { id: 'cat_maize', name: 'Maize', nameHi: 'मक्का', icon: '🌽' },
-  { id: 'cat_turmeric', name: 'Turmeric', nameHi: 'हल्दी', icon: '🌿' },
-  { id: 'cat_spices', name: 'Spices', nameHi: 'मसाले', icon: '🌶' },
+const DEFAULT_COVER_IMAGE =
+  'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1000&q=80';
+
+const DEFAULT_STORE_BANNER =
+  'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=75';
+
+const PRODUCT_CATEGORIES = [
+  {
+    id: 'cat_rice',
+    en: 'Rice',
+    hi: 'चावल',
+    img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=400&q=75',
+  },
+  {
+    id: 'cat_maize',
+    en: 'Maize',
+    hi: 'मक्का',
+    img: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=400&q=75',
+  },
+  {
+    id: 'cat_turmeric',
+    en: 'Turmeric',
+    hi: 'हल्दी',
+    img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=400&q=75',
+  },
+  {
+    id: 'cat_spices',
+    en: 'Spices',
+    hi: 'मसाले',
+    img: 'https://images.unsplash.com/photo-1532336414038-cf19250c5757?auto=format&fit=crop&w=400&q=75',
+  },
 ];
 
-const DEFAULT_FEATURED = [
+const FEATURED_PRODUCTS = [
   {
-    id: 'fp_1',
+    id: 'fp_rice',
     name: 'Basmati Rice 1121',
-    subtitle: 'Premium Grade | Export Quality',
+    sub: 'Premium Grade | Export Quality',
+    spec: 'Moisture <12.5% · Broken <1% · Sortex Clean',
+    img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=75',
   },
   {
-    id: 'fp_2',
+    id: 'fp_turmeric',
     name: 'Turmeric (Whole & Powder)',
-    subtitle: 'High Curcumin | Food Grade',
+    sub: 'High Curcumin | Food Grade',
+    spec: 'Curcumin 3.5%–5.2% · Moisture <10%',
+    img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=75',
   },
 ];
 
-const PROFILE_SWATCHES = [
-  { id: 'teal', name: 'Teal', color: '#14B8A6' },
-  { id: 'cyan', name: 'Cyan', color: '#19B5FE' },
-  { id: 'amber', name: 'Gold', color: '#F59E0B' },
-  { id: 'emerald', name: 'Emerald', color: '#10B981' },
-  { id: 'blue', name: 'Blue', color: '#3B82F6' },
-  { id: 'rose', name: 'Rose', color: '#F43F5E' },
+const TRUST_PILLS = [
+  { id: 'qa', icon: '🛡', en: 'Quality Assured', hi: 'क्वालिटी सुनिश्चित', tone: '#F59E0B' },
+  { id: 'er', icon: '🚢', en: 'Export Ready', hi: 'एक्सपोर्ट रेडी', tone: '#38BDF8' },
+  { id: 'bs', icon: '📦', en: 'Bulk Supply', hi: 'बल्क सप्लाई', tone: '#F59E0B' },
+  { id: 'gd', icon: '🌐', en: 'Global Delivery', hi: 'ग्लोबल डिलीवरी', tone: '#1AB3A6' },
 ];
 
-const CATALOG_SWATCHES = [
-  { id: 'gold', name: 'Gold', color: '#F59E0B' },
-  { id: 'teal', name: 'Teal', color: '#14B8A6' },
-  { id: 'cyan', name: 'Cyan', color: '#06B6D4' },
-  { id: 'lime', name: 'Agro', color: '#84CC16' },
-  { id: 'orange', name: 'Spice', color: '#F97316' },
-  { id: 'violet', name: 'Violet', color: '#8B5CF6' },
+const VAULT_CATEGORIES = [
+  { id: 'v_iec', code: 'IEC', title: 'Importer Exporter Code (DGFT)', status: 'Verified', tone: '#10B981' },
+  { id: 'v_gst', code: 'GST', title: 'GST Registration Certificate', status: 'Verified', tone: '#10B981' },
+  { id: 'v_msme', code: 'MSME', title: 'Udyam / MSME Registration', status: 'Uploaded', tone: '#38BDF8' },
+  { id: 'v_apeda', code: 'APEDA', title: 'APEDA / RCMC Trade License', status: 'Pending Verification', tone: '#F59E0B' },
+  { id: 'v_prof', code: 'PDF', title: 'Company Profile & Capability Deck', status: 'Uploaded', tone: '#38BDF8' },
 ];
-
-const BG_PRESETS_DARK = [
-  { id: 'deep_navy', label: 'Deep Navy', bg: '#030B12', card: '#081622', surface: '#0C2030' },
-  { id: 'midnight', label: 'Midnight', bg: '#06121C', card: '#0C1E2C', surface: '#091722' },
-  { id: 'slate_dark', label: 'Slate', bg: '#0B1320', card: '#132033', surface: '#192A42' },
-];
-
-const BG_PRESETS_LIGHT = [
-  { id: 'soft_mist', label: 'Soft Mist', bg: '#F4F7FA', card: '#FFFFFF', surface: '#E9EEF3' },
-  { id: 'warm_ivory', label: 'Warm Ivory', bg: '#FBF8F1', card: '#FFFFFF', surface: '#F3ECE0' },
-  { id: 'cool_gray', label: 'Cool Gray', bg: '#E9EEF3', card: '#F8FAFC', surface: '#E2E8F0' },
-];
-
-const BOTTOM_TABS = [
-  { key: 'overview', icon: '⌂', en: 'Overview', hi: 'ओवरव्यू' },
-  { key: 'storefront', icon: '🏪', en: 'Storefront', hi: 'स्टोरफ़्रंट' },
-  { key: 'products', icon: '📦', en: 'Products', hi: 'प्रोडक्ट्स' },
-  { key: 'documents', icon: '📄', en: 'Documents', hi: 'दस्तावेज़' },
-  { key: 'activity', icon: '📊', en: 'Activity', hi: 'एक्टिविटी' },
-  { key: 'more', icon: '⊞', en: 'More', hi: 'अधिक' },
-];
-
-function normalizeHex(raw) {
-  if (!raw || typeof raw !== 'string') return null;
-  const cleaned = raw.trim();
-  if (/^#[0-9A-Fa-f]{6}$/.test(cleaned)) return cleaned.toUpperCase();
-  if (/^#[0-9A-Fa-f]{3}$/.test(cleaned)) {
-    const [, r, g, b] = cleaned;
-    return `#${r}${r}${g}${g}${b}${b}`.toUpperCase();
-  }
-  return null;
-}
-
-function hexToRgba(hex, alpha = 0.16) {
-  const valid = normalizeHex(hex) || '#14B8A6';
-  const r = parseInt(valid.slice(1, 3), 16);
-  const g = parseInt(valid.slice(3, 5), 16);
-  const b = parseInt(valid.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
-
-async function detectColorFromLogoUri(logoUri, fallback = '#14B8A6') {
-  if (!logoUri) return normalizeHex(fallback) || '#14B8A6';
-  try {
-    const lower = String(logoUri).toLowerCase();
-    if (lower.includes('gold') || lower.includes('amber') || lower.includes('yellow')) {
-      return '#F59E0B';
-    }
-    if (lower.includes('blue') || lower.includes('navy') || lower.includes('cyan')) {
-      return '#19B5FE';
-    }
-    if (lower.includes('green') || lower.includes('agro') || lower.includes('rice')) {
-      return '#10B981';
-    }
-    if (lower.includes('red') || lower.includes('spice') || lower.includes('chilli')) {
-      return '#F43F5E';
-    }
-    let hash = 0;
-    for (let i = 0; i < lower.length; i += 1) {
-      hash = (hash * 31 + lower.charCodeAt(i)) % 360;
-    }
-    const palettePool = ['#14B8A6', '#19B5FE', '#F59E0B', '#10B981', '#3B82F6', '#F97316'];
-    return palettePool[hash % palettePool.length] || normalizeHex(fallback) || '#14B8A6';
-  } catch (_e) {
-    return normalizeHex(fallback) || '#14B8A6';
-  }
-}
 
 export default function ProfileViewScreen({
   profile: rawProfile = {},
@@ -143,7 +100,7 @@ export default function ProfileViewScreen({
   reviews: rawReviews = [],
   isOwnProfile = true,
   isBetaMode = true,
-  isDark: rawIsDark = true,
+  isDark = true,
   themeColors = null,
   appLanguage = 'English',
   fontScale = 1,
@@ -155,55 +112,31 @@ export default function ProfileViewScreen({
   onShareStore,
   onExportCatalogPdf,
   onExportTwoPageProfilePdf,
-  onQuickAddProduct,
-  onAskSetuAi,
-  onSelectDocument,
-  onUploadDocument,
-  onRequestDocumentAccess,
-  onShareDocumentSummary,
   onOpenSearch,
   onOpenNotifications,
 }) {
   const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
-  const fs = useCallback((sz) => Math.round(sz * scale * 1.05), [scale]);
+  const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
   const isHi = appLanguage === 'हिन्दी';
 
-  const [activeTab, setActiveTab] = useState('overview');
   const [isVisitorPreview, setIsVisitorPreview] = useState(false);
   const [editPenVisible, setEditPenVisible] = useState(!isSaved);
   const [aboutExpanded, setAboutExpanded] = useState(false);
-  const [likedIds, setLikedIds] = useState({});
+  const [likedProducts, setLikedProducts] = useState({});
 
-  // Theme, Background & Color Customization (Profile + Catalog + Auto Logo Match)
-  const [localIsDark, setLocalIsDark] = useState(Boolean(rawIsDark));
-  const [bgPresetId, setBgPresetId] = useState(rawIsDark ? 'deep_navy' : 'soft_mist');
-  const [profileColor, setProfileColor] = useState('#14B8A6');
-  const [catalogColor, setCatalogColor] = useState('#F59E0B');
-  const [autoMatchLogo, setAutoMatchLogo] = useState(true);
-  const [colorScope, setColorScope] = useState('profile');
-  const [customHexInput, setCustomHexInput] = useState('#14B8A6');
+  // Full-screen modals for Storefront & Document Vault (Single-Scroll Drill-Down)
+  const [fullStoreOpen, setFullStoreOpen] = useState(false);
+  const [fullVaultOpen, setFullVaultOpen] = useState(false);
 
-  // Local media, documents & rating state
+  // Media overrides from pickers
   const [coverUri, setCoverUri] = useState(null);
   const [photoUri, setPhotoUri] = useState(null);
   const [logoUri, setLogoUri] = useState(null);
-  const [localProducts, setLocalProducts] = useState([]);
-  const [localDocs, setLocalDocs] = useState([]);
-  const [mediaClips, setMediaClips] = useState([]);
-  const [userRating, setUserRating] = useState(null);
-
-  useEffect(() => {
-    setLocalIsDark(Boolean(rawIsDark));
-    setBgPresetId(rawIsDark ? 'deep_navy' : 'soft_mist');
-  }, [rawIsDark]);
+  const [uploadedVaultDocs, setUploadedVaultDocs] = useState([]);
 
   useEffect(() => {
     if (isSaved) setEditPenVisible(false);
   }, [isSaved]);
-
-  useEffect(() => {
-    setCustomHexInput(colorScope === 'profile' ? profileColor : catalogColor);
-  }, [colorScope, profileColor, catalogColor]);
 
   const canShowEditControls =
     isOwnProfile !== false && !isVisitorPreview && editPenVisible;
@@ -213,8 +146,8 @@ export default function ProfileViewScreen({
     [rawProfile]
   );
 
-  const normalized = useMemo(() => {
-    return {
+  const normalized = useMemo(
+    () => ({
       ...baseNormalized,
       personal: {
         ...(baseNormalized.personal || {}),
@@ -225,99 +158,74 @@ export default function ProfileViewScreen({
         ...(coverUri ? { coverImageUrl: coverUri } : {}),
         ...(logoUri ? { logoUrl: logoUri } : {}),
       },
+    }),
+    [baseNormalized, photoUri, coverUri, logoUri]
+  );
+
+  // Existing Trade SETUU Deep Charcoal / Midnight Navy + Teal + Soft Amber Tokens
+  const palette = useMemo(() => {
+    const base = isDark
+      ? {
+          bg: '#061019',
+          card: '#0C1A26',
+          surface: '#112434',
+          border: '#1D3B50',
+          divider: '#152E40',
+          text: '#F2F7FB',
+          subtext: '#95AEC0',
+          teal: '#1AB3A6',
+          tealSoft: 'rgba(26, 179, 166, 0.16)',
+          cyan: '#29B6F6',
+          amber: '#F5B041',
+          amberSoft: 'rgba(245, 176, 65, 0.16)',
+          green: '#10B981',
+          greenSoft: 'rgba(16, 185, 129, 0.16)',
+        }
+      : {
+          bg: '#E8EDF2',
+          card: '#F6F8FA',
+          surface: '#DCE3EA',
+          border: '#C2CDD8',
+          divider: '#CFD8E1',
+          text: '#10202E',
+          subtext: '#4B5E70',
+          teal: '#0F8A80',
+          tealSoft: 'rgba(15, 138, 128, 0.14)',
+          cyan: '#0284C7',
+          amber: '#C47D18',
+          amberSoft: 'rgba(196, 125, 24, 0.14)',
+          green: '#059669',
+          greenSoft: 'rgba(5, 150, 105, 0.14)',
+        };
+
+    if (!themeColors) return base;
+    return {
+      ...base,
+      bg: themeColors.bg || base.bg,
+      card: themeColors.card || base.card,
+      surface: themeColors.pill || themeColors.surface || base.surface,
+      border: themeColors.border || base.border,
+      text: themeColors.text || base.text,
+      subtext: themeColors.sub || themeColors.subtext || base.subtext,
+      teal: themeColors.accent || themeColors.teal || base.teal,
+      amber: themeColors.gold || themeColors.amber || base.amber,
     };
-  }, [baseNormalized, photoUri, coverUri, logoUri]);
+  }, [isDark, themeColors]);
 
   const personal = normalized.personal || {};
   const business = normalized.business || {};
   const storefront = normalized.storefront || {};
   const mode = normalized.identityMode || PROFILE_IDENTITY_MODES.BOTH;
 
-  // Auto-match profile & catalog colors when logo changes
-  useEffect(() => {
-    const activeLogo = logoUri || business.logoUrl;
-    if (!activeLogo || !autoMatchLogo) return;
-    let mounted = true;
-    detectColorFromLogoUri(activeLogo, profileColor).then((matchedHex) => {
-      if (!mounted || !matchedHex) return;
-      setProfileColor(matchedHex);
-      setCatalogColor(matchedHex);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [logoUri, business.logoUrl, autoMatchLogo]);
-
-  const activeAccent =
-    activeTab === 'storefront' || activeTab === 'products' ? catalogColor : profileColor;
-
-  const palette = useMemo(() => {
-    const presets = localIsDark ? BG_PRESETS_DARK : BG_PRESETS_LIGHT;
-    const chosenBg = presets.find((p) => p.id === bgPresetId) || presets[0];
-
-    const base = localIsDark
-      ? {
-          bg: chosenBg.bg,
-          card: chosenBg.card,
-          surface: chosenBg.surface,
-          dockBg: chosenBg.bg,
-          border: '#18374C',
-          divider: '#132C3D',
-          text: '#F4F8FB',
-          subtext: '#9AB3C5',
-          teal: profileColor || '#14B8A6',
-          tealSoft: hexToRgba(profileColor || '#14B8A6', 0.16),
-          cyanBtn: '#19B5FE',
-          amber: catalogColor || '#F59E0B',
-          amberSoft: hexToRgba(catalogColor || '#F59E0B', 0.18),
-          accent: activeAccent || '#14B8A6',
-          accentSoft: hexToRgba(activeAccent || '#14B8A6', 0.16),
-        }
-      : {
-          bg: chosenBg.bg,
-          card: chosenBg.card,
-          surface: chosenBg.surface,
-          dockBg: chosenBg.surface,
-          border: '#CBD5E1',
-          divider: '#D2D9E0',
-          text: '#0F172A',
-          subtext: '#475569',
-          teal: profileColor || '#0F8A80',
-          tealSoft: hexToRgba(profileColor || '#0F8A80', 0.14),
-          cyanBtn: '#0EA5E9',
-          amber: catalogColor || '#D97706',
-          amberSoft: hexToRgba(catalogColor || '#D97706', 0.14),
-          accent: activeAccent || '#0F8A80',
-          accentSoft: hexToRgba(activeAccent || '#0F8A80', 0.14),
-        };
-
-    if (!themeColors) return base;
-    return {
-      ...base,
-      teal: profileColor || themeColors.teal || themeColors.accent || base.teal,
-      amber: catalogColor || themeColors.amber || themeColors.gold || base.amber,
-      accent: activeAccent || themeColors.accent || base.accent,
-    };
-  }, [localIsDark, bgPresetId, profileColor, catalogColor, activeAccent, themeColors]);
-
-  const badgeStates = useMemo(
+  const { hasGoldRing } = useMemo(
     () =>
       deriveBadgeStates({
         verification: normalized.verification,
         subscription: normalized.subscription,
-        responsePerformance: {
-          ...(normalized.responsePerformance || {}),
-          fastResponder: true,
-        },
+        responsePerformance: normalized.responsePerformance,
       }),
     [normalized]
   );
-
-  const hasGoldRing = Boolean(badgeStates?.hasGoldRing);
-  const isFastResponder =
-    Boolean(badgeStates?.isFastResponder) ||
-    Boolean(normalized.responsePerformance?.fastResponder) ||
-    true;
 
   const showPortrait =
     Boolean(personal.photoUrl) &&
@@ -338,24 +246,16 @@ export default function ProfileViewScreen({
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'ua-exim-overseas'
+        .replace(/^-|-$/g, '') || 'uaexim'
     );
   }, [storefront.slug, displayCompanyName]);
 
   const storeUrl = `https://tradesetuu.com/store/${storeSlug}`;
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-    storeUrl
-  )}`;
 
   const productsList = useMemo(() => {
-    const baseList =
-      Array.isArray(rawProducts) && rawProducts.length > 0
-        ? rawProducts
-        : Array.isArray(normalized.products)
-        ? normalized.products
-        : [];
-    return [...localProducts, ...baseList];
-  }, [rawProducts, normalized.products, localProducts]);
+    if (Array.isArray(rawProducts) && rawProducts.length > 0) return rawProducts;
+    return Array.isArray(normalized.products) ? normalized.products : [];
+  }, [rawProducts, normalized.products]);
 
   const documentsList = useMemo(() => {
     const baseDocs =
@@ -364,37 +264,13 @@ export default function ProfileViewScreen({
         : Array.isArray(normalized.documents)
         ? normalized.documents
         : [];
-    return [...localDocs, ...baseDocs];
-  }, [rawDocuments, normalized.documents, localDocs]);
+    return [...uploadedVaultDocs, ...baseDocs];
+  }, [rawDocuments, normalized.documents, uploadedVaultDocs]);
 
   const reviewsList = useMemo(() => {
     if (Array.isArray(rawReviews) && rawReviews.length > 0) return rawReviews;
     return Array.isArray(normalized.reviews) ? normalized.reviews : [];
   }, [rawReviews, normalized.reviews]);
-
-  const ratingDisplay = useMemo(() => {
-    if (userRating) return `${Number(userRating).toFixed(1)}`;
-    if (reviewsList.length > 0) {
-      const sum = reviewsList.reduce((acc, r) => acc + (Number(r.rating) || 0), 0);
-      return (sum / reviewsList.length).toFixed(1);
-    }
-    return '4.9';
-  }, [userRating, reviewsList]);
-
-  const hasUploadedDocs = useMemo(
-    () =>
-      documentsList.some(
-        (d) => d && d.status && String(d.status).toLowerCase() !== 'not_added'
-      ),
-    [documentsList]
-  );
-
-  const hasRecordedActivity = useMemo(() => {
-    const conns = Number(normalized.activityStats?.connectionsCount) || 0;
-    const posts = Number(normalized.activityStats?.postsCount) || 0;
-    const rate = normalized.responsePerformance?.responseRate;
-    return conns > 0 || posts > 0 || productsList.length > 0 || Boolean(rate);
-  }, [normalized.activityStats, normalized.responsePerformance, productsList.length]);
 
   const triggerEdit = useCallback(() => {
     if (!canShowEditControls) return;
@@ -403,313 +279,136 @@ export default function ProfileViewScreen({
     }
   }, [canShowEditControls, onEditProfile, normalized]);
 
-  const emitProfileUpdate = useCallback(
+  const syncProfile = useCallback(
     (patch) => {
       if (typeof onProfileChange === 'function') {
-        onProfileChange({
-          ...normalized,
-          ...patch,
-        });
+        onProfileChange({ ...normalized, ...patch });
       }
     },
     [onProfileChange, normalized]
   );
 
-  const handleSharePayload = useCallback(
-    async (customMessage, customUrl) => {
+  const handleShare = useCallback(
+    async (customMsg, customUrl) => {
       const targetUrl = customUrl || storeUrl;
-      const msg =
-        customMessage ||
-        `${displayCompanyName} — ${isHi ? 'प्रोफ़ाइल व कैटलॉग' : 'Profile & Catalog'}: ${targetUrl}`;
+      if (typeof onShareStore === 'function') {
+        onShareStore(targetUrl);
+      }
       try {
         await Share.share({
-          message: msg,
+          message: customMsg || `${displayCompanyName} — ${targetUrl}`,
           url: targetUrl,
         });
       } catch (_e) {}
     },
-    [displayCompanyName, isHi, storeUrl]
+    [onShareStore, displayCompanyName, storeUrl]
   );
 
-  const handleShareProfile = useCallback(() => {
-    if (typeof onShareStore === 'function') {
-      onShareStore(storeUrl);
-    }
-    handleSharePayload(
-      `${displayCompanyName} (${displayPersonName}) — ${storeUrl}`,
-      storeUrl
-    );
-  }, [onShareStore, handleSharePayload, displayCompanyName, displayPersonName, storeUrl]);
-
-  const handleDownloadOrShareQr = useCallback(async () => {
-    try {
-      await Share.share({
-        message: `${displayCompanyName} Store QR (${storeUrl})\nQR Image: ${qrImageUrl}`,
-        url: qrImageUrl,
-      });
-    } catch (_e) {}
-  }, [displayCompanyName, storeUrl, qrImageUrl]);
-
-  // Image Picker (Gallery)
-  const pickImageAsset = useCallback(
-    async (aspect = [1, 1], target = 'photo') => {
-      try {
-        const ImagePicker = await import('expo-image-picker');
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm?.granted) {
-          Alert.alert(
-            isHi ? 'अनुमति आवश्यक' : 'Permission Required',
-            isHi
-              ? 'गैलरी इमेज चुनने के लिए परमिशन दें।'
-              : 'Gallery permission is needed to pick an image.'
-          );
-          return null;
-        }
-        const res = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ImagePicker.MediaTypeOptions?.Images || ['images'],
-          allowsEditing: true,
-          aspect,
-          quality: 0.85,
-        });
-        if (!res?.canceled && res?.assets?.[0]?.uri) {
-          const uri = res.assets[0].uri;
-          if (target === 'cover') {
-            setCoverUri(uri);
-            emitProfileUpdate({ business: { ...business, coverImageUrl: uri } });
-          } else if (target === 'logo') {
-            setLogoUri(uri);
-            emitProfileUpdate({ business: { ...business, logoUrl: uri } });
-          } else if (target === 'product') {
-            setLocalProducts((prev) => [
-              {
-                id: `prod_${Date.now()}`,
-                productName: isHi ? 'नया कैटलॉग आइटम' : 'Catalog Item',
-                minimumOrderQuantity: '25 MT',
-                imageUrl: uri,
-              },
-              ...prev,
-            ]);
-          } else {
-            setPhotoUri(uri);
-            emitProfileUpdate({ personal: { ...personal, photoUrl: uri } });
-          }
-          return uri;
-        }
-        return null;
-      } catch (_e) {
-        Alert.alert(
-          isHi ? 'इमेज पिकर' : 'Image Picker',
-          isHi
-            ? 'इस बिल्ड में इमेज पिकर उपलब्ध नहीं है।'
-            : 'Image picker module is unavailable in this build.'
-        );
-        return null;
-      }
-    },
-    [isHi, emitProfileUpdate, business, personal]
-  );
-
-  // Camera Picker
-  const captureWithCamera = useCallback(
+  const pickMedia = useCallback(
     async (target = 'photo') => {
       try {
-        const ImagePicker = await import('expo-image-picker');
-        const camPerm = await ImagePicker.requestCameraPermissionsAsync();
-        if (!camPerm?.granted) {
-          Alert.alert(
-            isHi ? 'कैमरा अनुमति' : 'Camera Permission',
-            isHi
-              ? 'फ़ोटो खींचने के लिए कैमरा परमिशन दें।'
-              : 'Camera permission is required to capture photos.'
-          );
-          return null;
+        if (target === 'document') {
+          const DocPicker = await import('expo-document-picker');
+          const res = await DocPicker.getDocumentAsync({
+            type: '*/*',
+            copyToCacheDirectory: true,
+          });
+          const asset = res?.assets?.[0] || (!res?.canceled && res?.uri ? res : null);
+          if (asset?.uri) {
+            const nextDoc = {
+              id: `vdoc_${Date.now()}`,
+              title: asset.name || 'Trade_Document.pdf',
+              status: 'uploaded',
+              uri: asset.uri,
+            };
+            setUploadedVaultDocs((prev) => [nextDoc, ...prev]);
+            Alert.alert(isHi ? 'दस्तावेज़ अपलोड हुआ' : 'Document Uploaded', nextDoc.title);
+          }
+          return;
         }
-        const res = await ImagePicker.launchCameraAsync({
+
+        const ImgPicker = await import('expo-image-picker');
+        const perm = await ImgPicker.requestMediaLibraryPermissionsAsync();
+        if (!perm?.granted) {
+          Alert.alert(
+            isHi ? 'गैलरी अनुमति' : 'Gallery Permission',
+            isHi ? 'इमेज चुनने के लिए परमिशन दें।' : 'Please allow gallery permission.'
+          );
+          return;
+        }
+
+        const res = await ImgPicker.launchImageLibraryAsync({
+          mediaTypes: ImgPicker.MediaTypeOptions?.Images || ['images'],
           allowsEditing: true,
+          aspect: target === 'cover' ? [16, 9] : [1, 1],
           quality: 0.85,
         });
-        if (!res?.canceled && res?.assets?.[0]?.uri) {
-          const uri = res.assets[0].uri;
+
+        const uri = res?.assets?.[0]?.uri;
+        if (uri) {
           if (target === 'cover') {
             setCoverUri(uri);
-            emitProfileUpdate({ business: { ...business, coverImageUrl: uri } });
+            syncProfile({ business: { ...business, coverImageUrl: uri } });
           } else if (target === 'logo') {
             setLogoUri(uri);
-            emitProfileUpdate({ business: { ...business, logoUrl: uri } });
-          } else if (target === 'product') {
-            setLocalProducts((prev) => [
-              {
-                id: `cam_prod_${Date.now()}`,
-                productName: isHi ? 'कैमरा कैटलॉग प्रोडक्ट' : 'Captured Product',
-                minimumOrderQuantity: '20 MT',
-                imageUrl: uri,
-              },
-              ...prev,
-            ]);
+            syncProfile({ business: { ...business, logoUrl: uri } });
           } else {
             setPhotoUri(uri);
-            emitProfileUpdate({ personal: { ...personal, photoUrl: uri } });
+            syncProfile({ personal: { ...personal, photoUrl: uri } });
           }
-          return uri;
         }
-        return null;
       } catch (_e) {
         Alert.alert(
-          isHi ? 'कैमरा' : 'Camera',
-          isHi ? 'कैमरा मॉड्यूल उपलब्ध नहीं है।' : 'Camera module is unavailable in this build.'
+          isHi ? 'मीडिया पिकर' : 'Media Picker',
+          isHi ? 'इस बिल्ड में पिकर उपलब्ध नहीं है।' : 'Picker module is not linked in this build.'
         );
-        return null;
       }
     },
-    [isHi, emitProfileUpdate, business, personal]
+    [isHi, syncProfile, business, personal]
   );
 
-  // Video Picker
-  const pickVideoAsset = useCallback(async () => {
-    try {
-      const ImagePicker = await import('expo-image-picker');
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm?.granted) {
-        Alert.alert(
-          isHi ? 'अनुमति आवश्यक' : 'Permission Required',
-          isHi
-            ? 'वीडियो चुनने के लिए परमिशन दें।'
-            : 'Media permission is needed to pick a video.'
-        );
-        return null;
-      }
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions?.Videos || ['videos'],
-        allowsEditing: false,
-        quality: 0.8,
-      });
-      if (!res?.canceled && res?.assets?.[0]?.uri) {
-        const asset = res.assets[0];
-        const newClip = {
-          id: `vid_${Date.now()}`,
-          title:
-            asset.fileName ||
-            (isHi ? 'प्रोडक्ट / फ़ैक्ट्री वीडियो' : 'Product / Mill Video'),
-          uri: asset.uri,
-        };
-        setMediaClips((prev) => [newClip, ...prev]);
-        Alert.alert(isHi ? 'वीडियो जुड़ा' : 'Video Added', newClip.title);
-        return asset.uri;
-      }
-      return null;
-    } catch (_e) {
-      Alert.alert(
-        isHi ? 'वीडियो पिकर' : 'Video Picker',
-        isHi ? 'वीडियो पिकर उपलब्ध नहीं है।' : 'Video picker module is unavailable in this build.'
-      );
-      return null;
-    }
-  }, [isHi]);
+  const toggleLike = useCallback((id) => {
+    setLikedProducts((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
-  // Document Picker
-  const pickDocumentAsset = useCallback(async () => {
-    try {
-      const DocumentPicker = await import('expo-document-picker');
-      const res = await DocumentPicker.getDocumentAsync({
-        type: ['application/pdf', 'image/*', '*/*'],
-        copyToCacheDirectory: true,
-        multiple: false,
-      });
-      const docAsset = res?.assets?.[0] || (!res?.canceled && res?.uri ? res : null);
-      if (docAsset?.uri) {
-        const addedDoc = {
-          id: `doc_${Date.now()}`,
-          title: docAsset.name || (isHi ? 'ट्रेड दस्तावेज़' : 'Trade Document'),
-          status: 'uploaded',
-          uri: docAsset.uri,
-        };
-        setLocalDocs((prev) => [addedDoc, ...prev]);
-        Alert.alert(isHi ? 'दस्तावेज़ जुड़ा' : 'Document Attached', addedDoc.title);
-        return addedDoc;
-      }
-      return null;
-    } catch (_e) {
-      Alert.alert(
-        isHi ? 'डॉक्यूमेंट पिकर' : 'Document Picker',
-        isHi
-          ? 'डॉक्यूमेंट पिकर उपलब्ध नहीं है।'
-          : 'Document picker module is unavailable in this build.'
-      );
-      return null;
-    }
-  }, [isHi]);
-
-  const applySelectedColor = useCallback(
-    (hex) => {
-      const valid = normalizeHex(hex);
-      if (!valid) return;
-      if (colorScope === 'profile') {
-        setProfileColor(valid);
-      } else {
-        setCatalogColor(valid);
-      }
-    },
-    [colorScope]
-  );
-
-  const statsForActivity = useMemo(
-    () => ({
-      ...(normalized.activityStats || {}),
-      productsCount:
-        productsList.length > 0
-          ? productsList.length
-          : normalized.activityStats?.productsCount,
-    }),
-    [normalized.activityStats, productsList.length]
-  );
-
-  const connectionsCount = Number(normalized.activityStats?.connectionsCount ?? 124) || 124;
-  const productsCountStat =
+  // Backend-driven stats (with safe fallback)
+  const statConnections = normalized.activityStats?.connectionsCount ?? 124;
+  const statProducts =
     productsList.length > 0
       ? productsList.length
-      : Number(normalized.activityStats?.productsCount ?? 48) || 48;
-  const postsCountStat = Number(normalized.activityStats?.postsCount ?? 36) || 36;
-  const responseRateStat = normalized.responsePerformance?.responseRate || '98%';
+      : normalized.activityStats?.productsCount ?? 48;
+  const statPosts = normalized.activityStats?.postsCount ?? 36;
+  const statResponseRate = normalized.responsePerformance?.responseRate || '98%';
 
-  const aboutText =
+  const aboutDescription =
     business.description ||
     `${displayCompanyName} is a globally connected import–export company dealing in Agro Commodities, Food Products and Industrial Raw Materials, with a focus on quality, compliance and long-term business partnerships.`;
 
-  const locationParts = [business.city, business.state, business.country].filter(Boolean);
   const locationDisplay =
-    locationParts.length > 0 ? locationParts.join(', ') : 'Raipur, Chhattisgarh, India';
+    [business.city, business.state, business.country].filter(Boolean).join(', ') ||
+    'Raipur, Chhattisgarh, India';
 
-  const strengthPercent = useMemo(() => {
+  const profileStrength = useMemo(() => {
     if (typeof normalized.profileStrength === 'number') {
-      return Math.min(100, Math.max(10, normalized.profileStrength));
+      return Math.min(100, Math.max(0, normalized.profileStrength));
     }
-    let score = 50;
+    let score = 45;
     if (personal.fullName) score += 10;
     if (business.companyName) score += 10;
-    if (business.description) score += 8;
-    if (productsList.length > 0) score += 7;
+    if (business.description) score += 10;
+    if (business.iecCode || business.gstNumber) score += 10;
     return Math.min(85, score);
-  }, [
-    normalized.profileStrength,
-    personal.fullName,
-    business.companyName,
-    business.description,
-    productsList.length,
-  ]);
+  }, [normalized.profileStrength, personal.fullName, business]);
 
-  const toggleLike = useCallback((id) => {
-    setLikedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  }, []);
-
-  const renderTopHeader = () => {
+  const renderAppHeader = () => {
     if (typeof onRenderHeader === 'function') {
       return onRenderHeader({
         title: isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business',
         onBack,
         onOpenSearch,
-        onShare: handleShareProfile,
+        onShare: () => handleShare(),
         onOpenNotifications,
-        isDark: localIsDark,
+        isDark,
         palette,
         fontScale: scale,
       });
@@ -722,375 +421,37 @@ export default function ProfileViewScreen({
           { backgroundColor: palette.bg, borderBottomColor: palette.border },
         ]}
       >
-        <TouchableOpacity
-          onPress={() => onBack?.()}
-          activeOpacity={0.8}
-          style={styles.backTouch}
-        >
-          <Text style={[styles.backGlyph, { color: palette.text, fontSize: fs(20) }]}>←</Text>
+        <TouchableOpacity onPress={() => onBack?.()} style={styles.topIconBtn}>
+          <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
         </TouchableOpacity>
 
         <View
           style={[
-            styles.brandBadge,
+            styles.tsLogoHex,
             { backgroundColor: palette.tealSoft, borderColor: palette.teal },
           ]}
         >
-          <Text style={[styles.brandBadgeTxt, { color: palette.teal, fontSize: fs(11.5) }]}>
-            TS
-          </Text>
+          <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '900' }}>TS</Text>
         </View>
 
         <View style={{ flex: 1 }}>
-          <Text
-            style={[styles.headerBrandTitle, { color: palette.text, fontSize: fs(15) }]}
-            numberOfLines={1}
-          >
+          <Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '900' }} numberOfLines={1}>
             Trade SETUU®
           </Text>
-          <Text
-            style={[styles.headerBrandSub, { color: palette.subtext, fontSize: fs(10.5) }]}
-            numberOfLines={1}
-          >
+          <Text style={{ color: palette.subtext, fontSize: fs(10.5), fontWeight: '600' }} numberOfLines={1}>
             {isHi ? 'ग्लोबल ट्रेड कनेक्ट' : 'Global Trade Connect'}
           </Text>
         </View>
 
-        <TouchableOpacity
-          onPress={() => onOpenSearch?.()}
-          style={styles.topIconTouch}
-          activeOpacity={0.8}
-        >
+        <TouchableOpacity onPress={() => onOpenSearch?.()} style={styles.topIconBtn}>
           <Text style={{ fontSize: fs(16.5), color: palette.text }}>🔍</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={handleShareProfile}
-          style={styles.topIconTouch}
-          activeOpacity={0.8}
-        >
+        <TouchableOpacity onPress={() => handleShare()} style={styles.topIconBtn}>
           <Text style={{ fontSize: fs(16.5), color: palette.text }}>⇄</Text>
         </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => onOpenNotifications?.()}
-          style={styles.topIconTouch}
-          activeOpacity={0.8}
-        >
+        <TouchableOpacity onPress={() => onOpenNotifications?.()} style={styles.topIconBtn}>
           <Text style={{ fontSize: fs(16.5), color: palette.text }}>🔔</Text>
         </TouchableOpacity>
-      </View>
-    );
-  };
-
-  const renderTopTabStrip = () => (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.topTabStripContent}
-      style={[
-        styles.topTabStrip,
-        { backgroundColor: palette.card, borderColor: palette.border },
-      ]}
-    >
-      {BOTTOM_TABS.map((t) => {
-        const selected = activeTab === t.key;
-        return (
-          <TouchableOpacity
-            key={t.key}
-            onPress={() => setActiveTab(t.key)}
-            activeOpacity={0.85}
-            style={[
-              styles.topTabItem,
-              selected && { backgroundColor: palette.amber },
-            ]}
-          >
-            <Text
-              style={{
-                fontSize: fs(13),
-                color: selected ? '#041018' : palette.subtext,
-                fontWeight: '800',
-              }}
-            >
-              {t.icon}
-            </Text>
-            <Text
-              style={{
-                fontSize: fs(10.5),
-                color: selected ? '#041018' : palette.subtext,
-                fontWeight: selected ? '900' : '700',
-              }}
-              numberOfLines={1}
-            >
-              {isHi ? t.hi : t.en}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
-    </ScrollView>
-  );
-
-  const renderColorAndLogoPanel = () => {
-    const swatches = colorScope === 'profile' ? PROFILE_SWATCHES : CATALOG_SWATCHES;
-    const currentHex = colorScope === 'profile' ? profileColor : catalogColor;
-    const activeLogo = logoUri || business.logoUrl;
-
-    return (
-      <View
-        style={[
-          styles.cardBlock,
-          { backgroundColor: palette.card, borderColor: palette.border },
-        ]}
-      >
-        <View style={styles.cardHeaderRow}>
-          <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(14) }]}>
-            {`🎨 ${
-              isHi
-                ? 'प्रोफ़ाइल व कैटलॉग कलर और लोगो मैच'
-                : 'Profile & Catalog Colors + Logo Auto-Match'
-            }`}
-          </Text>
-
-          <TouchableOpacity
-            onPress={() => setAutoMatchLogo((v) => !v)}
-            style={[
-              styles.autoMatchPill,
-              {
-                backgroundColor: autoMatchLogo ? palette.tealSoft : palette.surface,
-                borderColor: autoMatchLogo ? palette.teal : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: autoMatchLogo ? palette.teal : palette.subtext,
-                fontSize: fs(10.5),
-                fontWeight: '800',
-              }}
-            >
-              {autoMatchLogo
-                ? isHi
-                  ? '✦ लोगो मैच: चालू'
-                  : '✦ Logo Match: ON'
-                : isHi
-                ? 'लोगो मैच: बंद'
-                : 'Logo Match: OFF'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Light / Dark + Logo Upload */}
-        <View style={styles.presetRow}>
-          <TouchableOpacity
-            onPress={() => {
-              setLocalIsDark(false);
-              setBgPresetId('soft_mist');
-            }}
-            style={[
-              styles.modeToggleChip,
-              {
-                backgroundColor: !localIsDark ? palette.amber : palette.surface,
-                borderColor: !localIsDark ? palette.amber : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: !localIsDark ? '#041018' : palette.text,
-                fontSize: fs(11),
-                fontWeight: '800',
-              }}
-            >
-              {`☀ ${isHi ? 'लाइट' : 'Light'}`}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => {
-              setLocalIsDark(true);
-              setBgPresetId('deep_navy');
-            }}
-            style={[
-              styles.modeToggleChip,
-              {
-                backgroundColor: localIsDark ? palette.amber : palette.surface,
-                borderColor: localIsDark ? palette.amber : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: localIsDark ? '#041018' : palette.text,
-                fontSize: fs(11),
-                fontWeight: '800',
-              }}
-            >
-              {`🌙 ${isHi ? 'डार्क' : 'Dark'}`}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => pickImageAsset([1, 1], 'logo')}
-            style={[
-              styles.modeToggleChip,
-              { backgroundColor: palette.surface, borderColor: palette.teal },
-            ]}
-          >
-            <Text style={{ color: palette.teal, fontSize: fs(11), fontWeight: '800' }}>
-              {`🏷 ${
-                activeLogo
-                  ? isHi
-                    ? 'लोगो बदलें'
-                    : 'Change Logo'
-                  : isHi
-                  ? 'लोगो अपलोड'
-                  : 'Upload Logo'
-              }`}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Scope selector: Company Profile vs Catalog */}
-        <View style={styles.scopeRow}>
-          <TouchableOpacity
-            onPress={() => setColorScope('profile')}
-            style={[
-              styles.scopeBtn,
-              {
-                backgroundColor:
-                  colorScope === 'profile'
-                    ? hexToRgba(profileColor, 0.18)
-                    : palette.surface,
-                borderColor: colorScope === 'profile' ? profileColor : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: colorScope === 'profile' ? profileColor : palette.text,
-                fontSize: fs(11.5),
-                fontWeight: '800',
-              }}
-            >
-              {isHi ? 'कंपनी प्रोफ़ाइल कलर' : 'Company Profile Color'}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={() => setColorScope('catalog')}
-            style={[
-              styles.scopeBtn,
-              {
-                backgroundColor:
-                  colorScope === 'catalog'
-                    ? hexToRgba(catalogColor, 0.18)
-                    : palette.surface,
-                borderColor: colorScope === 'catalog' ? catalogColor : palette.border,
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: colorScope === 'catalog' ? catalogColor : palette.text,
-                fontSize: fs(11.5),
-                fontWeight: '800',
-              }}
-            >
-              {isHi ? 'कैटलॉग कलर' : 'Catalog Color'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Swatches */}
-        <View style={styles.swatchGrid}>
-          {swatches.map((sw) => {
-            const selected = currentHex?.toUpperCase() === sw.color.toUpperCase();
-            return (
-              <TouchableOpacity
-                key={sw.id}
-                onPress={() => applySelectedColor(sw.color)}
-                style={[
-                  styles.swatchChip,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: selected ? sw.color : palette.border,
-                  },
-                ]}
-              >
-                <View style={[styles.swatchDot, { backgroundColor: sw.color }]} />
-                <Text
-                  style={{
-                    color: selected ? sw.color : palette.text,
-                    fontSize: fs(11),
-                    fontWeight: '800',
-                  }}
-                  numberOfLines={1}
-                >
-                  {sw.name}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Background Presets */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-          {(localIsDark ? BG_PRESETS_DARK : BG_PRESETS_LIGHT).map((bp) => {
-            const activeBg = bgPresetId === bp.id;
-            return (
-              <TouchableOpacity
-                key={bp.id}
-                onPress={() => setBgPresetId(bp.id)}
-                style={[
-                  styles.bgChip,
-                  {
-                    backgroundColor: bp.bg,
-                    borderColor: activeBg ? palette.amber : palette.border,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: localIsDark ? '#F4F8FB' : '#0F172A',
-                    fontSize: fs(10.5),
-                    fontWeight: '800',
-                  }}
-                >
-                  {`BG: ${bp.label}`}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </ScrollView>
-
-        {/* Custom HEX Input */}
-        <View style={styles.customHexRow}>
-          <View style={[styles.hexPreview, { backgroundColor: currentHex || '#14B8A6' }]} />
-          <TextInput
-            value={customHexInput}
-            onChangeText={setCustomHexInput}
-            placeholder="#14B8A6"
-            placeholderTextColor={palette.subtext}
-            autoCapitalize="characters"
-            style={[
-              styles.hexInput,
-              {
-                backgroundColor: palette.surface,
-                borderColor: palette.border,
-                color: palette.text,
-                fontSize: fs(12),
-              },
-            ]}
-          />
-          <TouchableOpacity
-            onPress={() => applySelectedColor(customHexInput)}
-            style={[styles.applyHexBtn, { backgroundColor: currentHex || '#14B8A6' }]}
-          >
-            <Text style={{ color: '#041018', fontSize: fs(11.5), fontWeight: '900' }}>
-              {isHi ? 'लागू करें' : 'Apply'}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </View>
     );
   };
@@ -1098,1268 +459,1047 @@ export default function ProfileViewScreen({
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
       <StatusBar
-        barStyle={localIsDark ? 'light-content' : 'dark-content'}
+        barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={palette.bg}
       />
 
-      {renderTopHeader()}
-
-      {/* Screen Heading + Rating directly on First Page (Overview) */}
-      <View style={styles.screenHeadingRow}>
-        <Text style={[styles.screenHeadingTxt, { color: palette.text, fontSize: fs(19.5) }]}>
-          {isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business'}
-        </Text>
-
-        <TouchableOpacity
-          onPress={() => {
-            const next = userRating ? (userRating >= 5 ? 4 : userRating + 1) : 5;
-            setUserRating(next);
-          }}
-          activeOpacity={0.85}
-          style={[
-            styles.ratingTopPill,
-            { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-          ]}
-        >
-          <Text style={[styles.ratingTopTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
-            {`★ ${isHi ? 'रेटिंग' : 'Rating'} ${ratingDisplay}`}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {activeTab !== 'overview' ? renderTopTabStrip() : null}
+      {renderAppHeader()}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollBody}
+        contentContainerStyle={styles.scrollContent}
       >
-        {activeTab === 'overview' ? (
-          <>
-            {/* Cover Banner (No extra logo/company box beside portrait) */}
-            <View
+        {/* Screen Title */}
+        <View style={styles.titleRow}>
+          <Text style={{ color: palette.text, fontSize: fs(19.5), fontWeight: '900' }}>
+            {isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business'}
+          </Text>
+        </View>
+
+        {/* 2. Profile Header — Cover Banner */}
+        <View
+          style={[
+            styles.coverContainer,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <Image
+            source={{ uri: business.coverImageUrl || DEFAULT_COVER_IMAGE }}
+            style={styles.coverImage}
+            resizeMode="cover"
+          />
+          <View style={styles.coverOverlay}>
+            <View style={styles.coverTaglineBox}>
+              <Text style={[styles.coverTaglineMain, { fontSize: fs(16.5) }]}>
+                {business.tagline || 'Global Trade'}
+              </Text>
+              <Text style={[styles.coverTaglineSub, { fontSize: fs(16.5) }]}>
+                {business.tagline ? '' : 'Simplified'}
+              </Text>
+            </View>
+          </View>
+
+          {canShowEditControls ? (
+            <TouchableOpacity
+              onPress={() => pickMedia('cover')}
+              activeOpacity={0.85}
               style={[
-                styles.coverBox,
-                { backgroundColor: palette.card, borderColor: palette.border },
+                styles.changeCoverBtn,
+                { backgroundColor: 'rgba(6, 16, 25, 0.86)', borderColor: palette.border },
               ]}
             >
-              {business.coverImageUrl ? (
+              <Text style={{ color: '#F2F7FB', fontSize: fs(11.5), fontWeight: '700' }}>
+                {`📷 ${isHi ? 'कवर बदलें' : 'Change Cover'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {/* Overlapping Circular Portrait + Separate Square Company Logo Card + 3 Status Badges */}
+        <View style={styles.identityClusterRow}>
+          <View style={styles.leftAvatars}>
+            {/* Personal Circular Photo with Ring & Camera */}
+            <View
+              style={[
+                styles.portraitRing,
+                {
+                  borderColor: hasGoldRing || true ? palette.amber : palette.teal,
+                  backgroundColor: palette.card,
+                },
+              ]}
+            >
+              <Text style={[styles.crownGlyph, { color: palette.amber, fontSize: fs(16) }]}>
+                ♛
+              </Text>
+              {showPortrait ? (
                 <Image
-                  source={{ uri: business.coverImageUrl }}
-                  style={styles.coverImg}
+                  source={{ uri: personal.photoUrl }}
+                  style={styles.portraitImg}
                   resizeMode="cover"
                 />
               ) : (
-                <View style={[styles.coverPlaceholder, { backgroundColor: palette.surface }]}>
-                  <View style={styles.coverBannerRight}>
-                    <Text
-                      style={[
-                        styles.coverCompanyBanner,
-                        { color: palette.text, fontSize: fs(17.5) },
-                      ]}
-                    >
-                      {business.tagline || 'Global Trade Simplified'}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.coverTagline,
-                        { color: palette.amber, fontSize: fs(12) },
-                      ]}
-                    >
-                      {displayCompanyName}
-                    </Text>
-                  </View>
+                <View style={[styles.initialsCircle, { backgroundColor: palette.surface }]}>
+                  <Text style={{ color: palette.teal, fontSize: fs(23), fontWeight: '900' }}>
+                    {String(displayPersonName || 'NJ')
+                      .split(' ')
+                      .map((w) => w[0])
+                      .join('')
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </Text>
                 </View>
               )}
 
               {canShowEditControls ? (
                 <TouchableOpacity
-                  onPress={() => pickImageAsset([16, 9], 'cover')}
-                  activeOpacity={0.85}
+                  onPress={() => pickMedia('photo')}
                   style={[
-                    styles.changeCoverBtn,
-                    { backgroundColor: 'rgba(4, 11, 18, 0.9)', borderColor: palette.border },
+                    styles.photoEditDot,
+                    { backgroundColor: palette.card, borderColor: palette.border },
                   ]}
                 >
-                  <Text
-                    style={[styles.changeCoverTxt, { color: palette.text, fontSize: fs(11.5) }]}
-                  >
-                    {`📷 ${isHi ? 'कवर बदलें' : 'Change Cover'}`}
-                  </Text>
+                  <Text style={{ fontSize: fs(11), color: palette.text }}>📷</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
 
-            {/* Portrait with Crown & Camera + Badges (Including Fast Responder) */}
-            <View style={styles.identityRow}>
-              <View
-                style={[
-                  styles.portraitRing,
-                  {
-                    borderColor: hasGoldRing ? palette.amber : palette.teal,
-                    backgroundColor: palette.card,
-                  },
-                ]}
-              >
-                {hasGoldRing ? (
-                  <Text
-                    style={[styles.crownGlyph, { color: palette.amber, fontSize: fs(16) }]}
-                  >
-                    ♛
-                  </Text>
-                ) : null}
-
-                {showPortrait ? (
-                  <Image
-                    source={{ uri: personal.photoUrl }}
-                    style={styles.portraitImg}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View style={[styles.initialsCircle, { backgroundColor: palette.tealSoft }]}>
-                    <Text
-                      style={[styles.initialsTxt, { color: palette.teal, fontSize: fs(23) }]}
-                    >
-                      {String(displayPersonName || 'NJ')
-                        .split(' ')
-                        .map((w) => w[0])
-                        .join('')
-                        .slice(0, 2)
-                        .toUpperCase()}
-                    </Text>
-                  </View>
-                )}
-
-                {canShowEditControls ? (
-                  <TouchableOpacity
-                    onPress={() => captureWithCamera('photo')}
-                    onLongPress={() => pickImageAsset([1, 1], 'photo')}
-                    style={[
-                      styles.miniCameraBadge,
-                      { backgroundColor: palette.surface, borderColor: palette.border },
-                    ]}
-                  >
-                    <Text style={{ fontSize: fs(11.5), color: palette.text }}>📷</Text>
-                  </TouchableOpacity>
-                ) : null}
-              </View>
-
-              <View style={styles.sideBadgesCol}>
-                <ProfileBadges
-                  verification={normalized.verification}
-                  subscription={normalized.subscription}
-                  responsePerformance={{
-                    ...(normalized.responsePerformance || {}),
-                    fastResponder: isFastResponder,
-                  }}
-                  appLanguage={appLanguage}
-                  fontScale={scale}
+            {/* Separate Company Logo Square/Rounded Card */}
+            <View
+              style={[
+                styles.companyLogoCard,
+                { backgroundColor: '#F8FAFC', borderColor: palette.border },
+              ]}
+            >
+              {business.logoUrl ? (
+                <Image
+                  source={{ uri: business.logoUrl }}
+                  style={styles.companyLogoImg}
+                  resizeMode="cover"
                 />
-
-                {isFastResponder ? (
-                  <View
-                    style={[
-                      styles.fastBadgeChip,
-                      { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-                    ]}
-                  >
-                    <Text style={{ fontSize: fs(11), color: palette.teal, fontWeight: '800' }}>
-                      {`⚡ ${isHi ? 'फ़ास्ट रिस्पॉन्डर' : 'Fast Responder'}`}
-                    </Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-
-            {/* Name, Role, Company, Location & Rating on Overview */}
-            <View style={styles.metaBlock}>
-              <View style={styles.nameInline}>
-                <Text
-                  style={[styles.personNameTxt, { color: palette.text, fontSize: fs(21.5) }]}
-                  numberOfLines={1}
-                >
-                  {displayPersonName}
-                </Text>
-                <VerificationInlineTicks
-                  verification={normalized.verification}
-                  subscription={normalized.subscription}
-                  fontScale={scale}
-                />
-                <View style={[styles.blueTickCircle, { backgroundColor: palette.cyanBtn }]}>
-                  <Text style={styles.blueTickGlyph}>✓</Text>
-                </View>
-              </View>
-
-              <Text
-                style={[styles.designationTxt, { color: palette.subtext, fontSize: fs(13) }]}
-              >
-                {personal.designation || (isHi ? 'एक्सपोर्टर और ट्रेडर' : 'Exporter & Trader')}
-              </Text>
-
-              <Text
-                style={[styles.companyHighlightTxt, { color: palette.amber, fontSize: fs(16) }]}
-              >
-                {displayCompanyName}
-              </Text>
-
-              <Text
-                style={[styles.businessTypeTxt, { color: palette.subtext, fontSize: fs(12.5) }]}
-              >
-                {`⇄ ${business.businessType || 'Importer · Exporter · Merchant Trader'}`}
-              </Text>
-
-              <Text
-                style={[styles.locationTxt, { color: palette.subtext, fontSize: fs(12.5) }]}
-              >
-                {`📍 ${locationDisplay}  🇮🇳`}
-              </Text>
-
-              <View style={styles.overviewRatingRow}>
-                <Text style={{ color: palette.amber, fontSize: fs(12.5), fontWeight: '800' }}>
-                  {`★ ${isHi ? 'रेटिंग' : 'Rating'}: ${ratingDisplay}/5.0`}
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 5 }}>
-                  {[1, 2, 3, 4, 5].map((star) => {
-                    const active = Number(ratingDisplay) >= star;
-                    return (
-                      <TouchableOpacity
-                        key={star}
-                        onPress={() => setUserRating(star)}
-                        style={{ paddingHorizontal: 2 }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: fs(14),
-                            color: active ? palette.amber : palette.subtext,
-                          }}
-                        >
-                          {active ? '★' : '☆'}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-
-            {/* Primary Action Buttons */}
-            <View style={styles.quickActionsRow}>
-              {canShowEditControls ? (
-                <TouchableOpacity
-                  onPress={triggerEdit}
-                  activeOpacity={0.85}
-                  style={[styles.primaryActionBtn, { backgroundColor: palette.cyanBtn }]}
-                >
+              ) : (
+                <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: fs(18) }}>🌐</Text>
                   <Text
-                    style={[styles.primaryActionTxt, { fontSize: fs(12.5) }]}
-                    numberOfLines={1}
-                  >
-                    {`✎ ${isHi ? 'प्रोफ़ाइल एडिट' : 'Edit Profile'}`}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-
-              <TouchableOpacity
-                onPress={handleShareProfile}
-                activeOpacity={0.85}
-                style={[
-                  styles.secondaryActionBtn,
-                  { backgroundColor: palette.card, borderColor: palette.border },
-                ]}
-              >
-                <Text
-                  style={[styles.secondaryActionTxt, { color: palette.text, fontSize: fs(12.5) }]}
-                  numberOfLines={1}
-                >
-                  {`⇄ ${isHi ? 'शेयर' : 'Share Profile'}`}
-                </Text>
-              </TouchableOpacity>
-
-              {isOwnProfile !== false ? (
-                <TouchableOpacity
-                  onPress={() => setIsVisitorPreview((v) => !v)}
-                  activeOpacity={0.85}
-                  style={[
-                    styles.secondaryActionBtn,
-                    {
-                      backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
-                      borderColor: isVisitorPreview ? palette.amber : palette.border,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.secondaryActionTxt,
-                      {
-                        color: isVisitorPreview ? palette.amber : palette.text,
-                        fontSize: fs(12.5),
-                      },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {`👁 ${
-                      isVisitorPreview
-                        ? isHi
-                          ? 'एडिट व्यू'
-                          : 'Exit Preview'
-                        : isHi
-                        ? 'विज़िटर व्यू'
-                        : 'Preview as Visitor'
-                    }`}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            {/* 4-Column Quick Metrics Bar */}
-            <View
-              style={[
-                styles.metricsBar,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <View style={styles.metricCell}>
-                <Text style={[styles.metricIcon, { fontSize: fs(15) }]}>👥</Text>
-                <Text style={[styles.metricNum, { color: palette.text, fontSize: fs(16) }]}>
-                  {connectionsCount}
-                </Text>
-                <Text
-                  style={[styles.metricLbl, { color: palette.subtext, fontSize: fs(10.5) }]}
-                  numberOfLines={1}
-                >
-                  {isHi ? 'कनेक्शन' : 'Connections'}
-                </Text>
-              </View>
-              <View style={[styles.metricDivider, { backgroundColor: palette.divider }]} />
-              <View style={styles.metricCell}>
-                <Text style={[styles.metricIcon, { fontSize: fs(15) }]}>📦</Text>
-                <Text style={[styles.metricNum, { color: palette.text, fontSize: fs(16) }]}>
-                  {productsCountStat}
-                </Text>
-                <Text
-                  style={[styles.metricLbl, { color: palette.subtext, fontSize: fs(10.5) }]}
-                  numberOfLines={1}
-                >
-                  {isHi ? 'प्रोडक्ट्स' : 'Products'}
-                </Text>
-              </View>
-              <View style={[styles.metricDivider, { backgroundColor: palette.divider }]} />
-              <View style={styles.metricCell}>
-                <Text style={[styles.metricIcon, { fontSize: fs(15) }]}>▤</Text>
-                <Text style={[styles.metricNum, { color: palette.text, fontSize: fs(16) }]}>
-                  {postsCountStat}
-                </Text>
-                <Text
-                  style={[styles.metricLbl, { color: palette.subtext, fontSize: fs(10.5) }]}
-                  numberOfLines={1}
-                >
-                  {isHi ? 'पोस्ट्स' : 'Posts'}
-                </Text>
-              </View>
-              <View style={[styles.metricDivider, { backgroundColor: palette.divider }]} />
-              <View style={styles.metricCell}>
-                <Text style={[styles.metricIcon, { fontSize: fs(15) }]}>⚡</Text>
-                <Text style={[styles.metricNum, { color: palette.text, fontSize: fs(16) }]}>
-                  {responseRateStat}
-                </Text>
-                <Text
-                  style={[styles.metricLbl, { color: palette.subtext, fontSize: fs(10.5) }]}
-                  numberOfLines={1}
-                >
-                  {isHi ? 'रिस्पॉन्स रेट' : 'Response Rate'}
-                </Text>
-              </View>
-            </View>
-
-            {/* About the Company Card */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
-                {`🏢 ${isHi ? 'कंपनी का परिचय' : 'About the Company'}`}
-              </Text>
-              <View style={styles.aboutContentRow}>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    numberOfLines={aboutExpanded ? undefined : 4}
-                    style={[
-                      styles.aboutBodyTxt,
-                      {
-                        color: palette.subtext,
-                        fontSize: fs(12.5),
-                        lineHeight: Math.round(fs(12.5) * 1.48),
-                      },
-                    ]}
-                  >
-                    {aboutText}{' '}
-                    <Text
-                      onPress={() => setAboutExpanded((prev) => !prev)}
-                      style={{ color: palette.cyanBtn, fontWeight: '700' }}
-                    >
-                      {aboutExpanded
-                        ? isHi
-                          ? 'कम पढ़ें'
-                          : 'Show Less'
-                        : isHi
-                        ? 'और पढ़ें'
-                        : 'Read More'}
-                    </Text>
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.aboutVisualBox,
-                    { backgroundColor: palette.surface, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={{ fontSize: fs(24) }}>🏙</Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Business at a Glance + Profile Strength */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
-                {`💼 ${isHi ? 'बिज़नेस एक नज़र में' : 'Business at a Glance'}`}
-              </Text>
-
-              <View style={styles.glanceSplitRow}>
-                <View style={{ flex: 1 }}>
-                  {[
-                    {
-                      label: isHi ? 'बिज़नेस प्रकार' : 'Business Type',
-                      value: business.businessType || 'Exporter & Trader',
-                      icon: '🏢',
-                    },
-                    {
-                      label: isHi ? 'स्थापना वर्ष' : 'Established',
-                      value: business.establishedYear
-                        ? String(business.establishedYear)
-                        : '2018 (6+ Years)',
-                      icon: '📅',
-                    },
-                    {
-                      label: isHi ? 'टीम साइज़' : 'Team Size',
-                      value: business.teamSize || '11 – 50',
-                      icon: '👥',
-                    },
-                    {
-                      label: isHi ? 'टर्नओवर' : 'Annual Turnover',
-                      value: business.annualTurnover || '₹ 10 – 50 Crore',
-                      icon: '📈',
-                    },
-                    {
-                      label: 'IEC Code',
-                      value: business.iecCode || 'AABCU1234F',
-                      icon: '📄',
-                    },
-                    {
-                      label: 'GST No.',
-                      value: business.gstNumber || '22AABCU1234F1Z5',
-                      icon: '🧾',
-                    },
-                  ].map((row, idx, arr) => (
-                    <View
-                      key={row.label}
-                      style={[
-                        styles.glanceRowItem,
-                        idx < arr.length - 1 && {
-                          borderBottomWidth: 1,
-                          borderBottomColor: palette.divider,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{ color: palette.subtext, fontSize: fs(11.5), fontWeight: '600' }}
-                        numberOfLines={1}
-                      >
-                        {row.label}
-                      </Text>
-                      <View style={styles.glanceValWrap}>
-                        <Text style={{ fontSize: fs(11.5) }}>{row.icon}</Text>
-                        <Text
-                          style={{ color: palette.text, fontSize: fs(12), fontWeight: '800' }}
-                          numberOfLines={1}
-                        >
-                          {row.value}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
-                </View>
-
-                <View style={styles.strengthColumn}>
-                  <View
-                    style={[
-                      styles.strengthRingOuter,
-                      { borderColor: palette.teal, backgroundColor: palette.surface },
-                    ]}
-                  >
-                    <Text
-                      style={{
-                        color: palette.subtext,
-                        fontSize: fs(10),
-                        fontWeight: '700',
-                        textAlign: 'center',
-                      }}
-                    >
-                      {isHi ? 'प्रोफ़ाइल\nस्ट्रेंथ' : 'Profile\nStrength'}
-                    </Text>
-                    <Text
-                      style={{
-                        color: palette.teal,
-                        fontSize: fs(18),
-                        fontWeight: '900',
-                        marginTop: 2,
-                      }}
-                    >
-                      {`${strengthPercent}%`}
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    onPress={() => {
-                      if (canShowEditControls) triggerEdit();
-                      else setActiveTab('storefront');
+                    style={{
+                      color: '#0F2942',
+                      fontSize: fs(11),
+                      fontWeight: '900',
+                      marginTop: 2,
                     }}
-                    activeOpacity={0.85}
-                    style={[
-                      styles.improvePillBtn,
-                      { backgroundColor: palette.surface, borderColor: palette.teal },
-                    ]}
+                    numberOfLines={1}
                   >
-                    <Text
-                      style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}
-                      numberOfLines={1}
-                    >
-                      {`↑ ${isHi ? 'सुधारें' : 'Improve'}`}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-
-            {/* Color & Logo Auto-Match Panel */}
-            {renderColorAndLogoPanel()}
-
-            {/* Connected ProfileOverview Component */}
-            <ProfileOverview
-              profile={normalized}
-              productsCount={productsList.length}
-              canEdit={canShowEditControls}
-              onImproveProfile={triggerEdit}
-              onOpenStorefront={() => setActiveTab('storefront')}
-              isDark={localIsDark}
-              themeColors={palette}
-              appLanguage={appLanguage}
-              fontScale={scale}
-            />
-          </>
-        ) : null}
-
-        {activeTab === 'storefront' ? (
-          <View style={styles.storefrontStack}>
-            {renderColorAndLogoPanel()}
-
-            {/* Our Storefront Card */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <View style={styles.cardHeaderRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.cardBlockTitle, { color: palette.text, fontSize: fs(16) }]}>
-                    {`🏪 ${isHi ? 'हमारा स्टोरफ़्रंट' : 'Our Storefront'}`}
+                    {String(displayCompanyName || 'UA EXIM')
+                      .split(' ')
+                      .slice(0, 2)
+                      .join(' ')}
                   </Text>
-                  <Text style={[styles.cardBlockSub, { color: palette.subtext, fontSize: fs(12) }]}>
-                    {isHi
-                      ? 'हमारे प्रोडक्ट्स · क्षमताएँ · ग्लोबल बायर्स के लिए'
-                      : 'Our Products · Capabilities · For Global Buyers'}
+                  <Text
+                    style={{
+                      color: '#475569',
+                      fontSize: fs(7.5),
+                      fontWeight: '700',
+                    }}
+                    numberOfLines={1}
+                  >
+                    OVERSEAS
                   </Text>
                 </View>
-                <TouchableOpacity onPress={handleShareProfile}>
-                  <Text style={{ color: palette.amber, fontSize: fs(17), fontWeight: '800' }}>↗</Text>
-                </TouchableOpacity>
-              </View>
+              )}
 
-              <View
-                style={[
-                  styles.storeBannerBox,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.storeBannerLine, { color: palette.text, fontSize: fs(15) }]}>
-                  {isHi ? 'एग्रो कमोडिटीज़' : 'Agro Commodities'}
-                </Text>
-                <Text style={[styles.storeBannerLine, { color: palette.text, fontSize: fs(14) }]}>
-                  {isHi ? 'फ़ूड प्रोडक्ट्स' : 'Food Products'}
-                </Text>
-                <Text style={[styles.storeBannerLine, { color: palette.amber, fontSize: fs(12.5) }]}>
-                  {isHi ? 'इंडस्ट्रियल रॉ मटेरियल' : 'Industrial Raw Materials'}
-                </Text>
-              </View>
-
-              <View style={styles.trustGrid}>
-                {[
-                  {
-                    id: 'qa',
-                    icon: '🛡',
-                    label: isHi ? 'क्वालिटी सुनिश्चित' : 'Quality Assured',
-                    color: palette.amber,
-                  },
-                  {
-                    id: 'er',
-                    icon: '🚢',
-                    label: isHi ? 'एक्सपोर्ट रेडी' : 'Export Ready',
-                    color: palette.cyanBtn,
-                  },
-                  {
-                    id: 'bs',
-                    icon: '📦',
-                    label: isHi ? 'बल्क सप्लाई' : 'Bulk Supply',
-                    color: palette.amber,
-                  },
-                  {
-                    id: 'gd',
-                    icon: '🌐',
-                    label: isHi ? 'ग्लोबल डिलीवरी' : 'Global Delivery',
-                    color: palette.teal,
-                  },
-                ].map((item) => (
-                  <View
-                    key={item.id}
-                    style={[
-                      styles.trustPill,
-                      { backgroundColor: palette.surface, borderColor: palette.border },
-                    ]}
-                  >
-                    <Text style={{ fontSize: fs(13.5), color: item.color }}>{item.icon}</Text>
-                    <Text
-                      style={[styles.trustPillTxt, { color: palette.text, fontSize: fs(11.5) }]}
-                      numberOfLines={1}
-                    >
-                      {item.label}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* Product Categories */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardBlockTitle, { color: palette.text, fontSize: fs(15) }]}>
-                  {`▤ ${isHi ? 'प्रोडक्ट कैटेगरीज़' : 'Product Categories'}`}
-                </Text>
-                <TouchableOpacity onPress={() => setActiveTab('products')}>
-                  <Text style={{ color: palette.cyanBtn, fontSize: fs(12.5), fontWeight: '700' }}>
-                    {isHi ? 'सभी देखें →' : 'View All →'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.catGrid}>
-                {DEFAULT_CATEGORIES.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    onPress={() => setActiveTab('products')}
-                    style={[
-                      styles.catTile,
-                      { backgroundColor: palette.surface, borderColor: palette.border },
-                    ]}
-                  >
-                    <Text style={{ fontSize: fs(16), marginBottom: 3 }}>{cat.icon}</Text>
-                    <Text
-                      style={[styles.catTileTxt, { color: palette.text, fontSize: fs(11.5) }]}
-                      numberOfLines={1}
-                    >
-                      {isHi ? cat.nameHi : cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-
-            {/* Featured Products */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardBlockTitle, { color: palette.text, fontSize: fs(15) }]}>
-                  {`🔖 ${isHi ? 'फ़ीचर्ड प्रोडक्ट्स' : 'Featured Products'}`}
-                </Text>
-                <TouchableOpacity onPress={() => setActiveTab('products')}>
-                  <Text style={{ color: palette.cyanBtn, fontSize: fs(12.5), fontWeight: '700' }}>
-                    {isHi ? 'सभी देखें →' : 'View All →'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.featuredRow}>
-                {(productsList.length > 0 ? productsList.slice(0, 2) : DEFAULT_FEATURED).map(
-                  (prod, idx) => {
-                    const pId = prod.id || `fp_${idx}`;
-                    const isLiked = Boolean(likedIds[pId]);
-                    const pImg =
-                      prod.imageUrl || (Array.isArray(prod.images) && prod.images[0]) || null;
-                    return (
-                      <View
-                        key={pId}
-                        style={[
-                          styles.featuredCard,
-                          { backgroundColor: palette.surface, borderColor: palette.border },
-                        ]}
-                      >
-                        <View style={[styles.featuredThumb, { backgroundColor: palette.card }]}>
-                          {pImg ? (
-                            <Image
-                              source={{ uri: pImg }}
-                              style={styles.featuredImgFill}
-                              resizeMode="cover"
-                            />
-                          ) : null}
-                          <TouchableOpacity onPress={() => toggleLike(pId)} style={styles.heartBtn}>
-                            <Text
-                              style={{
-                                fontSize: fs(14),
-                                color: isLiked ? '#F87171' : palette.subtext,
-                              }}
-                            >
-                              {isLiked ? '♥' : '♡'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                        <Text
-                          style={[styles.featuredTitle, { color: palette.text, fontSize: fs(12.5) }]}
-                          numberOfLines={1}
-                        >
-                          {prod.productName || prod.name}
-                        </Text>
-                        <Text
-                          style={[
-                            styles.featuredSub,
-                            { color: palette.subtext, fontSize: fs(11) },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {prod.minimumOrderQuantity
-                            ? `MOQ: ${prod.minimumOrderQuantity}`
-                            : prod.subtitle || 'Export Quality'}
-                        </Text>
-                      </View>
-                    );
-                  }
-                )}
-              </View>
-            </View>
-
-            {/* Store Details */}
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.cardBlockTitle,
-                  { color: palette.text, fontSize: fs(15), marginBottom: 4 },
-                ]}
-              >
-                {`🏪 ${isHi ? 'स्टोर विवरण' : 'Store Details'}`}
-              </Text>
-
-              <View style={[styles.storeDetailRow, { borderBottomColor: palette.divider }]}>
-                <Text style={{ color: palette.subtext, fontSize: fs(12) }}>
-                  {isHi ? 'स्टोर URL' : 'Store URL'}
-                </Text>
-                <Text
-                  style={{ color: palette.cyanBtn, fontSize: fs(12), fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {storeUrl.replace(/^https?:\/\//, '')}
-                </Text>
-              </View>
-
-              <View style={[styles.storeDetailRow, { borderBottomColor: palette.divider }]}>
-                <Text style={{ color: palette.subtext, fontSize: fs(12) }}>
-                  {isHi ? 'एक्सपोर्ट मार्केट्स' : 'Export Markets'}
-                </Text>
-                <Text
-                  style={{ color: palette.text, fontSize: fs(12), fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {business.exportMarkets || 'UAE, Saudi Arabia, Bangladesh +12'}
-                </Text>
-              </View>
-
-              <View style={[styles.storeDetailRow, { borderBottomColor: palette.divider }]}>
-                <Text style={{ color: palette.subtext, fontSize: fs(12) }}>
-                  {isHi ? 'सप्लाई क्षमता' : 'Supply Capacity'}
-                </Text>
-                <Text
-                  style={{ color: palette.text, fontSize: fs(12), fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {business.supplyCapacity || 'Bulk | Container | Year-round'}
-                </Text>
-              </View>
-
-              <View style={styles.storeDetailRow}>
-                <Text style={{ color: palette.subtext, fontSize: fs(12) }}>MOQ</Text>
-                <Text
-                  style={{ color: palette.text, fontSize: fs(12), fontWeight: '700' }}
-                  numberOfLines={1}
-                >
-                  {business.moqSummary || 'As per product & destination'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Dual CTA Buttons */}
-            <View style={styles.dualCtaRow}>
-              <TouchableOpacity
-                onPress={() =>
-                  handleSharePayload(
-                    `${isHi ? 'इन्क्वायरी' : 'Enquiry'} — ${displayCompanyName} (${storeUrl})`,
-                    storeUrl
-                  )
-                }
-                style={[styles.enquiryBtn, { backgroundColor: palette.cyanBtn }]}
-              >
-                <Text style={[styles.enquiryBtnTxt, { fontSize: fs(13) }]} numberOfLines={1}>
-                  {`✉ ${isHi ? 'इन्क्वायरी भेजें' : 'Send Enquiry'}`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={handleShareProfile}
-                style={[
-                  styles.fullStoreBtn,
-                  { backgroundColor: palette.card, borderColor: palette.amber },
-                ]}
-              >
-                <Text
-                  style={[styles.fullStoreBtnTxt, { color: palette.amber, fontSize: fs(13) }]}
-                  numberOfLines={1}
-                >
-                  {`↗ ${isHi ? 'पूरा स्टोर देखें' : 'View Full Store'}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* Connected StorefrontPreview Component */}
-            <StorefrontPreview
-              profile={normalized}
-              products={productsList}
-              isBetaMode={isBetaMode}
-              isDark={localIsDark}
-              themeColors={palette}
-              appLanguage={appLanguage}
-              fontScale={scale}
-              onShareWebStore={onShareStore || handleShareProfile}
-              onExportCatalogPdf={onExportCatalogPdf}
-              onExportTwoPageProfilePdf={onExportTwoPageProfilePdf}
-              onQuickAddProduct={onQuickAddProduct || (() => pickImageAsset([4, 3], 'product'))}
-              onAskSetuAi={onAskSetuAi}
-            />
-          </View>
-        ) : null}
-
-        {activeTab === 'products' ? (
-          <View style={styles.storefrontStack}>
-            <View
-              style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
-                {`📦 ${isHi ? 'कैटलॉग व मीडिया टूल्स' : 'Catalog & Media Tools'}`}
-              </Text>
-
-              <View style={styles.mediaActionsGrid}>
+              {canShowEditControls ? (
                 <TouchableOpacity
-                  onPress={() => pickImageAsset([4, 3], 'product')}
+                  onPress={() => pickMedia('logo')}
                   style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.teal },
+                    styles.logoEditDot,
+                    { backgroundColor: palette.card, borderColor: palette.border },
                   ]}
                 >
-                  <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`🖼 ${isHi ? 'इमेज पिकर' : 'Image Picker'}`}
-                  </Text>
+                  <Text style={{ fontSize: fs(9.5), color: palette.text }}>✎</Text>
                 </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => captureWithCamera('product')}
-                  style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.amber },
-                  ]}
-                >
-                  <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`📷 ${isHi ? 'कैमरा' : 'Camera'}`}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={pickVideoAsset}
-                  style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.cyanBtn },
-                  ]}
-                >
-                  <Text style={{ color: palette.cyanBtn, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`🎬 ${isHi ? 'वीडियो पिकर' : 'Video Picker'}`}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handleShareProfile}
-                  style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`⇄ ${isHi ? 'कैटलॉग शेयर' : 'Share Catalog'}`}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {mediaClips.length > 0 ? (
-                <View style={{ gap: 6, marginTop: 4 }}>
-                  <Text style={{ color: palette.subtext, fontSize: fs(11.5), fontWeight: '700' }}>
-                    {isHi ? 'जुड़े हुए वीडियो:' : 'Attached Videos:'}
-                  </Text>
-                  {mediaClips.map((vc) => (
-                    <Text key={vc.id} style={{ color: palette.text, fontSize: fs(12) }}>
-                      {`▶ ${vc.title}`}
-                    </Text>
-                  ))}
-                </View>
               ) : null}
-
-              {productsList.length > 0 ? (
-                productsList.map((prod, idx) => (
-                  <View
-                    key={prod.id || `prod_${idx}`}
-                    style={[styles.listRowItem, { borderBottomColor: palette.divider }]}
-                  >
-                    <Text style={{ color: palette.text, fontSize: fs(13.5), fontWeight: '800' }}>
-                      {prod.productName || prod.name}
-                    </Text>
-                    {prod.minimumOrderQuantity ? (
-                      <Text style={{ color: palette.subtext, fontSize: fs(12), marginTop: 2 }}>
-                        {`MOQ: ${prod.minimumOrderQuantity}`}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))
-              ) : (
-                <Text style={{ color: palette.subtext, fontSize: fs(13) }}>
-                  {isHi
-                    ? 'अभी कोई प्रोडक्ट कैटलॉग में नहीं जोड़ा गया है।'
-                    : 'No products added to catalog yet.'}
-                </Text>
-              )}
             </View>
           </View>
-        ) : null}
 
-        {activeTab === 'documents' ? (
-          <View style={styles.storefrontStack}>
+          {/* Right-Aligned Status Badges */}
+          <View style={styles.rightBadgesCol}>
             <View
               style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
+                styles.statusBadge,
+                { backgroundColor: palette.card, borderColor: palette.amber },
               ]}
             >
-              <View style={styles.mediaActionsGrid}>
-                <TouchableOpacity
-                  onPress={pickDocumentAsset}
-                  style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.amber },
-                  ]}
-                >
-                  <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`📎 ${isHi ? 'डॉक्यूमेंट पिकर' : 'Document Picker'}`}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleShareProfile}
-                  style={[
-                    styles.mediaToolBtn,
-                    { backgroundColor: palette.surface, borderColor: palette.teal },
-                  ]}
-                >
-                  <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`⇄ ${isHi ? 'शेयर करें' : 'Share Docs'}`}
-                  </Text>
-                </TouchableOpacity>
-              </View>
+              <Text style={{ fontSize: fs(11), color: palette.amber }}>♛</Text>
+              <Text
+                style={{ color: palette.amber, fontSize: fs(10.5), fontWeight: '800' }}
+                numberOfLines={1}
+              >
+                {isHi ? 'प्रीमियम सब्सक्राइबर' : 'Premium Subscriber'}
+              </Text>
             </View>
-
-            <DocumentShowcase
-              documents={documentsList}
-              hasActivity={hasRecordedActivity}
-              isVisitorView={isOwnProfile === false || isVisitorPreview}
-              onSelectDocument={onSelectDocument}
-              onUploadDocument={onUploadDocument || pickDocumentAsset}
-              onRequestAccess={onRequestDocumentAccess}
-              onShareSummary={onShareDocumentSummary || handleShareProfile}
-              isDark={localIsDark}
-              themeColors={palette}
-              appLanguage={appLanguage}
-              fontScale={scale}
-            />
-          </View>
-        ) : null}
-
-        {activeTab === 'activity' ? (
-          <View style={styles.activityStack}>
-            <ActivityStats
-              stats={statsForActivity}
-              responsePerformance={normalized.responsePerformance}
-              hasUploadedDocuments={hasUploadedDocs}
-              isDark={localIsDark}
-              themeColors={palette}
-              appLanguage={appLanguage}
-              fontScale={scale}
-            />
 
             <View
               style={[
-                styles.cardBlock,
-                { backgroundColor: palette.card, borderColor: palette.border },
+                styles.statusBadge,
+                { backgroundColor: palette.card, borderColor: palette.green },
               ]}
             >
-              <View style={styles.cardHeaderRow}>
-                <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(15) }]}>
-                  {`★ ${isHi ? 'इन-ऐप रेटिंग और रिव्यूज़' : 'In-App Ratings & Reviews'}`}
-                </Text>
-                <Text style={{ color: palette.teal, fontSize: fs(13.5), fontWeight: '900' }}>
-                  {`★ ${ratingDisplay} (${reviewsList.length})`}
-                </Text>
-              </View>
+              <Text style={{ fontSize: fs(11), color: palette.green }}>⚡</Text>
+              <Text
+                style={{ color: palette.green, fontSize: fs(10.5), fontWeight: '800' }}
+                numberOfLines={1}
+              >
+                {isHi ? 'फ़ास्ट रिस्पॉन्डर' : 'Fast Responder'}
+              </Text>
+            </View>
 
-              {reviewsList.length > 0 ? (
-                reviewsList.map((rev, idx) => (
-                  <View
-                    key={rev.id || `rev_${idx}`}
-                    style={[styles.listRowItem, { borderBottomColor: palette.divider }]}
-                  >
-                    <Text style={{ color: palette.text, fontSize: fs(13), fontWeight: '800' }}>
-                      {`${rev.reviewerName || 'Verified Partner'} · ${'★'.repeat(
-                        Math.min(5, Math.max(1, Number(rev.rating) || 5))
-                      )}`}
-                    </Text>
-                    {rev.comment ? (
-                      <Text style={{ color: palette.subtext, fontSize: fs(12), marginTop: 2 }}>
-                        {rev.comment}
-                      </Text>
-                    ) : null}
-                  </View>
-                ))
-              ) : (
-                <Text style={{ color: palette.subtext, fontSize: fs(12.5) }}>
-                  {isHi
-                    ? 'अभी कोई इन-ऐप रिव्यू दर्ज नहीं है।'
-                    : 'No in-app reviews recorded yet.'}
-                </Text>
-              )}
+            <View
+              style={[
+                styles.statusBadge,
+                { backgroundColor: palette.card, borderColor: palette.amber },
+              ]}
+            >
+              <Text style={{ fontSize: fs(11), color: palette.amber }}>🛡</Text>
+              <Text
+                style={{ color: palette.text, fontSize: fs(10.5), fontWeight: '800' }}
+                numberOfLines={1}
+              >
+                {isHi ? 'वेरिफ़ाइड (बेसिक)' : 'Verified (Basic)'}
+              </Text>
             </View>
           </View>
-        ) : null}
+        </View>
 
-        {activeTab === 'more' ? (
-          <View
+        {/* Name, Designation, Company Name (Soft Amber), Business Category & Location */}
+        <View style={styles.identityMeta}>
+          <View style={styles.nameInline}>
+            <Text style={{ color: palette.text, fontSize: fs(21), fontWeight: '900' }} numberOfLines={1}>
+              {displayPersonName}
+            </Text>
+            <VerificationInlineTicks
+              verification={normalized.verification}
+              subscription={normalized.subscription}
+              fontScale={scale}
+            />
+            <View style={[styles.verifiedTick, { backgroundColor: palette.cyan }]}>
+              <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900' }}>✓</Text>
+            </View>
+          </View>
+
+          <Text style={{ color: palette.subtext, fontSize: fs(13), fontWeight: '600' }}>
+            {personal.designation || (isHi ? 'एक्सपोर्टर और ट्रेडर' : 'Exporter & Trader')}
+          </Text>
+
+          <Text style={{ color: palette.amber, fontSize: fs(16), fontWeight: '800', marginTop: 2 }}>
+            {displayCompanyName}
+          </Text>
+
+          <Text style={{ color: palette.subtext, fontSize: fs(12.5), fontWeight: '600' }}>
+            {`⇄ ${business.businessType || 'Importer • Exporter • Merchant Trader'}`}
+          </Text>
+
+          <Text style={{ color: palette.subtext, fontSize: fs(12.5), fontWeight: '600' }}>
+            {`📍 ${locationDisplay}  🇮🇳`}
+          </Text>
+        </View>
+
+        {/* 3. Three Horizontal Profile Action Buttons */}
+        <View style={styles.actionsRow}>
+          {canShowEditControls ? (
+            <TouchableOpacity
+              onPress={triggerEdit}
+              activeOpacity={0.85}
+              style={[styles.primaryTealBtn, { backgroundColor: palette.cyan }]}
+            >
+              <Text style={{ color: '#041018', fontSize: fs(12.5), fontWeight: '900' }} numberOfLines={1}>
+                {`✎ ${isHi ? 'प्रोफ़ाइल एडिट' : 'Edit Profile'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
+            onPress={() => handleShare()}
+            activeOpacity={0.85}
             style={[
-              styles.cardBlock,
+              styles.outlinedActionBtn,
               { backgroundColor: palette.card, borderColor: palette.border },
             ]}
           >
-            <Text style={[styles.cardBlockTitle, { color: palette.amber, fontSize: fs(15) }]}>
-              {`⋯ ${isHi ? 'अतिरिक्त विकल्प, QR व मीडिया' : 'More Options, QR & Media'}`}
+            <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '800' }} numberOfLines={1}>
+              {`⇄ ${isHi ? 'शेयर' : 'Share Profile'}`}
             </Text>
+          </TouchableOpacity>
 
-            <ProfileIdentity
-              profile={normalized}
-              isDark={localIsDark}
-              themeColors={palette}
-              appLanguage={appLanguage}
-              fontScale={scale}
-            />
-
-            {/* In-App QR Card + Download / Share */}
-            <View
-              style={[
-                styles.qrCard,
-                { backgroundColor: palette.surface, borderColor: palette.border },
-              ]}
-            >
-              <Text style={{ color: palette.text, fontSize: fs(13), fontWeight: '800' }}>
-                {isHi ? 'स्टोर QR कोड' : 'Store QR Code'}
-              </Text>
-              <View style={styles.qrWhiteFrame}>
-                <Image
-                  source={{ uri: qrImageUrl }}
-                  style={{ width: 164, height: 164 }}
-                  resizeMode="contain"
-                />
-              </View>
-              <Text
-                style={{ color: palette.subtext, fontSize: fs(11), textAlign: 'center' }}
-                numberOfLines={1}
-              >
-                {storeUrl}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 8, width: '100%' }}>
-                <TouchableOpacity
-                  onPress={handleDownloadOrShareQr}
-                  style={[
-                    styles.qrActionBtn,
-                    { backgroundColor: palette.amber },
-                  ]}
-                >
-                  <Text style={{ color: '#041018', fontSize: fs(11.5), fontWeight: '900' }}>
-                    {`⬇ ${isHi ? 'डाउनलोड / शेयर QR' : 'Download / Share QR'}`}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={handleShareProfile}
-                  style={[
-                    styles.qrActionBtn,
-                    {
-                      backgroundColor: palette.card,
-                      borderColor: palette.teal,
-                      borderWidth: 1,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
-                    {`⇄ ${isHi ? 'लिंक शेयर' : 'Share Link'}`}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <View style={styles.mediaActionsGrid}>
-              <TouchableOpacity
-                onPress={() => pickImageAsset([1, 1], 'photo')}
-                style={[
-                  styles.mediaToolBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.teal },
-                ]}
-              >
-                <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
-                  {`🖼 ${isHi ? 'फ़ोटो चुनें' : 'Pick Photo'}`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => captureWithCamera('photo')}
-                style={[
-                  styles.mediaToolBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.amber },
-                ]}
-              >
-                <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '800' }}>
-                  {`📷 ${isHi ? 'कैमरा फ़ोटो' : 'Take Photo'}`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={pickVideoAsset}
-                style={[
-                  styles.mediaToolBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.cyanBtn },
-                ]}
-              >
-                <Text style={{ color: palette.cyanBtn, fontSize: fs(11.5), fontWeight: '800' }}>
-                  {`🎬 ${isHi ? 'वीडियो जोड़ें' : 'Pick Video'}`}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={pickDocumentAsset}
-                style={[
-                  styles.mediaToolBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Text style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '800' }}>
-                  {`📎 ${isHi ? 'फ़ाइल चुनें' : 'Pick Doc'}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
-
-      {/* Bottom Navigation Bar (Normal Tabs, No '+' Button) */}
-      <View
-        style={[
-          styles.bottomNavWrap,
-          { backgroundColor: palette.dockBg, borderTopColor: palette.border },
-        ]}
-      >
-        {BOTTOM_TABS.map((tab) => {
-          const isSelected = activeTab === tab.key;
-          return (
+          {isOwnProfile !== false ? (
             <TouchableOpacity
-              key={tab.key}
-              onPress={() => setActiveTab(tab.key)}
+              onPress={() => setIsVisitorPreview((v) => !v)}
               activeOpacity={0.85}
               style={[
-                styles.bottomTabBtn,
-                isSelected && {
-                  backgroundColor: palette.amber,
+                styles.outlinedActionBtn,
+                {
+                  backgroundColor: isVisitorPreview ? palette.amberSoft : palette.card,
+                  borderColor: isVisitorPreview ? palette.amber : palette.border,
                 },
               ]}
             >
               <Text
                 style={{
-                  fontSize: fs(15.5),
-                  color: isSelected ? '#041018' : palette.subtext,
+                  color: isVisitorPreview ? palette.amber : palette.text,
+                  fontSize: fs(12.5),
                   fontWeight: '800',
-                }}
-              >
-                {tab.icon}
-              </Text>
-              <Text
-                style={{
-                  fontSize: fs(10),
-                  color: isSelected ? '#041018' : palette.subtext,
-                  fontWeight: isSelected ? '900' : '700',
                 }}
                 numberOfLines={1}
               >
-                {isHi ? tab.hi : tab.en}
+                {`👁 ${
+                  isVisitorPreview
+                    ? isHi
+                      ? 'एडिट व्यू'
+                      : 'Exit Preview'
+                    : isHi
+                    ? 'विज़िटर व्यू'
+                    : 'Preview as Visitor'
+                }`}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
+          ) : null}
+        </View>
+
+        {/* 4. Business Statistics (4 Equal Columns) */}
+        <View
+          style={[
+            styles.statsCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          {[
+            { icon: '👥', val: statConnections, label: isHi ? 'कनेक्शन' : 'Connections' },
+            { icon: '📦', val: statProducts, label: isHi ? 'प्रोडक्ट्स' : 'Products' },
+            { icon: '▤', val: statPosts, label: isHi ? 'पोस्ट्स' : 'Posts' },
+            { icon: '⚡', val: statResponseRate, label: isHi ? 'रिस्पॉन्स रेट' : 'Response Rate' },
+          ].map((st, idx) => (
+            <View
+              key={st.label}
+              style={[
+                styles.statCol,
+                idx < 3 && { borderRightWidth: 1, borderRightColor: palette.divider },
+              ]}
+            >
+              <Text style={{ fontSize: fs(15), color: palette.subtext }}>{st.icon}</Text>
+              <Text style={{ color: palette.text, fontSize: fs(16.5), fontWeight: '900' }}>
+                {st.val}
+              </Text>
+              <Text
+                style={{ color: palette.subtext, fontSize: fs(10.5), fontWeight: '600' }}
+                numberOfLines={1}
+              >
+                {st.label}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        {/* 5. About the Company Card */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <Text style={{ color: palette.amber, fontSize: fs(15.5), fontWeight: '800' }}>
+            {`🏢 ${isHi ? 'कंपनी का परिचय' : 'About the Company'}`}
+          </Text>
+          <View style={styles.aboutRow}>
+            <View style={{ flex: 1 }}>
+              <Text
+                numberOfLines={aboutExpanded ? undefined : 4}
+                style={{
+                  color: palette.subtext,
+                  fontSize: fs(12.5),
+                  lineHeight: Math.round(fs(12.5) * 1.48),
+                }}
+              >
+                {aboutDescription}{' '}
+                <Text
+                  onPress={() => setAboutExpanded((e) => !e)}
+                  style={{ color: palette.cyan, fontWeight: '700' }}
+                >
+                  {aboutExpanded ? (isHi ? 'कम पढ़ें' : 'Show Less') : isHi ? 'और पढ़ें' : 'Read More'}
+                </Text>
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.aboutThumb,
+                { backgroundColor: palette.surface, borderColor: palette.border },
+              ]}
+            >
+              <Image
+                source={{ uri: DEFAULT_COVER_IMAGE }}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* 6. Business at a Glance + Circular Profile Strength Indicator */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <Text style={{ color: palette.amber, fontSize: fs(15.5), fontWeight: '800', marginBottom: 4 }}>
+            {`💼 ${isHi ? 'बिज़नेस एक नज़र में' : 'Business at a Glance'}`}
+          </Text>
+
+          <View style={styles.glanceRow}>
+            <View style={{ flex: 1 }}>
+              {[
+                {
+                  k: isHi ? 'बिज़नेस प्रकार' : 'Business Type',
+                  v: business.businessType || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+                },
+                {
+                  k: isHi ? 'स्थापना वर्ष' : 'Established',
+                  v: business.establishedYear ? String(business.establishedYear) : (isHi ? 'उपलब्ध नहीं' : 'Not Provided'),
+                },
+                {
+                  k: isHi ? 'टीम साइज़' : 'Team Size',
+                  v: business.teamSize || (isHi ? 'उपलब्ध नहीं' : 'Not Provided'),
+                },
+                {
+                  k: isHi ? 'टर्नओवर' : 'Annual Turnover',
+                  v: business.annualTurnover || (isHi ? 'उपलब्ध नहीं' : 'Not Provided'),
+                },
+                {
+                  k: 'IEC Code',
+                  v: business.iecCode || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+                },
+                {
+                  k: 'GST No.',
+                  v: business.gstNumber || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+                },
+              ].map((row, idx, arr) => (
+                <View
+                  key={row.k}
+                  style={[
+                    styles.glanceLine,
+                    idx < arr.length - 1 && {
+                      borderBottomWidth: 1,
+                      borderBottomColor: palette.divider,
+                    },
+                  ]}
+                >
+                  <Text style={{ color: palette.subtext, fontSize: fs(11.5), fontWeight: '600' }}>
+                    {row.k}
+                  </Text>
+                  <Text
+                    style={{ color: palette.text, fontSize: fs(12), fontWeight: '800' }}
+                    numberOfLines={1}
+                  >
+                    {row.v}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.strengthCol}>
+              <View
+                style={[
+                  styles.strengthCircle,
+                  { borderColor: palette.green, backgroundColor: palette.surface },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: palette.subtext,
+                    fontSize: fs(10),
+                    fontWeight: '700',
+                    textAlign: 'center',
+                  }}
+                >
+                  {isHi ? 'प्रोफ़ाइल\nस्ट्रेंथ' : 'Profile\nStrength'}
+                </Text>
+                <Text
+                  style={{
+                    color: palette.text,
+                    fontSize: fs(18),
+                    fontWeight: '900',
+                    marginTop: 2,
+                  }}
+                >
+                  {`${profileStrength}%`}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => {
+                  if (canShowEditControls) triggerEdit();
+                  else setFullStoreOpen(true);
+                }}
+                style={[
+                  styles.improvePill,
+                  { backgroundColor: palette.surface, borderColor: palette.teal },
+                ]}
+              >
+                <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '800' }}>
+                  {`↑ ${isHi ? 'सुधारें' : 'Improve'}`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+
+        {/* 7. Storefront Preview Card (Visually Rich Single-Scroll Card) */}
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '900' }}>
+                {`🏪 ${isHi ? 'हमारा स्टोरफ़्रंट' : 'Our Storefront'}`}
+              </Text>
+              <Text style={{ color: palette.subtext, fontSize: fs(11.5), marginTop: 2 }}>
+                {isHi
+                  ? 'हमारे प्रोडक्ट्स • हमारी क्षमताएँ • ग्लोबल बायर्स के लिए'
+                  : 'Our Products • Our Capabilities • For Global Buyers'}
+              </Text>
+            </View>
+            <TouchableOpacity onPress={() => setFullStoreOpen(true)}>
+              <Text style={{ color: palette.amber, fontSize: fs(17), fontWeight: '800' }}>↗</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Storefront Cover Banner */}
+          <TouchableOpacity
+            onPress={() => setFullStoreOpen(true)}
+            activeOpacity={0.9}
+            style={[styles.storeBannerCard, { borderColor: palette.border }]}
+          >
+            <Image
+              source={{ uri: DEFAULT_STORE_BANNER }}
+              style={styles.storeBannerImg}
+              resizeMode="cover"
+            />
+            <View style={styles.storeBannerOverlay}>
+              <Text style={{ color: '#FFFFFF', fontSize: fs(14), fontWeight: '900' }}>
+                {isHi ? 'एग्रो कमोडिटीज़' : 'Agro Commodities'}
+              </Text>
+              <Text style={{ color: '#F2F7FB', fontSize: fs(13), fontWeight: '800' }}>
+                {isHi ? 'फ़ूड प्रोडक्ट्स' : 'Food Products'}
+              </Text>
+              <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '800' }}>
+                {isHi ? 'इंडस्ट्रियल रॉ मटेरियल' : 'Industrial Raw Materials'}
+              </Text>
+            </View>
+          </TouchableOpacity>
+
+          {/* Trust Pills */}
+          <View style={styles.trustGrid}>
+            {TRUST_PILLS.map((tp) => (
+              <View
+                key={tp.id}
+                style={[
+                  styles.trustPill,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Text style={{ fontSize: fs(13), color: tp.tone }}>{tp.icon}</Text>
+                <Text
+                  style={{ color: palette.text, fontSize: fs(11), fontWeight: '700', flex: 1 }}
+                  numberOfLines={1}
+                >
+                  {isHi ? tp.hi : tp.en}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Product Categories Preview */}
+          <View style={[styles.rowBetween, { marginTop: 4 }]}>
+            <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
+              {`▤ ${isHi ? 'प्रोडक्ट कैटेगरीज़' : 'Product Categories'}`}
+            </Text>
+            <TouchableOpacity onPress={() => setFullStoreOpen(true)}>
+              <Text style={{ color: palette.cyan, fontSize: fs(12), fontWeight: '700' }}>
+                {isHi ? 'सभी देखें →' : 'View All →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.catGrid}>
+            {PRODUCT_CATEGORIES.map((cat) => (
+              <TouchableOpacity
+                key={cat.id}
+                onPress={() => setFullStoreOpen(true)}
+                style={[
+                  styles.catTile,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Image source={{ uri: cat.img }} style={styles.catTileImg} resizeMode="cover" />
+                <Text
+                  style={{ color: palette.text, fontSize: fs(11), fontWeight: '800', marginTop: 4 }}
+                  numberOfLines={1}
+                >
+                  {isHi ? cat.hi : cat.en}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Featured Products Preview */}
+          <View style={[styles.rowBetween, { marginTop: 4 }]}>
+            <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
+              {`🔖 ${isHi ? 'फ़ीचर्ड प्रोडक्ट्स' : 'Featured Products'}`}
+            </Text>
+            <TouchableOpacity onPress={() => setFullStoreOpen(true)}>
+              <Text style={{ color: palette.cyan, fontSize: fs(12), fontWeight: '700' }}>
+                {isHi ? 'सभी देखें →' : 'View All →'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.featuredRow}>
+            {FEATURED_PRODUCTS.map((fp) => {
+              const liked = Boolean(likedProducts[fp.id]);
+              return (
+                <TouchableOpacity
+                  key={fp.id}
+                  onPress={() => setFullStoreOpen(true)}
+                  activeOpacity={0.9}
+                  style={[
+                    styles.featuredCard,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <View style={styles.featuredImgBox}>
+                    <Image source={{ uri: fp.img }} style={styles.featuredImg} resizeMode="cover" />
+                    <TouchableOpacity
+                      onPress={() => toggleLike(fp.id)}
+                      style={styles.heartIconBtn}
+                    >
+                      <Text style={{ fontSize: fs(14), color: liked ? '#F87171' : '#FFFFFF' }}>
+                        {liked ? '♥' : '♡'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                  <Text
+                    style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '800', marginTop: 6 }}
+                    numberOfLines={1}
+                  >
+                    {fp.name}
+                  </Text>
+                  <Text style={{ color: palette.subtext, fontSize: fs(10.5) }} numberOfLines={1}>
+                    {fp.sub}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Store Details Preview */}
+          <View
+            style={[
+              styles.storeDetailsBox,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            {[
+              { k: isHi ? 'स्टोर URL' : 'Store URL', v: storeUrl.replace(/^https?:\/\//, ''), link: true },
+              {
+                k: isHi ? 'एक्सपोर्ट मार्केट्स' : 'Export Markets',
+                v: business.exportMarkets || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+              },
+              {
+                k: isHi ? 'सप्लाई क्षमता' : 'Supply Capacity',
+                v: business.supplyCapacity || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+              },
+              {
+                k: 'MOQ',
+                v: business.moqSummary || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
+              },
+            ].map((row, idx, arr) => (
+              <View
+                key={row.k}
+                style={[
+                  styles.storeDetailLine,
+                  idx < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: palette.divider },
+                ]}
+              >
+                <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>{row.k}</Text>
+                <Text
+                  style={{
+                    color: row.link ? palette.cyan : palette.text,
+                    fontSize: fs(11.5),
+                    fontWeight: '700',
+                  }}
+                  numberOfLines={1}
+                >
+                  {row.v}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* Storefront Bottom Actions: Share Store, Create Company Profile PDF, View Full Storefront */}
+          <View style={styles.storeCtaStack}>
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                onPress={() => handleShare()}
+                style={[
+                  styles.outlinedActionBtn,
+                  { backgroundColor: palette.surface, borderColor: palette.border },
+                ]}
+              >
+                <Text style={{ color: palette.text, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
+                  {`⇄ ${isHi ? 'स्टोर शेयर करें' : 'Share Store'}`}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() =>
+                  onExportTwoPageProfilePdf
+                    ? onExportTwoPageProfilePdf(normalized)
+                    : handleShare(`${displayCompanyName} — Company Profile PDF: ${storeUrl}`)
+                }
+                style={[
+                  styles.outlinedActionBtn,
+                  { backgroundColor: palette.surface, borderColor: palette.amber },
+                ]}
+              >
+                <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
+                  {`📄 ${isHi ? 'प्रोफ़ाइल PDF' : 'Company Profile PDF'}`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => setFullStoreOpen(true)}
+              style={[styles.primaryTealBtn, { backgroundColor: palette.cyan }]}
+            >
+              <Text style={{ color: '#041018', fontSize: fs(13), fontWeight: '900' }}>
+                {`↗ ${isHi ? 'पूरा स्टोरफ़्रंट देखें' : 'View Full Storefront'}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 9. Document Vault Card (Tap to open Full-Screen Document Vault) */}
+        <TouchableOpacity
+          onPress={() => setFullVaultOpen(true)}
+          activeOpacity={0.9}
+          style={[
+            styles.sectionCard,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.rowBetween}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.amber, fontSize: fs(15.5), fontWeight: '800' }}>
+                {`🗂 ${isHi ? 'डॉक्यूमेंट वॉल्ट' : 'Document Vault'}`}
+              </Text>
+              <Text style={{ color: palette.subtext, fontSize: fs(11.5), marginTop: 2 }}>
+                {isHi
+                  ? 'IEC, GST, MSME, APEDA व ट्रेड दस्तावेज़'
+                  : 'IEC, GST, MSME, APEDA & Trade Compliance'}
+              </Text>
+            </View>
+            <Text style={{ color: palette.cyan, fontSize: fs(12), fontWeight: '800' }}>
+              {isHi ? 'वॉल्ट खोलें →' : 'Open Vault →'}
+            </Text>
+          </View>
+
+          <View style={{ gap: 8, marginTop: 4 }}>
+            {VAULT_CATEGORIES.slice(0, 3).map((doc, idx) => (
+              <View
+                key={doc.id}
+                style={[
+                  styles.vaultPeekRow,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    opacity: idx === 2 ? 0.65 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.docCodeBadge, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                  <Text style={{ color: palette.amber, fontSize: fs(10), fontWeight: '900' }}>
+                    {doc.code}
+                  </Text>
+                </View>
+                <Text
+                  style={{ color: palette.text, fontSize: fs(12), fontWeight: '700', flex: 1 }}
+                  numberOfLines={1}
+                >
+                  {doc.title}
+                </Text>
+                <Text style={{ color: doc.tone, fontSize: fs(10.5), fontWeight: '800' }}>
+                  {doc.status}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </TouchableOpacity>
+
+        {/* 10. Additional Profile Sections in Same Vertical Scroll */}
+        {[
+          {
+            id: 'sec_products',
+            icon: '📦',
+            enTitle: 'Products & Catalogue',
+            hiTitle: 'प्रोडक्ट्स और कैटलॉग',
+            enSub: `${statProducts} active trade listings & export specifications`,
+            hiSub: `${statProducts} सक्रिय ट्रेड लिस्टिंग्स और एक्सपोर्ट स्पेसिफ़िकेशन्स`,
+            action: () => setFullStoreOpen(true),
+          },
+          {
+            id: 'sec_activity',
+            icon: '📊',
+            enTitle: 'Business Activity',
+            hiTitle: 'बिज़नेस एक्टिविटी',
+            enSub: `${statConnections} connections · ${statPosts} posts · ${statResponseRate} response rate`,
+            hiSub: `${statConnections} कनेक्शन · ${statPosts} पोस्ट्स · ${statResponseRate} रिस्पॉन्स रेट`,
+            action: () => setFullStoreOpen(true),
+          },
+          {
+            id: 'sec_reviews',
+            icon: '★',
+            enTitle: 'Reviews & Testimonials',
+            hiTitle: 'रिव्यूज़ और टेस्टिमोनियल्स',
+            enSub:
+              reviewsList.length > 0
+                ? `${reviewsList.length} verified buyer & partner reviews`
+                : 'Verified buyer feedback & trade ratings',
+            hiSub: 'वेरिफ़ाइड बायर फ़ीडबैक और ट्रेड रेटिंग्स',
+            action: () => setFullStoreOpen(true),
+          },
+          {
+            id: 'sec_branches',
+            icon: '🏭',
+            enTitle: 'Branches / Warehouses',
+            hiTitle: 'शाखाएँ / वेयरहाउस',
+            enSub: locationDisplay,
+            hiSub: locationDisplay,
+            action: triggerEdit,
+          },
+          {
+            id: 'sec_links',
+            icon: '🔗',
+            enTitle: 'Business Links',
+            hiTitle: 'बिज़नेस लिंक्स',
+            enSub: storeUrl.replace(/^https?:\/\//, ''),
+            hiSub: storeUrl.replace(/^https?:\/\//, ''),
+            action: () => handleShare(),
+          },
+          {
+            id: 'sec_privacy',
+            icon: '🛡',
+            enTitle: 'Profile Visibility & Privacy',
+            hiTitle: 'प्रोफ़ाइल विज़िबिलिटी और प्राइवेसी',
+            enSub: 'Private documents stay protected until approved',
+            hiSub: 'प्राइवेट दस्तावेज़ अनुमति के बिना सुरक्षित रहते हैं',
+            action: () => setFullVaultOpen(true),
+          },
+        ].map((sec) => (
+          <TouchableOpacity
+            key={sec.id}
+            onPress={sec.action}
+            activeOpacity={0.88}
+            style={[
+              styles.compactSectionCard,
+              { backgroundColor: palette.card, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.secIconCircle, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Text style={{ fontSize: fs(15) }}>{sec.icon}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: palette.text, fontSize: fs(13.5), fontWeight: '800' }}>
+                {isHi ? sec.hiTitle : sec.enTitle}
+              </Text>
+              <Text style={{ color: palette.subtext, fontSize: fs(11.5), marginTop: 2 }} numberOfLines={1}>
+                {isHi ? sec.hiSub : sec.enSub}
+              </Text>
+            </View>
+            <Text style={{ color: palette.cyan, fontSize: fs(11.5), fontWeight: '800' }}>
+              {isHi ? 'देखें →' : 'View →'}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
+
+      {/* 8. Dedicated Full-Screen Storefront Page */}
+      <Modal
+        visible={fullStoreOpen}
+        animationType="slide"
+        onRequestClose={() => setFullStoreOpen(false)}
+      >
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
+          <View style={[styles.topBar, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
+            <TouchableOpacity onPress={() => setFullStoreOpen(false)} style={styles.topIconBtn}>
+              <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
+            </TouchableOpacity>
+            <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '900', flex: 1 }} numberOfLines={1}>
+              {`${displayCompanyName} — ${isHi ? 'स्टोरफ़्रंट' : 'Storefront'}`}
+            </Text>
+            <TouchableOpacity onPress={() => handleShare()} style={styles.topIconBtn}>
+              <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '800' }}>
+                {isHi ? 'शेयर' : 'Share'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <View style={[styles.storeBannerCard, { borderColor: palette.border, height: 155 }]}>
+              <Image source={{ uri: DEFAULT_STORE_BANNER }} style={styles.storeBannerImg} resizeMode="cover" />
+              <View style={styles.storeBannerOverlay}>
+                <Text style={{ color: '#FFFFFF', fontSize: fs(16), fontWeight: '900' }}>
+                  {displayCompanyName}
+                </Text>
+                <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '700' }}>
+                  {locationDisplay}
+                </Text>
+              </View>
+            </View>
+
+            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
+              <Text style={{ color: palette.amber, fontSize: fs(14.5), fontWeight: '800' }}>
+                {isHi ? 'कंपनी विवरण' : 'Business Description'}
+              </Text>
+              <Text style={{ color: palette.subtext, fontSize: fs(12.5), lineHeight: Math.round(fs(12.5) * 1.48) }}>
+                {aboutDescription}
+              </Text>
+            </View>
+
+            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
+              <Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '800' }}>
+                {isHi ? 'फ़ीचर्ड प्रोडक्ट्स व स्पेसिफ़िकेशन्स' : 'Featured Products & Specifications'}
+              </Text>
+              {FEATURED_PRODUCTS.map((fp) => (
+                <View
+                  key={fp.id}
+                  style={[styles.fullProdRow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                >
+                  <Image source={{ uri: fp.img }} style={styles.fullProdImg} resizeMode="cover" />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ color: palette.text, fontSize: fs(13.5), fontWeight: '800' }}>
+                      {fp.name}
+                    </Text>
+                    <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '700' }}>
+                      {fp.sub}
+                    </Text>
+                    <Text style={{ color: palette.subtext, fontSize: fs(11) }}>
+                      {fp.spec}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <StorefrontPreview
+              profile={normalized}
+              products={productsList}
+              isBetaMode={isBetaMode}
+              isDark={isDark}
+              themeColors={palette}
+              appLanguage={appLanguage}
+              fontScale={scale}
+              onShareWebStore={() => handleShare()}
+              onExportCatalogPdf={onExportCatalogPdf}
+              onExportTwoPageProfilePdf={onExportTwoPageProfilePdf}
+            />
+
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                onPress={() => handleShare(`${isHi ? 'इन्क्वायरी' : 'Enquiry'} — ${displayCompanyName}: ${storeUrl}`)}
+                style={[styles.primaryTealBtn, { backgroundColor: palette.cyan }]}
+              >
+                <Text style={{ color: '#041018', fontSize: fs(13), fontWeight: '900' }}>
+                  {`✉ ${isHi ? 'इन्क्वायरी भेजें' : 'Send Enquiry'}`}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleShare()}
+                style={[styles.outlinedActionBtn, { backgroundColor: palette.card, borderColor: palette.amber }]}
+              >
+                <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '900' }}>
+                  {`⇄ ${isHi ? 'स्टोर शेयर करें' : 'Share Store'}`}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
+
+      {/* 9. Dedicated Full-Screen Document Vault Page */}
+      <Modal
+        visible={fullVaultOpen}
+        animationType="slide"
+        onRequestClose={() => setFullVaultOpen(false)}
+      >
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
+          <View style={[styles.topBar, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
+            <TouchableOpacity onPress={() => setFullVaultOpen(false)} style={styles.topIconBtn}>
+              <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
+            </TouchableOpacity>
+            <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '900', flex: 1 }}>
+              {isHi ? 'डॉक्यूमेंट वॉल्ट' : 'Document Vault'}
+            </Text>
+            <TouchableOpacity onPress={() => pickMedia('document')} style={styles.topIconBtn}>
+              <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '800' }}>
+                {`+ ${isHi ? 'अपलोड' : 'Upload'}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
+              <Text style={{ color: palette.amber, fontSize: fs(14.5), fontWeight: '800' }}>
+                {isHi ? 'अनुपालन और ट्रेड दस्तावेज़' : 'Compliance & Trade Documents'}
+              </Text>
+              <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>
+                {isHi
+                  ? 'प्राइवेट दस्तावेज़ डिफ़ॉल्ट रूप से सार्वजनिक नहीं होते।'
+                  : 'Private documents are protected and not publicly accessible by default.'}
+              </Text>
+              {VAULT_CATEGORIES.map((doc) => (
+                <View
+                  key={doc.id}
+                  style={[styles.vaultPeekRow, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                >
+                  <View style={[styles.docCodeBadge, { backgroundColor: palette.card, borderColor: palette.border }]}>
+                    <Text style={{ color: palette.amber, fontSize: fs(10), fontWeight: '900' }}>
+                      {doc.code}
+                    </Text>
+                  </View>
+                  <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '700', flex: 1 }}>
+                    {doc.title}
+                  </Text>
+                  <Text style={{ color: doc.tone, fontSize: fs(11), fontWeight: '800' }}>
+                    {doc.status}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <DocumentShowcase
+              documents={documentsList}
+              hasActivity={true}
+              isVisitorView={isOwnProfile === false || isVisitorPreview}
+              onUploadDocument={() => pickMedia('document')}
+              onShareSummary={() => handleShare()}
+              isDark={isDark}
+              themeColors={palette}
+              appLanguage={appLanguage}
+              fontScale={scale}
+            />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -2370,13 +1510,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    gap: 9,
+    gap: 8,
   },
-  backTouch: { padding: 4 },
-  backGlyph: { fontWeight: '800' },
-  brandBadge: {
+  topIconBtn: { padding: 4 },
+  tsLogoHex: {
     width: 32,
     height: 32,
     borderRadius: 9,
@@ -2384,66 +1523,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandBadgeTxt: { fontWeight: '900' },
-  headerBrandTitle: { fontWeight: '900' },
-  headerBrandSub: { fontWeight: '600' },
-  topIconTouch: { padding: 4 },
-  screenHeadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 15,
-    paddingTop: 12,
-    paddingBottom: 6,
-    gap: 8,
+  scrollContent: {
+    padding: 14,
+    gap: 13,
+    paddingBottom: 34,
   },
-  screenHeadingTxt: { fontWeight: '900' },
-  ratingTopPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
+  titleRow: {
+    paddingHorizontal: 2,
   },
-  ratingTopTxt: { fontWeight: '900' },
-  topTabStrip: {
-    marginHorizontal: 14,
-    marginBottom: 8,
-    borderRadius: 13,
-    borderWidth: 1,
-    maxHeight: 56,
-  },
-  topTabStripContent: {
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    gap: 4,
-    alignItems: 'center',
-  },
-  topTabItem: {
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-  },
-  scrollBody: { paddingHorizontal: 14, paddingTop: 4, gap: 14, paddingBottom: 106 },
-  coverBox: {
-    height: 182,
+  coverContainer: {
+    height: 176,
     borderRadius: 16,
     borderWidth: 1,
     overflow: 'hidden',
     position: 'relative',
   },
-  coverImg: { width: '100%', height: '100%' },
-  coverPlaceholder: {
-    flex: 1,
+  coverImage: { width: '100%', height: '100%' },
+  coverOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(6, 16, 25, 0.34)',
     justifyContent: 'center',
     alignItems: 'flex-end',
-    padding: 18,
+    paddingHorizontal: 18,
   },
-  coverBannerRight: { alignItems: 'flex-end', gap: 4 },
-  coverCompanyBanner: { fontWeight: '900', textAlign: 'right' },
-  coverTagline: { fontWeight: '700', textAlign: 'right' },
+  coverTaglineBox: { alignItems: 'flex-end' },
+  coverTaglineMain: { color: '#FFFFFF', fontWeight: '900', textAlign: 'right' },
+  coverTaglineSub: { color: '#FFFFFF', fontWeight: '900', textAlign: 'right' },
   changeCoverBtn: {
     position: 'absolute',
     right: 12,
@@ -2453,84 +1558,109 @@ const styles = StyleSheet.create({
     borderRadius: 9,
     borderWidth: 1,
   },
-  changeCoverTxt: { fontWeight: '700' },
-  identityRow: {
+  identityClusterRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
     marginTop: -28,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
+  },
+  leftAvatars: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
   },
   portraitRing: {
-    width: 98,
-    height: 98,
-    borderRadius: 49,
+    width: 92,
+    height: 92,
+    borderRadius: 46,
     borderWidth: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
-  crownGlyph: { position: 'absolute', top: -16, fontWeight: '900' },
-  portraitImg: { width: 90, height: 90, borderRadius: 45 },
+  crownGlyph: { position: 'absolute', top: -15, fontWeight: '900' },
+  portraitImg: { width: 84, height: 84, borderRadius: 42 },
   initialsCircle: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  initialsTxt: { fontWeight: '900' },
-  miniCameraBadge: {
+  photoEditDot: {
     position: 'absolute',
     right: -2,
     bottom: -2,
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  companyLogoCard: {
+    width: 72,
+    height: 72,
     borderRadius: 14,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    padding: 5,
+    marginTop: 22,
+    position: 'relative',
   },
-  sideBadgesCol: { flex: 1, marginTop: 30, alignItems: 'flex-end', gap: 6 },
-  fastBadgeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+  companyLogoImg: { width: '100%', height: '100%', borderRadius: 10 },
+  logoEditDot: {
+    position: 'absolute',
+    right: -4,
+    bottom: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rightBadgesCol: {
+    flex: 1,
+    marginTop: 30,
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
+    maxWidth: '100%',
   },
-  metaBlock: { gap: 4, paddingHorizontal: 2 },
+  identityMeta: {
+    gap: 3,
+    paddingHorizontal: 2,
+  },
   nameInline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  personNameTxt: { fontWeight: '900', flexShrink: 1 },
-  blueTickCircle: {
+  verifiedTick: {
     width: 18,
     height: 18,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  blueTickGlyph: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
-  designationTxt: { fontWeight: '600' },
-  companyHighlightTxt: { fontWeight: '800', marginTop: 1 },
-  businessTypeTxt: { fontWeight: '600' },
-  locationTxt: { fontWeight: '600' },
-  overviewRatingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-  },
-  quickActionsRow: { flexDirection: 'row', gap: 8 },
-  primaryActionBtn: {
+  actionsRow: { flexDirection: 'row', gap: 8 },
+  primaryTealBtn: {
     flex: 1,
     paddingVertical: 11,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primaryActionTxt: { color: '#041018', fontWeight: '900' },
-  secondaryActionBtn: {
+  outlinedActionBtn: {
     flex: 1,
     paddingVertical: 11,
     paddingHorizontal: 8,
@@ -2539,172 +1669,84 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  secondaryActionTxt: { fontWeight: '800' },
-  metricsBar: {
+  statsCard: {
     flexDirection: 'row',
-    alignItems: 'center',
     borderRadius: 15,
     borderWidth: 1,
-    paddingVertical: 12,
+    paddingVertical: 11,
   },
-  metricCell: { flex: 1, alignItems: 'center', gap: 3 },
-  metricIcon: { fontWeight: '800' },
-  metricNum: { fontWeight: '900' },
-  metricLbl: { fontWeight: '600' },
-  metricDivider: { width: 1, height: 38 },
-  cardBlock: {
+  statCol: { flex: 1, alignItems: 'center', gap: 2 },
+  sectionCard: {
     borderRadius: 15,
     borderWidth: 1,
     padding: 14,
     gap: 10,
   },
-  cardBlockTitle: { fontWeight: '800' },
-  cardBlockSub: { fontWeight: '500', marginTop: 2 },
-  aboutContentRow: {
+  rowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  aboutRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    marginTop: 4,
   },
-  aboutBodyTxt: { fontWeight: '500' },
-  aboutVisualBox: {
-    width: 80,
-    height: 80,
+  aboutThumb: {
+    width: 82,
+    height: 82,
     borderRadius: 12,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
   },
-  glanceSplitRow: {
+  glanceRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  glanceRowItem: {
+  glanceLine: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 7,
     gap: 8,
   },
-  glanceValWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    flexShrink: 1,
-  },
-  strengthColumn: {
+  strengthCol: {
     alignItems: 'center',
     gap: 8,
   },
-  strengthRingOuter: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+  strengthCircle: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
     borderWidth: 3.5,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
   },
-  improvePillBtn: {
+  improvePill: {
     paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
   },
-  autoMatchPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  presetRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 7,
-  },
-  modeToggleChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  scopeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  scopeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  swatchGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
-  },
-  swatchChip: {
-    width: '31.5%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  swatchDot: {
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-  },
-  bgChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
-    borderWidth: 1,
-  },
-  customHexRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  hexPreview: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-  },
-  hexInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontWeight: '700',
-  },
-  applyHexBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  storefrontStack: { gap: 14 },
-  storeBannerBox: {
+  storeBannerCard: {
+    height: 122,
     borderRadius: 12,
     borderWidth: 1,
-    padding: 15,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  storeBannerImg: { width: '100%', height: '100%' },
+  storeBannerOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(6, 16, 25, 0.42)',
+    justifyContent: 'center',
     alignItems: 'flex-end',
+    paddingHorizontal: 14,
     gap: 2,
   },
-  storeBannerLine: { fontWeight: '800' },
   trustGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -2715,12 +1757,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 9,
+    paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
   },
-  trustPillTxt: { fontWeight: '700', flex: 1 },
   catGrid: {
     flexDirection: 'row',
     gap: 8,
@@ -2729,12 +1770,10 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 11,
     borderWidth: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
+    padding: 5,
     alignItems: 'center',
-    justifyContent: 'center',
   },
-  catTileTxt: { fontWeight: '800' },
+  catTileImg: { width: '100%', height: 54, borderRadius: 8 },
   featuredRow: {
     flexDirection: 'row',
     gap: 10,
@@ -2743,105 +1782,79 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 12,
     borderWidth: 1,
-    padding: 9,
-    gap: 5,
+    padding: 8,
   },
-  featuredThumb: {
-    height: 94,
+  featuredImgBox: {
+    height: 88,
     borderRadius: 9,
     overflow: 'hidden',
     position: 'relative',
-    justifyContent: 'flex-start',
-    alignItems: 'flex-end',
-    padding: 6,
   },
-  featuredImgFill: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
-  },
-  heartBtn: { padding: 2, zIndex: 2 },
-  featuredTitle: { fontWeight: '800' },
-  featuredSub: { fontWeight: '500' },
-  storeDetailRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    gap: 10,
-  },
-  dualCtaRow: { flexDirection: 'row', gap: 10 },
-  enquiryBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  enquiryBtnTxt: { color: '#041018', fontWeight: '900' },
-  fullStoreBtn: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fullStoreBtnTxt: { fontWeight: '900' },
-  qrCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    alignItems: 'center',
-    gap: 8,
-  },
-  qrWhiteFrame: {
-    backgroundColor: '#FFFFFF',
-    padding: 8,
-    borderRadius: 12,
-  },
-  qrActionBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mediaActionsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  mediaToolBtn: {
-    width: '48.5%',
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  activityStack: { gap: 14 },
-  listRowItem: { paddingVertical: 9, borderBottomWidth: 1 },
-  bottomNavWrap: {
+  featuredImg: { width: '100%', height: '100%' },
+  heartIconBtn: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    right: 6,
+    top: 6,
+    padding: 2,
+  },
+  storeDetailsBox: {
+    borderRadius: 11,
+    borderWidth: 1,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
+  },
+  storeDetailLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+    gap: 8,
+  },
+  storeCtaStack: {
+    gap: 8,
+    marginTop: 2,
+  },
+  vaultPeekRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 6,
-    paddingVertical: 7,
-    borderTopWidth: 1,
+    gap: 9,
+    padding: 10,
+    borderRadius: 11,
+    borderWidth: 1,
   },
-  bottomTabBtn: {
-    flex: 1,
+  docCodeBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 7,
+    borderWidth: 1,
+  },
+  compactSectionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 13,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  secIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 7,
+  },
+  fullProdRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 9,
     borderRadius: 11,
-    gap: 2,
+    borderWidth: 1,
+  },
+  fullProdImg: {
+    width: 68,
+    height: 68,
+    borderRadius: 9,
   },
 });
