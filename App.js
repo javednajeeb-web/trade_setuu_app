@@ -80,22 +80,12 @@ try {
   }
 }
 
-let ProfileBusinessScreen = null;
+let ProfileViewScreen = null;
 try {
   const mView = require('./src/src/features/profile/screens/ProfileViewScreen');
-  ProfileBusinessScreen = mView?.default || mView || null;
-} catch (e0) {
-  try {
-    const m = require('./src/src/features/profile/screens/ProfileBusinessScreen');
-    ProfileBusinessScreen = m?.default || m || null;
-  } catch (e1) {
-    try {
-      const mAlt = require('./src/features/profile/screens/ProfileBusinessScreen');
-      ProfileBusinessScreen = mAlt?.default || mAlt || null;
-    } catch (e2) {
-      logDiagnostic('warn', 'ProfileBusinessScreen', 'ProfileViewScreen not found yet', e2);
-    }
-  }
+  ProfileViewScreen = mView?.default || mView || null;
+} catch (e) {
+  logDiagnostic('error', 'ProfileViewScreen', 'Failed to load ProfileViewScreen', e);
 }
 
 let ProfileEditScreen = null;
@@ -104,7 +94,7 @@ try {
   ProfileEditScreen = m?.default || m || null;
 } catch (e1) {
   try {
-    const mAlt = require('./src/src/features/profile/screens/ProfileEditScreen');
+    const mAlt = require('./src/features/profile/screens/ProfileEditScreen');
     ProfileEditScreen = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('warn', 'ProfileEditScreen', 'ProfileEditScreen not found yet', e2);
@@ -953,14 +943,6 @@ function TradeSetuuMainApp() {
     setProfileScreenOpen(true);
   }, []);
 
-  useEffect(() => {
-    console.log('========== PROFILE DEBUG ==========');
-    console.log('Profile View Open:', profileScreenOpen);
-    console.log('Profile Edit Open:', false);
-    console.log('Profile Component Loaded:', !!ProfileBusinessScreen);
-    console.log('Edit Component Loaded:', !!ProfileEditScreen);
-  }, [profileScreenOpen]);
-
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
     setProfileRecord(updatedProfile);
@@ -1013,8 +995,8 @@ function TradeSetuuMainApp() {
     let baseCtx;
     if (profileScreenOpen) {
       baseCtx = {
-        entityKey: 'module:profile_business',
-        screenName: 'ProfileBusiness',
+        entityKey: 'module:profile_view',
+        screenName: 'ProfileView',
         title: 'Profile & Business',
         summary: `Viewing business profile for ${userName} (${userCompany})`,
       };
@@ -1772,21 +1754,21 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Direct Profile & Business Screen (Beta View) */}
+      {/* Profile & Business Screen (ProfileViewScreen) */}
       <Modal
         visible={profileScreenOpen}
         animationType="slide"
         onRequestClose={() => setProfileScreenOpen(false)}
       >
         <View style={{ flex: 1, backgroundColor: T.bg }}>
-          {ProfileBusinessScreen ? (
+          {ProfileViewScreen ? (
             <ModuleErrorBoundary
               label="Profile & Business"
               onError={(err) =>
-                logDiagnostic('error', 'ProfileBusinessScreen', 'Profile screen failure', err)
+                logDiagnostic('error', 'ProfileViewScreen', 'Profile screen failure', err)
               }
             >
-              <ProfileBusinessScreen
+              <ProfileViewScreen
                 profile={syncedProfile}
                 isOwnProfile={true}
                 isSaved={profileSaved}
@@ -1807,7 +1789,7 @@ function TradeSetuuMainApp() {
           ) : (
             <SafeAreaView style={errStyles.root}>
               <View style={errStyles.card}>
-                <Text style={errStyles.title}>ProfileBusinessScreen Load Issue</Text>
+                <Text style={errStyles.title}>ProfileViewScreen Load Issue</Text>
                 <Text style={errStyles.msg}>
                   ProfileViewScreen module could not be resolved.
                 </Text>
@@ -2268,7 +2250,7 @@ function TradeSetuuMainApp() {
               planName: planLabel,
             }}
             onOpenProfile={() => {
-              if (ProfileBusinessScreen) {
+              if (ProfileViewScreen) {
                 openDirectProfile();
               } else {
                 setModal('dashboard');
@@ -2284,7 +2266,7 @@ function TradeSetuuMainApp() {
             }}
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
-                if (ProfileBusinessScreen) {
+                if (ProfileViewScreen) {
                   openDirectProfile();
                 } else {
                   setModal('dashboard');
