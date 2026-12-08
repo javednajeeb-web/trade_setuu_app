@@ -87,17 +87,43 @@ try {
 let BusinessDashboardScreen = null;
 try {
   BusinessDashboardScreen = toComponent(
-    require('./src/features/businessDashboard/screens/BusinessDashboardScreen')
+    require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen')
   );
-} catch (e) {
-  logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e);
+} catch (_e1) {
+  try {
+    BusinessDashboardScreen = toComponent(
+      require('./src/features/businessDashboard/screens/BusinessDashboardScreen')
+    );
+  } catch (e2) {
+    logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e2);
+  }
 }
 
 let DashboardServiceModule = null;
 try {
-  DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
+  DashboardServiceModule = require('./src/src/features/business-dashboard/services/businessDashboardService');
+} catch (_e1) {
+  try {
+    DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
+  } catch (e2) {
+    logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e2);
+  }
+}
+
+let TradeRadarScreen = null;
+try {
+  TradeRadarScreen = toComponent(
+    require('./src/src/features/trade-radar/screens/TradeRadarScreen')
+  );
 } catch (e) {
-  logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e);
+  logDiagnostic('warn', 'TradeRadarScreen', 'TradeRadarScreen not yet linked', e);
+}
+
+let RadarServiceModule = null;
+try {
+  RadarServiceModule = require('./src/src/features/trade-radar/services/radarService');
+} catch (e) {
+  logDiagnostic('warn', 'radarService', 'radarService not yet linked', e);
 }
 
 let DocForgeMakerScreen = null;
@@ -832,9 +858,15 @@ function TradeSetuuMainApp() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const [showBusinessDashboard, setShowBusinessDashboard] = useState(false);
+  const [showTradeRadarScreen, setShowTradeRadarScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
+
+  const [radarPreferences, setRadarPreferences] = useState(null);
+  const [radarOpportunities, setRadarOpportunities] = useState([]);
+  const [savedRadarIds, setSavedRadarIds] = useState([]);
+  const [seenRadarAlertIds, setSeenRadarAlertIds] = useState([]);
 
   const [showConnectScreen, setShowConnectScreen] = useState(false);
   const [showNotificationsScreen, setShowNotificationsScreen] = useState(false);
@@ -989,7 +1021,20 @@ function TradeSetuuMainApp() {
     };
   }, [syncedProfile, vaultBalance, appLanguage]);
 
+  useEffect(() => {
+    if (typeof RadarServiceModule?.buildRadarNotificationEvents !== 'function') return;
+    const events = RadarServiceModule.buildRadarNotificationEvents(
+      radarOpportunities,
+      radarPreferences,
+      new Set(seenRadarAlertIds)
+    );
+    if (events.length > 0) {
+      setSeenRadarAlertIds((prev) => Array.from(new Set([...prev, ...events.map((e) => e.id)])));
+    }
+  }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
+
   const openProfileView = useCallback(() => {
+    setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setShowNotificationsScreen(false);
     setDrawerOpen(false);
@@ -997,6 +1042,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openBusinessDashboardView = useCallback(() => {
+    setShowTradeRadarScreen(false);
     setProfileScreenOpen(false);
     setShowNotificationsScreen(false);
     setShowSettingsScreen(false);
@@ -1006,7 +1052,19 @@ function TradeSetuuMainApp() {
     setShowBusinessDashboard(true);
   }, []);
 
+  const openTradeRadarView = useCallback(() => {
+    setShowBusinessDashboard(false);
+    setProfileScreenOpen(false);
+    setShowNotificationsScreen(false);
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowTradeRadarScreen(true);
+  }, []);
+
   const openNotificationsView = useCallback(() => {
+    setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
     setDrawerOpen(false);
@@ -1014,6 +1072,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSetuDeskView = useCallback(() => {
+    setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
     if (typeof ConnectHomeScreen === 'function') setShowConnectScreen(true);
@@ -1021,6 +1080,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSettingsView = useCallback(() => {
+    setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
     setShowCreatePostScreen(false);
@@ -1029,6 +1089,7 @@ function TradeSetuuMainApp() {
 
   const handleDashboardNavigate = useCallback((moduleKey) => {
     setShowBusinessDashboard(false);
+    setShowTradeRadarScreen(false);
     if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
@@ -1043,6 +1104,45 @@ function TradeSetuuMainApp() {
       setModal('sub');
     }
   }, []);
+
+  const handleToggleSaveRadarOpportunity = useCallback((oppId) => {
+    if (!oppId) return;
+    setSavedRadarIds((prev) =>
+      prev.includes(oppId) ? prev.filter((id) => id !== oppId) : [...prev, oppId]
+    );
+  }, []);
+
+  const handleSendRadarEnquiry = useCallback((opp) => {
+    if (!opp || typeof opp !== 'object') return;
+    const summaryMsg = `Enquiry regarding: ${opp.title || 'Trade Opportunity'}${
+      opp.hsnCode ? ` (HSN ${opp.hsnCode})` : ''
+    }${opp.quantity ? ` • Qty: ${opp.quantity}${opp.unit ? ` ${opp.unit}` : ''}` : ''}`;
+
+    if (opp.contactPhone) {
+      Linking.openURL(
+        `https://wa.me/${String(opp.contactPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+          summaryMsg
+        )}`
+      ).catch(() => {
+        if (typeof ConnectHomeScreen === 'function') {
+          setShowTradeRadarScreen(false);
+          setShowConnectScreen(true);
+        }
+      });
+      return;
+    }
+
+    if (typeof ConnectHomeScreen === 'function') {
+      setShowTradeRadarScreen(false);
+      setShowConnectScreen(true);
+      return;
+    }
+
+    Alert.alert(
+      appLanguage === 'हिन्दी' ? 'इंक्वायरी' : 'Send Enquiry',
+      summaryMsg
+    );
+  }, [appLanguage]);
 
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
@@ -1093,7 +1193,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showBusinessDashboard) {
+    if (showTradeRadarScreen) {
+      baseCtx = {
+        entityKey: 'module:trade_radar',
+        screenName: 'TradeRadar',
+        title: 'Trade Radar',
+        summary: `Trade opportunity discovery for ${userName} (${userCompany})`,
+      };
+    } else if (showBusinessDashboard) {
       baseCtx = {
         entityKey: 'module:business_dashboard',
         screenName: 'BusinessDashboard',
@@ -1178,6 +1285,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showTradeRadarScreen,
     showBusinessDashboard,
     showDocForgeScreen,
     profileScreenOpen,
@@ -1262,6 +1370,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showTradeRadarScreen) {
+        setShowTradeRadarScreen(false);
+        return true;
+      }
       if (showBusinessDashboard) {
         setShowBusinessDashboard(false);
         return true;
@@ -1323,6 +1435,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showTradeRadarScreen,
     showBusinessDashboard,
     showDocForgeScreen,
     profileScreenOpen,
@@ -1585,6 +1698,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showTradeRadarScreen ||
     showBusinessDashboard ||
     showDocForgeScreen ||
     showConnectScreen ||
@@ -1751,7 +1865,58 @@ function TradeSetuuMainApp() {
         </>
       )}
 
-      {/* Business Dashboard Screen (Opened from SideDrawer) */}
+      {/* Screen 03: Trade Radar Screen */}
+      <Modal
+        visible={showTradeRadarScreen}
+        animationType="slide"
+        onRequestClose={() => setShowTradeRadarScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowTradeRadarScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'ट्रेड रडार' : 'Trade Radar',
+          })}
+          {typeof TradeRadarScreen === 'function' ? (
+            <ModuleErrorBoundary
+              label="Trade Radar"
+              onError={(err) =>
+                logDiagnostic('error', 'TradeRadarScreen', 'Trade Radar failure', err)
+              }
+            >
+              <TradeRadarScreen
+                profile={syncedProfile}
+                opportunities={radarOpportunities}
+                savedIds={savedRadarIds}
+                onToggleSaveOpportunity={handleToggleSaveRadarOpportunity}
+                onSendEnquiry={handleSendRadarEnquiry}
+                onOpenNotifications={openNotificationsView}
+                preferences={radarPreferences}
+                onSavePreferences={(nextPrefs) => setRadarPreferences(nextPrefs)}
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </ModuleErrorBoundary>
+          ) : (
+            <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
+              <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
+                <Text style={[errStyles.title, { color: T.text }]}>Trade Radar</Text>
+                <Text style={[errStyles.msg, { color: T.sub }]}>TradeRadarScreen module is not available.</Text>
+                <TouchableOpacity
+                  style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
+                  onPress={() => setShowTradeRadarScreen(false)}
+                >
+                  <Text style={[errStyles.btnTxt, { color: primaryBtnText }]}>{uiStrings.closeModal}</Text>
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
+          )}
+        </View>
+      </Modal>
+
+      {/* Business Dashboard Screen */}
       <Modal
         visible={showBusinessDashboard}
         animationType="slide"
@@ -1854,7 +2019,9 @@ function TradeSetuuMainApp() {
                 onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
                 onNavigateTarget={(target) => {
                   setShowNotificationsScreen(false);
-                  if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
+                  if (target?.module === 'trade_radar') {
+                    openTradeRadarView();
+                  } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
                     switchTab('mandi');
@@ -2386,6 +2553,13 @@ function TradeSetuuMainApp() {
                 openProfileView();
               } else if (itemId === 'business_dashboard') {
                 openBusinessDashboardView();
+              } else if (
+                itemId === 'trade_radar' ||
+                itemId === 'personal_radar' ||
+                itemId === 'global_radar' ||
+                itemId === 'opportunity_radar_personal'
+              ) {
+                openTradeRadarView();
               } else if (itemId === 'notifications') {
                 openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
