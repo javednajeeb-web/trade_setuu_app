@@ -60,6 +60,7 @@ export default function SideDrawer({
   profile = null,
   onSelectItem,
   onOpenProfile,
+  onOpenBusinessDashboard,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -160,6 +161,10 @@ export default function SideDrawer({
     setTimeout(() => {
       if (itemId === 'profile_business' && typeof onOpenProfile === 'function') {
         onOpenProfile();
+        return;
+      }
+      if (itemId === 'business_dashboard' && typeof onOpenBusinessDashboard === 'function') {
+        onOpenBusinessDashboard();
         return;
       }
       if (itemId === 'settings' && typeof onOpenSettings === 'function') {
