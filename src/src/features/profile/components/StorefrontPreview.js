@@ -10,7 +10,7 @@
  * 4. Teal + Soft Amber visual hierarchy.
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -126,6 +126,16 @@ function getStrings(appLanguage) {
   return STOREFRONT_STRINGS[appLanguage] || STOREFRONT_STRINGS.English;
 }
 
+function sanitizeSlug(raw) {
+  return (
+    String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'company'
+  );
+}
+
 export default function StorefrontPreview({
   profile = {},
   products = [],
@@ -155,14 +165,7 @@ export default function StorefrontPreview({
     Boolean(subscription?.plan) &&
     String(subscription.plan).toLowerCase() !== 'free';
 
-  const slug =
-    storefront.slug ||
-    String(business.companyName || 'company')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') ||
-    'company';
+  const slug = sanitizeSlug(storefront.slug || business.companyName || 'company');
 
   const shareableStoreUrl = `https://tradesetuu.com/store/${slug}`;
   const uniqueProfileQrPayload = `tradesetuu://profile/${slug}`;
@@ -179,6 +182,12 @@ export default function StorefrontPreview({
   const [aiSuggestedText, setAiSuggestedText] = useState('');
   const [aiTargetField, setAiTargetField] = useState('overview');
   const [showTwoPagePreview, setShowTwoPagePreview] = useState(false);
+
+  useEffect(() => {
+    if (!customOverview && business.description) {
+      setCustomOverview(business.description);
+    }
+  }, [business.description, customOverview]);
 
   const palette = useMemo(() => {
     const base = isDark
@@ -270,17 +279,19 @@ export default function StorefrontPreview({
   const handleRequestAiHelp = async (mode, field = 'overview') => {
     setAiTargetField(field);
     if (typeof onAskSetuAi === 'function') {
-      const result = await onAskSetuAi({
-        mode,
-        field,
-        companyName: business.companyName || '',
-        currentText: field === 'overview' ? customOverview : paymentTerms,
-        selectedItems: combinedItems.filter((it) => selectedItemIds[it.id]),
-      });
-      if (result) {
-        setAiSuggestedText(String(result));
-        return;
-      }
+      try {
+        const result = await onAskSetuAi({
+          mode,
+          field,
+          companyName: business.companyName || '',
+          currentText: field === 'overview' ? customOverview : paymentTerms,
+          selectedItems: combinedItems.filter((it) => selectedItemIds[it.id]),
+        });
+        if (result) {
+          setAiSuggestedText(String(result));
+          return;
+        }
+      } catch (_e) {}
     }
 
     const companyLabel = business.companyName || 'Our company';
