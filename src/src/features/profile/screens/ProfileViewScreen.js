@@ -1,9 +1,9 @@
 /**
  * Trade SETUU — Profile & Business View Screen
- * Single-Scroll Reference Design + Unified TradeSetuuHeader + StorefrontPreview & DocumentShowcase
+ * Single-Scroll Reference Design + Unified TradeSetuuHeader + StorefrontPreview, DocumentShowcase & ReviewsSection
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   SafeAreaView,
   View,
@@ -28,12 +28,16 @@ import {
 } from '../components/ProfileBadges';
 import StorefrontPreview from '../components/StorefrontPreview';
 import DocumentShowcase from '../components/DocumentShowcase';
+import ReviewsSection from '../components/ReviewsSection';
 
 const DEFAULT_COVER_IMAGE =
   'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1000&q=80';
 
 const DEFAULT_STORE_BANNER =
   'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=900&q=75';
+
+const TURMERIC_SPICE_IMG =
+  'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=75';
 
 const PRODUCT_CATEGORIES = [
   {
@@ -52,7 +56,7 @@ const PRODUCT_CATEGORIES = [
     id: 'cat_turmeric',
     en: 'Turmeric',
     hi: 'हल्दी',
-    img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=400&q=75',
+    img: TURMERIC_SPICE_IMG,
   },
   {
     id: 'cat_spices',
@@ -73,7 +77,7 @@ const FEATURED_PRODUCTS = [
     id: 'fp_turmeric',
     name: 'Turmeric (Whole & Powder)',
     sub: 'High Curcumin | Food Grade',
-    img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=75',
+    img: TURMERIC_SPICE_IMG,
   },
 ];
 
@@ -96,7 +100,6 @@ export default function ProfileViewScreen({
   documents: rawDocuments = [],
   reviews: rawReviews = [],
   isOwnProfile = true,
-  isBetaMode = true,
   isDark = true,
   themeColors = null,
   appLanguage = 'English',
@@ -118,6 +121,9 @@ export default function ProfileViewScreen({
   const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
   const isHi = appLanguage === 'हिन्दी';
 
+  const scrollRef = useRef(null);
+  const [reviewsSectionY, setReviewsSectionY] = useState(0);
+
   const [isVisitorPreview, setIsVisitorPreview] = useState(false);
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [likedProducts, setLikedProducts] = useState({});
@@ -127,11 +133,10 @@ export default function ProfileViewScreen({
 
   const [coverUri, setCoverUri] = useState(null);
   const [photoUri, setPhotoUri] = useState(null);
-  const [logoUri, setLogoUri] = useState(null);
   const [uploadedVaultDocs, setUploadedVaultDocs] = useState([]);
 
-  const canShowEditControls =
-    isOwnProfile !== false && !isVisitorPreview && !isSaved;
+  const isVisitorMode = isOwnProfile === false || isVisitorPreview;
+  const canShowEditControls = !isVisitorMode && !isSaved;
 
   const baseNormalized = useMemo(
     () => createNormalizedProfile(rawProfile),
@@ -148,10 +153,9 @@ export default function ProfileViewScreen({
       business: {
         ...(baseNormalized.business || {}),
         ...(coverUri ? { coverImageUrl: coverUri } : {}),
-        ...(logoUri ? { logoUrl: logoUri } : {}),
       },
     }),
-    [baseNormalized, photoUri, coverUri, logoUri]
+    [baseNormalized, photoUri, coverUri]
   );
 
   const palette = useMemo(() => {
@@ -263,6 +267,8 @@ export default function ProfileViewScreen({
     return Array.isArray(normalized.reviews) ? normalized.reviews : [];
   }, [rawReviews, normalized.reviews]);
 
+  const ratingSummary = normalized.ratingSummary || {};
+
   const triggerEdit = useCallback(() => {
     if (!canShowEditControls) return;
     if (typeof onEditProfile === 'function') {
@@ -340,9 +346,6 @@ export default function ProfileViewScreen({
           if (target === 'cover') {
             setCoverUri(uri);
             syncProfile({ business: { ...business, coverImageUrl: uri } });
-          } else if (target === 'logo') {
-            setLogoUri(uri);
-            syncProfile({ business: { ...business, logoUrl: uri } });
           } else {
             setPhotoUri(uri);
             syncProfile({ personal: { ...personal, photoUrl: uri } });
@@ -362,6 +365,12 @@ export default function ProfileViewScreen({
     setLikedProducts((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const scrollToReviews = useCallback(() => {
+    if (scrollRef.current && reviewsSectionY > 0) {
+      scrollRef.current.scrollTo({ y: Math.max(0, reviewsSectionY - 12), animated: true });
+    }
+  }, [reviewsSectionY]);
+
   const statConnections = normalized.activityStats?.connectionsCount ?? 124;
   const statProducts =
     productsList.length > 0
@@ -369,6 +378,12 @@ export default function ProfileViewScreen({
       : normalized.activityStats?.productsCount ?? 48;
   const statPosts = normalized.activityStats?.postsCount ?? 36;
   const statResponseRate = normalized.responsePerformance?.responseRate || '98%';
+  const statRatingVal =
+    typeof ratingSummary?.averageRating === 'number' && !Number.isNaN(ratingSummary.averageRating)
+      ? ratingSummary.averageRating.toFixed(1)
+      : reviewsList.length > 0
+      ? '5.0'
+      : '—';
 
   const aboutDescription =
     business.description ||
@@ -432,6 +447,7 @@ export default function ProfileViewScreen({
       )}
 
       <ScrollView
+        ref={scrollRef}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
@@ -480,7 +496,7 @@ export default function ProfileViewScreen({
           ) : null}
         </View>
 
-        {/* Overlapping Portrait + Separate Company Logo Card + 3 Status Badges */}
+        {/* Overlapping Portrait + 3 Status Badges */}
         <View style={styles.identityClusterRow}>
           <View style={styles.leftAvatars}>
             <View
@@ -523,61 +539,6 @@ export default function ProfileViewScreen({
                   ]}
                 >
                   <Text style={{ fontSize: fs(11), color: palette.text }}>📷</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-
-            <View
-              style={[
-                styles.companyLogoCard,
-                { backgroundColor: '#F8FAFC', borderColor: palette.border },
-              ]}
-            >
-              {business.logoUrl ? (
-                <Image
-                  source={{ uri: business.logoUrl }}
-                  style={styles.companyLogoImg}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ fontSize: fs(18) }}>🌐</Text>
-                  <Text
-                    style={{
-                      color: '#0F2942',
-                      fontSize: fs(11),
-                      fontWeight: '900',
-                      marginTop: 2,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {String(displayCompanyName || 'UA EXIM')
-                      .split(' ')
-                      .slice(0, 2)
-                      .join(' ')}
-                  </Text>
-                  <Text
-                    style={{
-                      color: '#475569',
-                      fontSize: fs(7.5),
-                      fontWeight: '700',
-                    }}
-                    numberOfLines={1}
-                  >
-                    OVERSEAS
-                  </Text>
-                </View>
-              )}
-
-              {canShowEditControls ? (
-                <TouchableOpacity
-                  onPress={() => pickMedia('logo')}
-                  style={[
-                    styles.logoEditDot,
-                    { backgroundColor: palette.card, borderColor: palette.border },
-                  ]}
-                >
-                  <Text style={{ fontSize: fs(9.5), color: palette.text }}>✎</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -664,7 +625,7 @@ export default function ProfileViewScreen({
           </Text>
         </View>
 
-        {/* 3 Profile Action Buttons */}
+        {/* Profile Action Buttons */}
         <View style={styles.actionsRow}>
           {canShowEditControls ? (
             <TouchableOpacity
@@ -678,18 +639,20 @@ export default function ProfileViewScreen({
             </TouchableOpacity>
           ) : null}
 
-          <TouchableOpacity
-            onPress={() => handleShare()}
-            activeOpacity={0.85}
-            style={[
-              styles.outlinedActionBtn,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '800' }} numberOfLines={1}>
-              {`⇄ ${isHi ? 'शेयर' : 'Share Profile'}`}
-            </Text>
-          </TouchableOpacity>
+          {!isVisitorMode ? (
+            <TouchableOpacity
+              onPress={() => handleShare()}
+              activeOpacity={0.85}
+              style={[
+                styles.outlinedActionBtn,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
+            >
+              <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '800' }} numberOfLines={1}>
+                {`⇄ ${isHi ? 'शेयर' : 'Share Profile'}`}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
 
           {isOwnProfile !== false ? (
             <TouchableOpacity
@@ -725,7 +688,7 @@ export default function ProfileViewScreen({
           ) : null}
         </View>
 
-        {/* 4 Business Statistics */}
+        {/* 5 Business Statistics (Connections, Products, Posts, Response Rate, Rating & Reviews) */}
         <View
           style={[
             styles.statsCard,
@@ -734,28 +697,38 @@ export default function ProfileViewScreen({
         >
           {[
             { icon: '👥', val: statConnections, label: isHi ? 'कनेक्शन' : 'Connections' },
-            { icon: '📦', val: statProducts, label: isHi ? 'प्रोडक्ट्स' : 'Products' },
+            { icon: '📦', val: statProducts, label: isHi ? 'प्रोडक्ट्स' : 'Products', onPress: () => setFullStoreOpen(true) },
             { icon: '▤', val: statPosts, label: isHi ? 'पोस्ट्स' : 'Posts' },
-            { icon: '⚡', val: statResponseRate, label: isHi ? 'रिस्पॉन्स रेट' : 'Response Rate' },
-          ].map((st, idx) => (
-            <View
+            { icon: '⚡', val: statResponseRate, label: isHi ? 'रिस्पॉन्स' : 'Response' },
+            {
+              icon: '★',
+              val: statRatingVal,
+              label: isHi ? 'रेटिंग' : 'Rating',
+              tone: palette.amber,
+              onPress: scrollToReviews,
+            },
+          ].map((st, idx, arr) => (
+            <TouchableOpacity
               key={st.label}
+              activeOpacity={st.onPress ? 0.78 : 1}
+              onPress={st.onPress}
+              disabled={!st.onPress}
               style={[
                 styles.statCol,
-                idx < 3 && { borderRightWidth: 1, borderRightColor: palette.divider },
+                idx < arr.length - 1 && { borderRightWidth: 1, borderRightColor: palette.divider },
               ]}
             >
-              <Text style={{ fontSize: fs(15), color: palette.subtext }}>{st.icon}</Text>
-              <Text style={{ color: palette.text, fontSize: fs(16.5), fontWeight: '900' }}>
+              <Text style={{ fontSize: fs(14), color: st.tone || palette.subtext }}>{st.icon}</Text>
+              <Text style={{ color: st.tone || palette.text, fontSize: fs(15.5), fontWeight: '900' }}>
                 {st.val}
               </Text>
               <Text
-                style={{ color: palette.subtext, fontSize: fs(10.5), fontWeight: '600' }}
+                style={{ color: palette.subtext, fontSize: fs(10), fontWeight: '600' }}
                 numberOfLines={1}
               >
                 {st.label}
               </Text>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -1038,35 +1011,37 @@ export default function ProfileViewScreen({
           </View>
 
           <View style={styles.storeCtaStack}>
-            <View style={styles.actionsRow}>
-              <TouchableOpacity
-                onPress={() => handleShare()}
-                style={[
-                  styles.outlinedActionBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Text style={{ color: palette.text, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
-                  {`⇄ ${isHi ? 'स्टोर शेयर करें' : 'Share Store'}`}
-                </Text>
-              </TouchableOpacity>
+            {!isVisitorMode ? (
+              <View style={styles.actionsRow}>
+                <TouchableOpacity
+                  onPress={() => handleShare()}
+                  style={[
+                    styles.outlinedActionBtn,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Text style={{ color: palette.text, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
+                    {`⇄ ${isHi ? 'स्टोर शेयर करें' : 'Share Store'}`}
+                  </Text>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={() =>
-                  onExportTwoPageProfilePdf
-                    ? onExportTwoPageProfilePdf(normalized)
-                    : handleShare(`${displayCompanyName} — Company Profile PDF: ${storeUrl}`)
-                }
-                style={[
-                  styles.outlinedActionBtn,
-                  { backgroundColor: palette.surface, borderColor: palette.amber },
-                ]}
-              >
-                <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
-                  {`📄 ${isHi ? 'प्रोफ़ाइल PDF' : 'Company Profile PDF'}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity
+                  onPress={() =>
+                    onExportTwoPageProfilePdf
+                      ? onExportTwoPageProfilePdf(normalized)
+                      : handleShare(`${displayCompanyName} — Company Profile PDF: ${storeUrl}`)
+                  }
+                  style={[
+                    styles.outlinedActionBtn,
+                    { backgroundColor: palette.surface, borderColor: palette.amber },
+                  ]}
+                >
+                  <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '800' }} numberOfLines={1}>
+                    {`📄 ${isHi ? 'प्रोफ़ाइल PDF' : 'Company Profile PDF'}`}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
 
             <TouchableOpacity
               onPress={() => setFullStoreOpen(true)}
@@ -1077,6 +1052,32 @@ export default function ProfileViewScreen({
               </Text>
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Trade Ratings & Reviews Section (Powered by ReviewsSection.js) */}
+        <View
+          onLayout={(e) => {
+            const y = e?.nativeEvent?.layout?.y;
+            if (typeof y === 'number') setReviewsSectionY(y);
+          }}
+        >
+          <ReviewsSection
+            ratingSummary={ratingSummary}
+            reviews={reviewsList}
+            isDark={isDark}
+            themeColors={{
+              card: palette.card,
+              surface: palette.surface,
+              border: palette.border,
+              text: palette.text,
+              subtext: palette.subtext,
+              accent: palette.teal,
+              starColor: palette.amber,
+              verifiedBg: palette.tealSoft,
+            }}
+            appLanguage={appLanguage}
+            fontScale={scale}
+          />
         </View>
 
         {/* Document Vault Summary Card (Opens DocumentShowcase Full View) */}
@@ -1157,21 +1158,6 @@ export default function ProfileViewScreen({
             action: () => setFullStoreOpen(true),
           },
           {
-            id: 'sec_reviews',
-            icon: '★',
-            enTitle: 'Reviews & Testimonials',
-            hiTitle: 'रिव्यूज़ और टेस्टिमोनियल्स',
-            enSub:
-              reviewsList.length > 0
-                ? `${reviewsList.length} verified buyer & partner reviews`
-                : 'Verified buyer feedback & trade ratings',
-            hiSub:
-              reviewsList.length > 0
-                ? `${reviewsList.length} वेरिफ़ाइड बायर और पार्टनर रिव्यूज़`
-                : 'वेरिफ़ाइड बायर फ़ीडबैक और ट्रेड रेटिंग्स',
-            action: () => setFullStoreOpen(true),
-          },
-          {
             id: 'sec_branches',
             icon: '🏭',
             enTitle: 'Branches / Warehouses',
@@ -1242,7 +1228,7 @@ export default function ProfileViewScreen({
             <StorefrontPreview
               profile={normalized}
               products={productsList}
-              isBetaMode={isBetaMode}
+              isVisitorView={isVisitorMode}
               isDark={isDark}
               themeColors={palette}
               appLanguage={appLanguage}
@@ -1271,7 +1257,7 @@ export default function ProfileViewScreen({
             <DocumentShowcase
               documents={documentsList}
               hasActivity={true}
-              isVisitorView={isOwnProfile === false || isVisitorPreview}
+              isVisitorView={isVisitorMode}
               onUploadDocument={() => pickMedia('document')}
               onShareSummary={() => handleShare()}
               isDark={isDark}
@@ -1334,7 +1320,6 @@ const styles = StyleSheet.create({
   leftAvatars: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
   },
   portraitRing: {
     width: 92,
@@ -1361,29 +1346,6 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  companyLogoCard: {
-    width: 72,
-    height: 72,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 5,
-    marginTop: 22,
-    position: 'relative',
-  },
-  companyLogoImg: { width: '100%', height: '100%', borderRadius: 10 },
-  logoEditDot: {
-    position: 'absolute',
-    right: -4,
-    bottom: -4,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1440,7 +1402,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingVertical: 11,
   },
-  statCol: { flex: 1, alignItems: 'center', gap: 2 },
+  statCol: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: 2 },
   sectionCard: {
     borderRadius: 15,
     borderWidth: 1,
