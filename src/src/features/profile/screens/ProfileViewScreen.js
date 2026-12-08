@@ -1,6 +1,6 @@
 /**
  * Trade SETUU — Profile & Business View Screen
- * Single-Scroll Reference Design + StorefrontPreview & DocumentShowcase Integration
+ * Single-Scroll Reference Design + Unified TradeSetuuHeader + StorefrontPreview & DocumentShowcase
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -17,6 +17,7 @@ import {
   Share,
   Alert,
 } from 'react-native';
+import TradeSetuuHeader from '../../../components/TradeSetuuHeader';
 import {
   PROFILE_IDENTITY_MODES,
   createNormalizedProfile,
@@ -108,8 +109,10 @@ export default function ProfileViewScreen({
   onShareStore,
   onExportCatalogPdf,
   onExportTwoPageProfilePdf,
-  onOpenSearch,
+  onOpenMenu,
+  onOpenChat,
   onOpenNotifications,
+  onOpenSettings,
 }) {
   const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
   const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
@@ -387,14 +390,15 @@ export default function ProfileViewScreen({
     return Math.min(85, score);
   }, [normalized.profileStrength, personal.fullName, business]);
 
-  const renderAppHeader = () => {
+  const renderUnifiedHeader = (customBack, customTitle) => {
     if (typeof onRenderHeader === 'function') {
       return onRenderHeader({
-        title: isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business',
-        onBack,
-        onOpenSearch,
-        onShare: () => handleShare(),
+        title: customTitle,
+        onBack: customBack,
+        onOpenMenu,
+        onOpenChat,
         onOpenNotifications,
+        onOpenSettings,
         isDark,
         palette,
         fontScale: scale,
@@ -402,44 +406,16 @@ export default function ProfileViewScreen({
     }
 
     return (
-      <View
-        style={[
-          styles.topBar,
-          { backgroundColor: palette.bg, borderBottomColor: palette.border },
-        ]}
-      >
-        <TouchableOpacity onPress={() => onBack?.()} style={styles.topIconBtn}>
-          <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
-        </TouchableOpacity>
-
-        <View
-          style={[
-            styles.tsLogoHex,
-            { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-          ]}
-        >
-          <Text style={{ color: palette.teal, fontSize: fs(11.5), fontWeight: '900' }}>TS</Text>
-        </View>
-
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: palette.text, fontSize: fs(15), fontWeight: '900' }} numberOfLines={1}>
-            Trade SETUU®
-          </Text>
-          <Text style={{ color: palette.subtext, fontSize: fs(10.5), fontWeight: '600' }} numberOfLines={1}>
-            {isHi ? 'ग्लोबल ट्रेड कनेक्ट' : 'Global Trade Connect'}
-          </Text>
-        </View>
-
-        <TouchableOpacity onPress={() => onOpenSearch?.()} style={styles.topIconBtn}>
-          <Text style={{ fontSize: fs(16.5), color: palette.text }}>🔍</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => handleShare()} style={styles.topIconBtn}>
-          <Text style={{ fontSize: fs(16.5), color: palette.text }}>⇄</Text>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => onOpenNotifications?.()} style={styles.topIconBtn}>
-          <Text style={{ fontSize: fs(16.5), color: palette.text }}>🔔</Text>
-        </TouchableOpacity>
-      </View>
+      <TradeSetuuHeader
+        onOpenMenu={onOpenMenu}
+        onBack={customBack}
+        title={customTitle}
+        onOpenChat={onOpenChat}
+        onOpenNotifications={onOpenNotifications}
+        onOpenSettings={onOpenSettings}
+        isDark={isDark}
+        fontScale={scale}
+      />
     );
   };
 
@@ -450,7 +426,10 @@ export default function ProfileViewScreen({
         backgroundColor={palette.bg}
       />
 
-      {renderAppHeader()}
+      {renderUnifiedHeader(
+        onBack,
+        isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business'
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -1247,26 +1226,17 @@ export default function ProfileViewScreen({
         ))}
       </ScrollView>
 
-      {/* Full-Screen Storefront View (Powered by StorefrontPreview.js) */}
+      {/* Full-Screen Storefront View (Unified Brand Header + StorefrontPreview.js) */}
       <Modal
         visible={fullStoreOpen}
         animationType="slide"
         onRequestClose={() => setFullStoreOpen(false)}
       >
         <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
-          <View style={[styles.topBar, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
-            <TouchableOpacity onPress={() => setFullStoreOpen(false)} style={styles.topIconBtn}>
-              <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
-            </TouchableOpacity>
-            <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '900', flex: 1 }} numberOfLines={1}>
-              {`${displayCompanyName} — ${isHi ? 'स्टोरफ़्रंट' : 'Storefront'}`}
-            </Text>
-            <TouchableOpacity onPress={() => handleShare()} style={styles.topIconBtn}>
-              <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '800' }}>
-                {isHi ? 'शेयर' : 'Share'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {renderUnifiedHeader(
+            () => setFullStoreOpen(false),
+            `${displayCompanyName} — ${isHi ? 'स्टोरफ़्रंट' : 'Storefront'}`
+          )}
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <StorefrontPreview
@@ -1285,26 +1255,17 @@ export default function ProfileViewScreen({
         </SafeAreaView>
       </Modal>
 
-      {/* Full-Screen Document Vault View (Powered by DocumentShowcase.js) */}
+      {/* Full-Screen Document Vault View (Unified Brand Header + DocumentShowcase.js) */}
       <Modal
         visible={fullVaultOpen}
         animationType="slide"
         onRequestClose={() => setFullVaultOpen(false)}
       >
         <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]}>
-          <View style={[styles.topBar, { backgroundColor: palette.bg, borderBottomColor: palette.border }]}>
-            <TouchableOpacity onPress={() => setFullVaultOpen(false)} style={styles.topIconBtn}>
-              <Text style={{ color: palette.text, fontSize: fs(20), fontWeight: '800' }}>←</Text>
-            </TouchableOpacity>
-            <Text style={{ color: palette.text, fontSize: fs(16), fontWeight: '900', flex: 1 }}>
-              {isHi ? 'डॉक्यूमेंट वॉल्ट' : 'Document Vault'}
-            </Text>
-            <TouchableOpacity onPress={() => pickMedia('document')} style={styles.topIconBtn}>
-              <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '800' }}>
-                {`+ ${isHi ? 'अपलोड' : 'Upload'}`}
-              </Text>
-            </TouchableOpacity>
-          </View>
+          {renderUnifiedHeader(
+            () => setFullVaultOpen(false),
+            isHi ? 'डॉक्यूमेंट वॉल्ट' : 'Document Vault'
+          )}
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <DocumentShowcase
@@ -1327,23 +1288,6 @@ export default function ProfileViewScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    gap: 8,
-  },
-  topIconBtn: { padding: 4 },
-  tsLogoHex: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   scrollContent: {
     padding: 14,
     gap: 13,
