@@ -1794,7 +1794,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Edit Profile Screen is intentionally kept locked while ProfileViewScreen is verified */}
       {!profileEditLocked ? null : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
