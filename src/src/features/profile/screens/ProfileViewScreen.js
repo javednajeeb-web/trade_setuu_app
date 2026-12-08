@@ -1,9 +1,9 @@
 /**
  * Trade SETUU — Profile & Business View Screen
- * Single-Scroll Reference Design + Storefront & Document Vault Full Views
+ * Single-Scroll Reference Design + StorefrontPreview & DocumentShowcase Integration
  */
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   SafeAreaView,
   View,
@@ -66,14 +66,12 @@ const FEATURED_PRODUCTS = [
     id: 'fp_rice',
     name: 'Basmati Rice 1121',
     sub: 'Premium Grade | Export Quality',
-    spec: 'Moisture <12.5% · Broken <1% · Sortex Clean',
     img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=75',
   },
   {
     id: 'fp_turmeric',
     name: 'Turmeric (Whole & Powder)',
     sub: 'High Curcumin | Food Grade',
-    spec: 'Curcumin 3.5%–5.2% · Moisture <10%',
     img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=75',
   },
 ];
@@ -89,8 +87,6 @@ const VAULT_CATEGORIES = [
   { id: 'v_iec', code: 'IEC', title: 'Importer Exporter Code (DGFT)', status: 'Verified', tone: '#10B981' },
   { id: 'v_gst', code: 'GST', title: 'GST Registration Certificate', status: 'Verified', tone: '#10B981' },
   { id: 'v_msme', code: 'MSME', title: 'Udyam / MSME Registration', status: 'Uploaded', tone: '#38BDF8' },
-  { id: 'v_apeda', code: 'APEDA', title: 'APEDA / RCMC Trade License', status: 'Pending Verification', tone: '#F59E0B' },
-  { id: 'v_prof', code: 'PDF', title: 'Company Profile & Capability Deck', status: 'Uploaded', tone: '#38BDF8' },
 ];
 
 export default function ProfileViewScreen({
@@ -120,7 +116,6 @@ export default function ProfileViewScreen({
   const isHi = appLanguage === 'हिन्दी';
 
   const [isVisitorPreview, setIsVisitorPreview] = useState(false);
-  const [editPenVisible, setEditPenVisible] = useState(!isSaved);
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [likedProducts, setLikedProducts] = useState({});
 
@@ -132,12 +127,8 @@ export default function ProfileViewScreen({
   const [logoUri, setLogoUri] = useState(null);
   const [uploadedVaultDocs, setUploadedVaultDocs] = useState([]);
 
-  useEffect(() => {
-    if (isSaved) setEditPenVisible(false);
-  }, [isSaved]);
-
   const canShowEditControls =
-    isOwnProfile !== false && !isVisitorPreview && editPenVisible;
+    isOwnProfile !== false && !isVisitorPreview && !isSaved;
 
   const baseNormalized = useMemo(
     () => createNormalizedProfile(rawProfile),
@@ -517,7 +508,7 @@ export default function ProfileViewScreen({
               style={[
                 styles.portraitRing,
                 {
-                  borderColor: hasGoldRing || true ? palette.amber : palette.teal,
+                  borderColor: hasGoldRing ? palette.amber : palette.teal,
                   backgroundColor: palette.card,
                 },
               ]}
@@ -942,7 +933,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* Storefront Preview Card (Single Scroll) */}
+        {/* Storefront Summary Card (Opens StorefrontPreview Full View) */}
         <View
           style={[
             styles.sectionCard,
@@ -1008,17 +999,6 @@ export default function ProfileViewScreen({
             ))}
           </View>
 
-          <View style={[styles.rowBetween, { marginTop: 4 }]}>
-            <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
-              {`▤ ${isHi ? 'प्रोडक्ट कैटेगरीज़' : 'Product Categories'}`}
-            </Text>
-            <TouchableOpacity onPress={() => setFullStoreOpen(true)}>
-              <Text style={{ color: palette.cyan, fontSize: fs(12), fontWeight: '700' }}>
-                {isHi ? 'सभी देखें →' : 'View All →'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
           <View style={styles.catGrid}>
             {PRODUCT_CATEGORIES.map((cat) => (
               <TouchableOpacity
@@ -1038,17 +1018,6 @@ export default function ProfileViewScreen({
                 </Text>
               </TouchableOpacity>
             ))}
-          </View>
-
-          <View style={[styles.rowBetween, { marginTop: 4 }]}>
-            <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
-              {`🔖 ${isHi ? 'फ़ीचर्ड प्रोडक्ट्स' : 'Featured Products'}`}
-            </Text>
-            <TouchableOpacity onPress={() => setFullStoreOpen(true)}>
-              <Text style={{ color: palette.cyan, fontSize: fs(12), fontWeight: '700' }}>
-                {isHi ? 'सभी देखें →' : 'View All →'}
-              </Text>
-            </TouchableOpacity>
           </View>
 
           <View style={styles.featuredRow}>
@@ -1087,49 +1056,6 @@ export default function ProfileViewScreen({
                 </TouchableOpacity>
               );
             })}
-          </View>
-
-          <View
-            style={[
-              styles.storeDetailsBox,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            {[
-              { k: isHi ? 'स्टोर URL' : 'Store URL', v: storeUrl.replace(/^https?:\/\//, ''), link: true },
-              {
-                k: isHi ? 'एक्सपोर्ट मार्केट्स' : 'Export Markets',
-                v: business.exportMarkets || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
-              },
-              {
-                k: isHi ? 'सप्लाई क्षमता' : 'Supply Capacity',
-                v: business.supplyCapacity || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
-              },
-              {
-                k: 'MOQ',
-                v: business.moqSummary || (isHi ? 'विवरण जोड़ें' : 'Add Details'),
-              },
-            ].map((row, idx, arr) => (
-              <View
-                key={row.k}
-                style={[
-                  styles.storeDetailLine,
-                  idx < arr.length - 1 && { borderBottomWidth: 1, borderBottomColor: palette.divider },
-                ]}
-              >
-                <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>{row.k}</Text>
-                <Text
-                  style={{
-                    color: row.link ? palette.cyan : palette.text,
-                    fontSize: fs(11.5),
-                    fontWeight: '700',
-                  }}
-                  numberOfLines={1}
-                >
-                  {row.v}
-                </Text>
-              </View>
-            ))}
           </View>
 
           <View style={styles.storeCtaStack}>
@@ -1174,7 +1100,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* Document Vault Card */}
+        {/* Document Vault Summary Card (Opens DocumentShowcase Full View) */}
         <TouchableOpacity
           onPress={() => setFullVaultOpen(true)}
           activeOpacity={0.9}
@@ -1200,7 +1126,7 @@ export default function ProfileViewScreen({
           </View>
 
           <View style={{ gap: 8, marginTop: 4 }}>
-            {VAULT_CATEGORIES.slice(0, 3).map((doc, idx) => (
+            {VAULT_CATEGORIES.map((doc, idx) => (
               <View
                 key={doc.id}
                 style={[
@@ -1208,7 +1134,7 @@ export default function ProfileViewScreen({
                   {
                     backgroundColor: palette.surface,
                     borderColor: palette.border,
-                    opacity: idx === 2 ? 0.65 : 1,
+                    opacity: idx === 2 ? 0.7 : 1,
                   },
                 ]}
               >
@@ -1260,7 +1186,10 @@ export default function ProfileViewScreen({
               reviewsList.length > 0
                 ? `${reviewsList.length} verified buyer & partner reviews`
                 : 'Verified buyer feedback & trade ratings',
-            hiSub: 'वेरिफ़ाइड बायर फ़ीडबैक और ट्रेड रेटिंग्स',
+            hiSub:
+              reviewsList.length > 0
+                ? `${reviewsList.length} वेरिफ़ाइड बायर और पार्टनर रिव्यूज़`
+                : 'वेरिफ़ाइड बायर फ़ीडबैक और ट्रेड रेटिंग्स',
             action: () => setFullStoreOpen(true),
           },
           {
@@ -1318,7 +1247,7 @@ export default function ProfileViewScreen({
         ))}
       </ScrollView>
 
-      {/* Full-Screen Storefront View */}
+      {/* Full-Screen Storefront View (Powered by StorefrontPreview.js) */}
       <Modal
         visible={fullStoreOpen}
         animationType="slide"
@@ -1340,52 +1269,6 @@ export default function ProfileViewScreen({
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            <View style={[styles.storeBannerCard, { borderColor: palette.border, height: 155 }]}>
-              <Image source={{ uri: DEFAULT_STORE_BANNER }} style={styles.storeBannerImg} resizeMode="cover" />
-              <View style={styles.storeBannerOverlay}>
-                <Text style={{ color: '#FFFFFF', fontSize: fs(16), fontWeight: '900' }}>
-                  {displayCompanyName}
-                </Text>
-                <Text style={{ color: palette.amber, fontSize: fs(12), fontWeight: '700' }}>
-                  {locationDisplay}
-                </Text>
-              </View>
-            </View>
-
-            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-              <Text style={{ color: palette.amber, fontSize: fs(14.5), fontWeight: '800' }}>
-                {isHi ? 'कंपनी विवरण' : 'Business Description'}
-              </Text>
-              <Text style={{ color: palette.subtext, fontSize: fs(12.5), lineHeight: Math.round(fs(12.5) * 1.48) }}>
-                {aboutDescription}
-              </Text>
-            </View>
-
-            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-              <Text style={{ color: palette.text, fontSize: fs(14.5), fontWeight: '800' }}>
-                {isHi ? 'फ़ीचर्ड प्रोडक्ट्स व स्पेसिफ़िकेशन्स' : 'Featured Products & Specifications'}
-              </Text>
-              {FEATURED_PRODUCTS.map((fp) => (
-                <View
-                  key={fp.id}
-                  style={[styles.fullProdRow, { backgroundColor: palette.surface, borderColor: palette.border }]}
-                >
-                  <Image source={{ uri: fp.img }} style={styles.fullProdImg} resizeMode="cover" />
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <Text style={{ color: palette.text, fontSize: fs(13.5), fontWeight: '800' }}>
-                      {fp.name}
-                    </Text>
-                    <Text style={{ color: palette.amber, fontSize: fs(11.5), fontWeight: '700' }}>
-                      {fp.sub}
-                    </Text>
-                    <Text style={{ color: palette.subtext, fontSize: fs(11) }}>
-                      {fp.spec}
-                    </Text>
-                  </View>
-                </View>
-              ))}
-            </View>
-
             <StorefrontPreview
               profile={normalized}
               products={productsList}
@@ -1398,30 +1281,11 @@ export default function ProfileViewScreen({
               onExportCatalogPdf={onExportCatalogPdf}
               onExportTwoPageProfilePdf={onExportTwoPageProfilePdf}
             />
-
-            <View style={styles.actionsRow}>
-              <TouchableOpacity
-                onPress={() => handleShare(`${isHi ? 'इन्क्वायरी' : 'Enquiry'} — ${displayCompanyName}: ${storeUrl}`)}
-                style={[styles.primaryTealBtn, { backgroundColor: palette.cyan }]}
-              >
-                <Text style={{ color: '#041018', fontSize: fs(13), fontWeight: '900' }}>
-                  {`✉ ${isHi ? 'इन्क्वायरी भेजें' : 'Send Enquiry'}`}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => handleShare()}
-                style={[styles.outlinedActionBtn, { backgroundColor: palette.card, borderColor: palette.amber }]}
-              >
-                <Text style={{ color: palette.amber, fontSize: fs(13), fontWeight: '900' }}>
-                  {`⇄ ${isHi ? 'स्टोर शेयर करें' : 'Share Store'}`}
-                </Text>
-              </TouchableOpacity>
-            </View>
           </ScrollView>
         </SafeAreaView>
       </Modal>
 
-      {/* Full-Screen Document Vault View */}
+      {/* Full-Screen Document Vault View (Powered by DocumentShowcase.js) */}
       <Modal
         visible={fullVaultOpen}
         animationType="slide"
@@ -1443,35 +1307,6 @@ export default function ProfileViewScreen({
           </View>
 
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-            <View style={[styles.sectionCard, { backgroundColor: palette.card, borderColor: palette.border }]}>
-              <Text style={{ color: palette.amber, fontSize: fs(14.5), fontWeight: '800' }}>
-                {isHi ? 'अनुपालन और ट्रेड दस्तावेज़' : 'Compliance & Trade Documents'}
-              </Text>
-              <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>
-                {isHi
-                  ? 'प्राइवेट दस्तावेज़ डिफ़ॉल्ट रूप से सार्वजनिक नहीं होते।'
-                  : 'Private documents are protected and not publicly accessible by default.'}
-              </Text>
-              {VAULT_CATEGORIES.map((doc) => (
-                <View
-                  key={doc.id}
-                  style={[styles.vaultPeekRow, { backgroundColor: palette.surface, borderColor: palette.border }]}
-                >
-                  <View style={[styles.docCodeBadge, { backgroundColor: palette.card, borderColor: palette.border }]}>
-                    <Text style={{ color: palette.amber, fontSize: fs(10), fontWeight: '900' }}>
-                      {doc.code}
-                    </Text>
-                  </View>
-                  <Text style={{ color: palette.text, fontSize: fs(12.5), fontWeight: '700', flex: 1 }}>
-                    {doc.title}
-                  </Text>
-                  <Text style={{ color: doc.tone, fontSize: fs(11), fontWeight: '800' }}>
-                    {doc.status}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
             <DocumentShowcase
               documents={documentsList}
               hasActivity={true}
@@ -1783,19 +1618,6 @@ const styles = StyleSheet.create({
     top: 6,
     padding: 2,
   },
-  storeDetailsBox: {
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 11,
-    paddingVertical: 4,
-  },
-  storeDetailLine: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    gap: 8,
-  },
   storeCtaStack: {
     gap: 8,
     marginTop: 2,
@@ -1829,18 +1651,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  fullProdRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    padding: 9,
-    borderRadius: 11,
-    borderWidth: 1,
-  },
-  fullProdImg: {
-    width: 68,
-    height: 68,
-    borderRadius: 9,
   },
 });
