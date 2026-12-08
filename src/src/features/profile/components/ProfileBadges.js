@@ -62,7 +62,8 @@ export function deriveBadgeStates({
   const isFastResponder =
     typeof isFastResponderProp === 'boolean'
       ? isFastResponderProp
-      : responsePerformance?.badgeStatus === 'eligible' ||
+      : Boolean(responsePerformance?.highResponse) ||
+        responsePerformance?.badgeStatus === 'eligible' ||
         responsePerformance?.badgeStatus === 'active';
 
   return {
