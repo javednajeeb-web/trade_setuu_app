@@ -1,6 +1,6 @@
 /**
- * Trade SETUU — Profile & Business View Screen (Phase 1: Exact Reference Single-Scroll)
- * File: src/src/features/profile/screens/ProfileViewScreen.js
+ * Trade SETUU — Profile & Business View Screen
+ * Single-Scroll Reference Design + Storefront & Document Vault Full Views
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -124,11 +124,9 @@ export default function ProfileViewScreen({
   const [aboutExpanded, setAboutExpanded] = useState(false);
   const [likedProducts, setLikedProducts] = useState({});
 
-  // Full-screen modals for Storefront & Document Vault (Single-Scroll Drill-Down)
   const [fullStoreOpen, setFullStoreOpen] = useState(false);
   const [fullVaultOpen, setFullVaultOpen] = useState(false);
 
-  // Media overrides from pickers
   const [coverUri, setCoverUri] = useState(null);
   const [photoUri, setPhotoUri] = useState(null);
   const [logoUri, setLogoUri] = useState(null);
@@ -162,7 +160,6 @@ export default function ProfileViewScreen({
     [baseNormalized, photoUri, coverUri, logoUri]
   );
 
-  // Existing Trade SETUU Deep Charcoal / Midnight Navy + Teal + Soft Amber Tokens
   const palette = useMemo(() => {
     const base = isDark
       ? {
@@ -371,7 +368,6 @@ export default function ProfileViewScreen({
     setLikedProducts((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  // Backend-driven stats (with safe fallback)
   const statConnections = normalized.activityStats?.connectionsCount ?? 124;
   const statProducts =
     productsList.length > 0
@@ -469,14 +465,13 @@ export default function ProfileViewScreen({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-        {/* Screen Title */}
         <View style={styles.titleRow}>
           <Text style={{ color: palette.text, fontSize: fs(19.5), fontWeight: '900' }}>
             {isHi ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business'}
           </Text>
         </View>
 
-        {/* 2. Profile Header — Cover Banner */}
+        {/* Cover Banner */}
         <View
           style={[
             styles.coverContainer,
@@ -515,10 +510,9 @@ export default function ProfileViewScreen({
           ) : null}
         </View>
 
-        {/* Overlapping Circular Portrait + Separate Square Company Logo Card + 3 Status Badges */}
+        {/* Overlapping Portrait + Separate Company Logo Card + 3 Status Badges */}
         <View style={styles.identityClusterRow}>
           <View style={styles.leftAvatars}>
-            {/* Personal Circular Photo with Ring & Camera */}
             <View
               style={[
                 styles.portraitRing,
@@ -563,7 +557,6 @@ export default function ProfileViewScreen({
               ) : null}
             </View>
 
-            {/* Separate Company Logo Square/Rounded Card */}
             <View
               style={[
                 styles.companyLogoCard,
@@ -620,7 +613,6 @@ export default function ProfileViewScreen({
             </View>
           </View>
 
-          {/* Right-Aligned Status Badges */}
           <View style={styles.rightBadgesCol}>
             <View
               style={[
@@ -669,7 +661,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* Name, Designation, Company Name (Soft Amber), Business Category & Location */}
+        {/* Identity Meta */}
         <View style={styles.identityMeta}>
           <View style={styles.nameInline}>
             <Text style={{ color: palette.text, fontSize: fs(21), fontWeight: '900' }} numberOfLines={1}>
@@ -702,7 +694,7 @@ export default function ProfileViewScreen({
           </Text>
         </View>
 
-        {/* 3. Three Horizontal Profile Action Buttons */}
+        {/* 3 Profile Action Buttons */}
         <View style={styles.actionsRow}>
           {canShowEditControls ? (
             <TouchableOpacity
@@ -763,7 +755,7 @@ export default function ProfileViewScreen({
           ) : null}
         </View>
 
-        {/* 4. Business Statistics (4 Equal Columns) */}
+        {/* 4 Business Statistics */}
         <View
           style={[
             styles.statsCard,
@@ -797,7 +789,7 @@ export default function ProfileViewScreen({
           ))}
         </View>
 
-        {/* 5. About the Company Card */}
+        {/* About the Company Card */}
         <View
           style={[
             styles.sectionCard,
@@ -841,7 +833,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* 6. Business at a Glance + Circular Profile Strength Indicator */}
+        {/* Business at a Glance + Profile Strength Ring */}
         <View
           style={[
             styles.sectionCard,
@@ -950,7 +942,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* 7. Storefront Preview Card (Visually Rich Single-Scroll Card) */}
+        {/* Storefront Preview Card (Single Scroll) */}
         <View
           style={[
             styles.sectionCard,
@@ -973,7 +965,6 @@ export default function ProfileViewScreen({
             </TouchableOpacity>
           </View>
 
-          {/* Storefront Cover Banner */}
           <TouchableOpacity
             onPress={() => setFullStoreOpen(true)}
             activeOpacity={0.9}
@@ -997,7 +988,6 @@ export default function ProfileViewScreen({
             </View>
           </TouchableOpacity>
 
-          {/* Trust Pills */}
           <View style={styles.trustGrid}>
             {TRUST_PILLS.map((tp) => (
               <View
@@ -1018,7 +1008,6 @@ export default function ProfileViewScreen({
             ))}
           </View>
 
-          {/* Product Categories Preview */}
           <View style={[styles.rowBetween, { marginTop: 4 }]}>
             <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
               {`▤ ${isHi ? 'प्रोडक्ट कैटेगरीज़' : 'Product Categories'}`}
@@ -1051,7 +1040,6 @@ export default function ProfileViewScreen({
             ))}
           </View>
 
-          {/* Featured Products Preview */}
           <View style={[styles.rowBetween, { marginTop: 4 }]}>
             <Text style={{ color: palette.text, fontSize: fs(14), fontWeight: '800' }}>
               {`🔖 ${isHi ? 'फ़ीचर्ड प्रोडक्ट्स' : 'Featured Products'}`}
@@ -1101,7 +1089,6 @@ export default function ProfileViewScreen({
             })}
           </View>
 
-          {/* Store Details Preview */}
           <View
             style={[
               styles.storeDetailsBox,
@@ -1145,7 +1132,6 @@ export default function ProfileViewScreen({
             ))}
           </View>
 
-          {/* Storefront Bottom Actions: Share Store, Create Company Profile PDF, View Full Storefront */}
           <View style={styles.storeCtaStack}>
             <View style={styles.actionsRow}>
               <TouchableOpacity
@@ -1188,7 +1174,7 @@ export default function ProfileViewScreen({
           </View>
         </View>
 
-        {/* 9. Document Vault Card (Tap to open Full-Screen Document Vault) */}
+        {/* Document Vault Card */}
         <TouchableOpacity
           onPress={() => setFullVaultOpen(true)}
           activeOpacity={0.9}
@@ -1245,7 +1231,7 @@ export default function ProfileViewScreen({
           </View>
         </TouchableOpacity>
 
-        {/* 10. Additional Profile Sections in Same Vertical Scroll */}
+        {/* Additional Profile Sections */}
         {[
           {
             id: 'sec_products',
@@ -1332,7 +1318,7 @@ export default function ProfileViewScreen({
         ))}
       </ScrollView>
 
-      {/* 8. Dedicated Full-Screen Storefront Page */}
+      {/* Full-Screen Storefront View */}
       <Modal
         visible={fullStoreOpen}
         animationType="slide"
@@ -1435,7 +1421,7 @@ export default function ProfileViewScreen({
         </SafeAreaView>
       </Modal>
 
-      {/* 9. Dedicated Full-Screen Document Vault Page */}
+      {/* Full-Screen Document Vault View */}
       <Modal
         visible={fullVaultOpen}
         animationType="slide"
