@@ -83,6 +83,43 @@ try {
   }
 }
 
+let BusinessDashboardScreen = null;
+try {
+  const m = require('./src/features/businessDashboard/screens/BusinessDashboardScreen');
+  BusinessDashboardScreen = m?.default || m || null;
+} catch (e1) {
+  try {
+    const mAlt = require('./src/src/features/businessDashboard/screens/BusinessDashboardScreen');
+    BusinessDashboardScreen = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e2);
+  }
+}
+
+let DashboardServiceModule = null;
+try {
+  DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
+} catch (e1) {
+  try {
+    DashboardServiceModule = require('./src/src/features/businessDashboard/services/businessDashboardService');
+  } catch (e2) {
+    logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e2);
+  }
+}
+
+let DocForgeMakerScreen = null;
+try {
+  const m = require('./src/screens/DocForgeMakerScreen');
+  DocForgeMakerScreen = m?.default || m || null;
+} catch (e1) {
+  try {
+    const mAlt = require('./src/features/docforge/screens/DocForgeMakerScreen');
+    DocForgeMakerScreen = mAlt?.default || mAlt || null;
+  } catch (e2) {
+    logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not yet linked', e2);
+  }
+}
+
 let SetuAiCopilotScreen = null;
 try {
   const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
@@ -785,6 +822,8 @@ function TradeSetuuMainApp() {
   const [tabHistory, setTabHistory] = useState(['feed']);
   const [searchQuery, setSearchQuery] = useState('');
 
+  const [showBusinessDashboard, setShowBusinessDashboard] = useState(false);
+  const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
 
@@ -904,29 +943,92 @@ function TradeSetuuMainApp() {
     [profileRecord, userName, userRole, userCompany, isPaid]
   );
 
+  const dashboardSummary = useMemo(() => {
+    if (typeof DashboardServiceModule?.buildDashboardSummary === 'function') {
+      return DashboardServiceModule.buildDashboardSummary(
+        {
+          profile: syncedProfile,
+          financial: {
+            currency: 'INR',
+            walletEscrow: vaultBalance,
+          },
+        },
+        { appLanguage }
+      );
+    }
+    return {
+      kpis: {
+        enquiries: null,
+        activeDeals: null,
+        confirmedOrders: null,
+        activeShipments: null,
+      },
+      actionItems: [],
+      pipeline: { leads: 0, negotiation: 0, confirmed: 0, completed: 0, totalDeals: 0 },
+      performanceSeries: [],
+      documents: { quotations: 0, pi: 0, po: 0, others: 0, recent: [] },
+      logistics: { ready: 0, inTransit: 0, arrivingSoon: 0, delayed: 0 },
+      financial: { currency: 'INR', receivables: null, payables: null, walletEscrow: vaultBalance },
+      commodities: [],
+      recentActivities: [],
+    };
+  }, [syncedProfile, vaultBalance, appLanguage]);
+
   const openProfileView = useCallback(() => {
+    setShowBusinessDashboard(false);
     setShowNotificationsScreen(false);
     setDrawerOpen(false);
     setProfileScreenOpen(true);
   }, []);
 
+  const openBusinessDashboardView = useCallback(() => {
+    setProfileScreenOpen(false);
+    setShowNotificationsScreen(false);
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowBusinessDashboard(true);
+  }, []);
+
   const openNotificationsView = useCallback(() => {
+    setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
     setDrawerOpen(false);
     setShowNotificationsScreen(true);
   }, []);
 
   const openSetuDeskView = useCallback(() => {
+    setShowBusinessDashboard(false);
     setDrawerOpen(false);
     if (ConnectHomeScreen) setShowConnectScreen(true);
     else setModal('chat');
   }, []);
 
   const openSettingsView = useCallback(() => {
+    setShowBusinessDashboard(false);
     setDrawerOpen(false);
     setShowCreatePostScreen(false);
     setShowSettingsScreen(true);
   }, []);
+
+  const handleDashboardNavigate = useCallback(
+    (moduleKey) => {
+      setShowBusinessDashboard(false);
+      if (moduleKey === 'docforge' && DocForgeMakerScreen) {
+        setShowDocForgeScreen(true);
+      } else if (moduleKey === 'logistics') {
+        switchTab('logistics');
+      } else if (moduleKey === 'setu_desk' && ConnectHomeScreen) {
+        setShowConnectScreen(true);
+      } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
+        setProfileScreenOpen(true);
+      } else if (moduleKey === 'wallet') {
+        setModal('sub');
+      }
+    },
+    []
+  );
 
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
@@ -977,7 +1079,21 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (profileScreenOpen) {
+    if (showBusinessDashboard) {
+      baseCtx = {
+        entityKey: 'module:business_dashboard',
+        screenName: 'BusinessDashboard',
+        title: 'Business Dashboard',
+        summary: `Control centre summary for ${userName} (${userCompany})`,
+      };
+    } else if (showDocForgeScreen) {
+      baseCtx = {
+        entityKey: 'module:docforge',
+        screenName: 'DocForge',
+        title: 'DocForge',
+        summary: 'Trade documentation & Quotation to PI workflow',
+      };
+    } else if (profileScreenOpen) {
       baseCtx = {
         entityKey: 'module:profile_view',
         screenName: 'ProfileView',
@@ -1048,6 +1164,8 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showBusinessDashboard,
+    showDocForgeScreen,
     profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
@@ -1130,6 +1248,14 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showBusinessDashboard) {
+        setShowBusinessDashboard(false);
+        return true;
+      }
+      if (showDocForgeScreen) {
+        setShowDocForgeScreen(false);
+        return true;
+      }
       if (profileScreenOpen) {
         setProfileScreenOpen(false);
         return true;
@@ -1183,6 +1309,8 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showBusinessDashboard,
+    showDocForgeScreen,
     profileScreenOpen,
     showConnectScreen,
     showNotificationsScreen,
@@ -1442,6 +1570,8 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showBusinessDashboard ||
+    showDocForgeScreen ||
     showConnectScreen ||
     showNotificationsScreen ||
     showCreatePostScreen ||
@@ -1598,6 +1728,70 @@ function TradeSetuuMainApp() {
           )}
         </>
       )}
+
+      {/* Business Dashboard Screen (Opened from SideDrawer) */}
+      <Modal
+        visible={showBusinessDashboard}
+        animationType="slide"
+        onRequestClose={() => setShowBusinessDashboard(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowBusinessDashboard(false),
+            title: appLanguage === 'हिन्दी' ? 'बिज़नेस डैशबोर्ड' : 'Business Dashboard',
+          })}
+          {BusinessDashboardScreen ? (
+            <ModuleErrorBoundary
+              label="Business Dashboard"
+              onError={(err) =>
+                logDiagnostic('error', 'BusinessDashboardScreen', 'Dashboard failure', err)
+              }
+            >
+              <BusinessDashboardScreen
+                profile={syncedProfile}
+                summaryData={dashboardSummary}
+                isDark={isDark}
+                themeColors={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+                onNavigateModule={handleDashboardNavigate}
+              />
+            </ModuleErrorBoundary>
+          ) : (
+            <SafeAreaView style={errStyles.root}>
+              <View style={errStyles.card}>
+                <Text style={errStyles.title}>Business Dashboard</Text>
+                <Text style={errStyles.msg}>BusinessDashboardScreen module is not available.</Text>
+                <TouchableOpacity
+                  style={errStyles.btn}
+                  onPress={() => setShowBusinessDashboard(false)}
+                >
+                  <Text style={errStyles.btnTxt}>{uiStrings.closeModal}</Text>
+                </TouchableOpacity>
+              </View>
+            </SafeAreaView>
+          )}
+        </View>
+      </Modal>
+
+      {/* DocForge Screen */}
+      {DocForgeMakerScreen ? (
+        <Modal
+          visible={showDocForgeScreen}
+          animationType="slide"
+          onRequestClose={() => setShowDocForgeScreen(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: T.bg }}>
+            {renderBrandHeader({
+              onBack: () => setShowDocForgeScreen(false),
+              title: 'DocForge',
+            })}
+            <ModuleErrorBoundary label="DocForge">
+              <DocForgeMakerScreen onBack={() => setShowDocForgeScreen(false)} />
+            </ModuleErrorBoundary>
+          </View>
+        </Modal>
+      ) : null}
 
       {/* Notifications Screen — Unified Brand Header + Notifications */}
       <Modal
@@ -2141,6 +2335,7 @@ function TradeSetuuMainApp() {
               planName: planLabel,
             }}
             onOpenProfile={openProfileView}
+            onOpenBusinessDashboard={openBusinessDashboardView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2150,6 +2345,8 @@ function TradeSetuuMainApp() {
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
                 openProfileView();
+              } else if (itemId === 'business_dashboard') {
+                openBusinessDashboardView();
               } else if (itemId === 'notifications') {
                 openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
@@ -2161,9 +2358,6 @@ function TradeSetuuMainApp() {
               } else if (itemId === 'subscription_plans') {
                 setDrawerOpen(false);
                 setModal('sub');
-              } else if (itemId === 'business_dashboard') {
-                setDrawerOpen(false);
-                setModal('dashboard');
               } else {
                 Alert.alert(
                   item?.title || itemId,
