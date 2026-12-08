@@ -26,6 +26,8 @@ import MarketPulseScreen from './src/screens/MarketPulseScreen';
 import CreatePostScreen from './src/screens/CreatePostScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import ConnectHomeScreen from './src/src/features/connect/screens/ConnectHomeScreen';
+import ProfileViewScreen from './src/src/features/profile/screens/ProfileViewScreen';
+import NotificationsScreen from './src/src/features/notifications/screens/NotificationsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -77,27 +79,6 @@ try {
     SideDrawer = mAlt?.default || mAlt || null;
   } catch (e2) {
     logDiagnostic('error', 'SideDrawer', 'Failed to load SideDrawer', e2);
-  }
-}
-
-let ProfileViewScreen = null;
-try {
-  const mView = require('./src/src/features/profile/screens/ProfileViewScreen');
-  ProfileViewScreen = mView?.default || mView || null;
-} catch (e) {
-  logDiagnostic('error', 'ProfileViewScreen', 'Failed to load ProfileViewScreen', e);
-}
-
-let NotificationsScreen = null;
-try {
-  const m = require('./src/src/features/notifications/screens/NotificationsScreen');
-  NotificationsScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/features/notifications/screens/NotificationsScreen');
-    NotificationsScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('error', 'NotificationsScreen', 'Failed to load NotificationsScreen', e2);
   }
 }
 
@@ -783,7 +764,6 @@ function TradeSetuuMainApp() {
   const [loginMobile, setLoginMobile] = useState('+91 98261 00000');
 
   const [profileScreenOpen, setProfileScreenOpen] = useState(false);
-  const [profileEditLocked, setProfileEditLocked] = useState(true);
   const [profileSaved, setProfileSaved] = useState(false);
   const [profileRecord, setProfileRecord] = useState(() => ({
     personal: {
@@ -836,8 +816,7 @@ function TradeSetuuMainApp() {
   const [isPaid, setIsPaid] = useState(false);
   const [planLabel, setPlanLabel] = useState('Free Member');
 
-  const [usdInr, setUsdInr] = useState(92.65);
-  const [priceAlerts] = useState(['Parboiled Rice > ₹2,550/Qtl']);
+  const [, setUsdInr] = useState(92.65);
   const [newsList, setNewsList] = useState(FALLBACK_NEWS);
   const [selectedNews, setSelectedNews] = useState(null);
 
@@ -924,18 +903,16 @@ function TradeSetuuMainApp() {
     [profileRecord, userName, userRole, userCompany, isPaid]
   );
 
-  const openDirectProfile = useCallback(() => {
-    setProfileEditLocked(true);
+  const openProfileView = useCallback(() => {
+    setShowNotificationsScreen(false);
     setDrawerOpen(false);
     setProfileScreenOpen(true);
   }, []);
 
-  const handleEditProfileRequest = useCallback(() => {
-    setProfileEditLocked(true);
-    Alert.alert(
-      'Beta Mode',
-      'Edit Profile screen is locked during beta layout verification.'
-    );
+  const openNotificationsView = useCallback(() => {
+    setProfileScreenOpen(false);
+    setDrawerOpen(false);
+    setShowNotificationsScreen(true);
   }, []);
 
   const handleProfileSaved = useCallback((updatedProfile) => {
@@ -951,7 +928,6 @@ function TradeSetuuMainApp() {
       setUserRole(updatedProfile.personal.designation);
     }
     setProfileSaved(true);
-    setProfileEditLocked(true);
     setProfileScreenOpen(true);
   }, []);
 
@@ -1457,7 +1433,7 @@ function TradeSetuuMainApp() {
       <TouchableOpacity
         activeOpacity={0.85}
         style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => setShowNotificationsScreen(true)}
+        onPress={openNotificationsView}
       >
         <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>🔔</Text>
       </TouchableOpacity>
@@ -1679,7 +1655,7 @@ function TradeSetuuMainApp() {
         </>
       )}
 
-      {/* Full-Screen Notifications View */}
+      {/* Notifications Screen — Only on Notifications Button / Route */}
       <Modal
         visible={showNotificationsScreen}
         animationType="slide"
@@ -1694,7 +1670,7 @@ function TradeSetuuMainApp() {
               }
             >
               <NotificationsScreen
-                visible={true}
+                visible={showNotificationsScreen}
                 theme={themeString}
                 isDark={isDark}
                 appLanguage={appLanguage}
@@ -1715,86 +1691,50 @@ function TradeSetuuMainApp() {
               />
             </ModuleErrorBoundary>
           ) : (
-            <SafeAreaView style={{ flex: 1, backgroundColor: T.bg, padding: 16 }}>
-              <View style={[styles.rowBetween, { marginBottom: 14, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: T.border }]}>
-                <Text style={{ color: T.text, fontSize: fs(17), fontWeight: '900' }}>Notifications</Text>
-                <TouchableOpacity onPress={() => setShowNotificationsScreen(false)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, backgroundColor: T.pill }}>
-                  <Text style={{ color: T.text, fontSize: fs(12), fontWeight: '800' }}>{uiStrings.close}</Text>
+            <SafeAreaView style={errStyles.root}>
+              <View style={errStyles.card}>
+                <Text style={errStyles.title}>Notifications Screen</Text>
+                <Text style={errStyles.msg}>Notifications module is not available.</Text>
+                <TouchableOpacity
+                  style={errStyles.btn}
+                  onPress={() => setShowNotificationsScreen(false)}
+                >
+                  <Text style={errStyles.btnTxt}>{uiStrings.closeModal}</Text>
                 </TouchableOpacity>
               </View>
-              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                <View style={{ backgroundColor: T.card, borderColor: T.border, borderWidth: 1, borderRadius: 12, padding: 12 }}>
-                  <Text style={{ color: T.accent, fontSize: fs(12), fontWeight: '800' }}>FX & Market</Text>
-                  <Text style={{ color: T.text, fontSize: fs(14), fontWeight: '800', marginTop: 2 }}>USD/INR Rate: ₹{usdInr}</Text>
-                  <Text style={{ color: T.sub, fontSize: fs(12), marginTop: 4 }}>{priceAlerts.join(' • ')}</Text>
-                </View>
-                {newsList.map((nw) => (
-                  <TouchableOpacity
-                    key={nw.id}
-                    onPress={() => {
-                      setShowNotificationsScreen(false);
-                      setSelectedNews(nw);
-                    }}
-                    style={{ backgroundColor: T.card, borderColor: T.border, borderWidth: 1, borderRadius: 12, padding: 12 }}
-                  >
-                    <Text style={{ color: T.accent, fontSize: fs(11), fontWeight: '800' }}>{nw.source} • {nw.date}</Text>
-                    <Text style={{ color: T.text, fontSize: fs(13.5), fontWeight: '800', marginTop: 3 }}>{nw.title}</Text>
-                    <Text style={{ color: T.sub, fontSize: fs(12), marginTop: 4 }} numberOfLines={2}>{nw.summary}</Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
             </SafeAreaView>
           )}
         </View>
       </Modal>
 
-      {/* Profile & Business Screen (ProfileViewScreen) */}
+      {/* Profile & Business Screen — Clean ProfileViewScreen Only */}
       <Modal
         visible={profileScreenOpen}
         animationType="slide"
         onRequestClose={() => setProfileScreenOpen(false)}
       >
         <View style={{ flex: 1, backgroundColor: T.bg }}>
-          {ProfileViewScreen ? (
-            <ModuleErrorBoundary
-              label="Profile & Business"
-              onError={(err) =>
-                logDiagnostic('error', 'ProfileViewScreen', 'Profile screen failure', err)
-              }
-            >
-              <ProfileViewScreen
-                profile={syncedProfile}
-                isOwnProfile={true}
-                isSaved={profileSaved}
-                isDark={isDark}
-                appLanguage={appLanguage}
-                fontScale={fontScale}
-                onBack={() => setProfileScreenOpen(false)}
-                onEditProfile={handleEditProfileRequest}
-                onShareStore={(url) => shareText(userCompany, url)}
-                onProfileChange={handleProfileSaved}
-              />
-            </ModuleErrorBoundary>
-          ) : (
-            <SafeAreaView style={errStyles.root}>
-              <View style={errStyles.card}>
-                <Text style={errStyles.title}>ProfileViewScreen Load Issue</Text>
-                <Text style={errStyles.msg}>
-                  ProfileViewScreen module could not be resolved.
-                </Text>
-                <TouchableOpacity
-                  style={errStyles.btn}
-                  onPress={() => setProfileScreenOpen(false)}
-                >
-                  <Text style={errStyles.btnTxt}>Close</Text>
-                </TouchableOpacity>
-              </View>
-            </SafeAreaView>
-          )}
+          <ModuleErrorBoundary
+            label="Profile & Business"
+            onError={(err) =>
+              logDiagnostic('error', 'ProfileViewScreen', 'Profile screen failure', err)
+            }
+          >
+            <ProfileViewScreen
+              profile={syncedProfile}
+              isOwnProfile={true}
+              isSaved={profileSaved}
+              isDark={isDark}
+              appLanguage={appLanguage}
+              fontScale={fontScale}
+              onBack={() => setProfileScreenOpen(false)}
+              onShareStore={(url) => shareText(userCompany, url)}
+              onProfileChange={handleProfileSaved}
+              onOpenNotifications={openNotificationsView}
+            />
+          </ModuleErrorBoundary>
         </View>
       </Modal>
-
-      {!profileEditLocked ? null : null}
 
       {!copilotOpen && SetuAiFloatingTrigger ? (
         <ModuleErrorBoundary
@@ -2237,35 +2177,33 @@ function TradeSetuuMainApp() {
               walletBalance: `₹ ${vaultBalance}.00`,
               planName: planLabel,
             }}
-            onOpenProfile={() => {
-              if (ProfileViewScreen) {
-                openDirectProfile();
-              } else {
-                setModal('dashboard');
-              }
-            }}
-            onOpenNotifications={() => setShowNotificationsScreen(true)}
+            onOpenProfile={openProfileView}
+            onOpenNotifications={openNotificationsView}
             onOpenSettings={() => {
+              setDrawerOpen(false);
               setShowCreatePostScreen(false);
               setShowSettingsScreen(true);
             }}
             onOpenAiCopilot={() => {
+              setDrawerOpen(false);
               if (SetuAiCopilotScreen) setCopilotOpen(true);
             }}
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
-                if (ProfileViewScreen) {
-                  openDirectProfile();
-                } else {
-                  setModal('dashboard');
-                }
+                openProfileView();
+              } else if (itemId === 'notifications') {
+                openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
+                setDrawerOpen(false);
                 switchTab('logistics');
               } else if (itemId === 'market_mandi_watch') {
+                setDrawerOpen(false);
                 switchTab('mandi');
               } else if (itemId === 'subscription_plans') {
+                setDrawerOpen(false);
                 setModal('sub');
               } else if (itemId === 'business_dashboard') {
+                setDrawerOpen(false);
                 setModal('dashboard');
               } else {
                 Alert.alert(
