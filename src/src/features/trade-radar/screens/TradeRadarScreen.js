@@ -5,8 +5,7 @@
  * Dedicated Trade Opportunity Discovery Engine:
  * - Clean scrollable layout with Personal Radar & Global Radar toggles
  * - Category tabs, search & filter controls, saved toggle, preferences modal
- * - Direct "Send Enquiry" action routing to existing Setu Desk / Trade Network flow
- * - No AI Auto-Matching (Screen 04) logic or fake production records
+ * - Opportunity Details modal & direct "Send Enquiry" routing
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
@@ -19,21 +18,17 @@ import {
   StyleSheet,
   Modal,
 } from 'react-native';
-
-const CATEGORIES = [
-  { id: 'all', labelEn: 'All', labelHi: 'सभी' },
-  { id: 'buyer', labelEn: 'Buyers', labelHi: 'बायर्स' },
-  { id: 'supplier', labelEn: 'Suppliers', labelHi: 'सप्लायर्स' },
-  { id: 'requirement', labelEn: 'Requirements', labelHi: 'रिक्वायरमेंट्स' },
-  { id: 'logistics', labelEn: 'Logistics', labelHi: 'लॉजिस्टिक्स' },
-];
-
-const VERIFICATION_LABELS = {
-  verified: { en: 'Verified', hi: 'सत्यापित' },
-  unverified: { en: 'Unverified', hi: 'असत्यापित' },
-  pending: { en: 'Verification Pending', hi: 'सत्यापन लंबित' },
-  unavailable: { en: 'Source Unavailable', hi: 'स्रोत उपलब्ध नहीं' },
-};
+import {
+  RADAR_CATEGORIES,
+  RADAR_TRADE_TYPES,
+  PREFERENCE_TRADE_TYPES,
+  VERIFICATION_STATUS_MAP,
+} from '../config/radarConfig';
+import {
+  filterRadarOpportunities,
+  normalizeRadarPreferences,
+} from '../services/radarService';
+import OpportunityDetailsModal from '../components/OpportunityDetailsModal';
 
 export default function TradeRadarScreen({
   profile = null,
@@ -41,7 +36,8 @@ export default function TradeRadarScreen({
   savedIds = [],
   onToggleSaveOpportunity,
   onSendEnquiry,
-  onOpenOpportunityDetails,
+  onConnectOpportunity,
+  onReportOpportunity,
   onOpenNotifications,
   preferences = null,
   onSavePreferences,
@@ -92,7 +88,7 @@ export default function TradeRadarScreen({
     };
   }, [isDark, activeTheme]);
 
-  const [radarMode, setRadarMode] = useState('personal'); // 'personal' | 'global'
+  const [radarMode, setRadarMode] = useState('personal');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchText, setSearchText] = useState('');
   const [onlySaved, setOnlySaved] = useState(false);
@@ -100,147 +96,68 @@ export default function TradeRadarScreen({
   const [hsnFilter, setHsnFilter] = useState('');
   const [countryFilter, setCountryFilter] = useState('');
   const [commodityFilter, setCommodityFilter] = useState('');
-  const [tradeTypeFilter, setTradeTypeFilter] = useState('all'); // 'all' | 'import' | 'export'
+  const [tradeTypeFilter, setTradeTypeFilter] = useState('all');
 
+  const [selectedOpportunity, setSelectedOpportunity] = useState(null);
   const [prefsModalOpen, setPrefsModalOpen] = useState(false);
+
+  const normalizedPrefs = useMemo(
+    () => normalizeRadarPreferences(preferences, profile),
+    [preferences, profile]
+  );
+
   const [draftHsn, setDraftHsn] = useState('');
   const [draftCountries, setDraftCountries] = useState('');
   const [draftCommodities, setDraftCommodities] = useState('');
   const [draftTradeType, setDraftTradeType] = useState('both');
 
   useEffect(() => {
-    setDraftHsn(Array.isArray(preferences?.hsnCodes) ? preferences.hsnCodes.join(', ') : '');
-    setDraftCountries(
-      Array.isArray(preferences?.countries) ? preferences.countries.join(', ') : ''
-    );
-    setDraftCommodities(
-      Array.isArray(preferences?.commodities)
-        ? preferences.commodities.join(', ')
-        : Array.isArray(profile?.products)
-        ? profile.products
-            .map((p) => p?.productName || p?.name || '')
-            .filter(Boolean)
-            .join(', ')
-        : ''
-    );
-    setDraftTradeType(preferences?.tradeType || 'both');
-  }, [preferences, profile, prefsModalOpen]);
-
-  const bizRole = String(
-    profile?.business?.businessType || profile?.personal?.designation || ''
-  ).toLowerCase();
+    setDraftHsn((normalizedPrefs.hsnCodes || []).join(', '));
+    setDraftCountries((normalizedPrefs.countries || []).join(', '));
+    setDraftCommodities((normalizedPrefs.commodities || []).join(', '));
+    setDraftTradeType(normalizedPrefs.tradeType || 'both');
+  }, [normalizedPrefs, prefsModalOpen]);
 
   const savedSet = useMemo(
     () => new Set(Array.isArray(savedIds) ? savedIds : []),
     [savedIds]
   );
 
-  const list = Array.isArray(opportunities) ? opportunities : [];
-
-  const filteredOpportunities = useMemo(() => {
-    const q = searchText.trim().toLowerCase();
-    const hsnQ = hsnFilter.trim().toLowerCase();
-    const countryQ = countryFilter.trim().toLowerCase();
-    const commQ = commodityFilter.trim().toLowerCase();
-
-    const prefHsn = (preferences?.hsnCodes || []).map((x) => String(x).toLowerCase());
-    const prefCountries = (preferences?.countries || []).map((x) => String(x).toLowerCase());
-    const prefCommodities = (preferences?.commodities || []).map((x) =>
-      String(x).toLowerCase()
-    );
-
-    return list.filter((item) => {
-      if (!item || typeof item !== 'object') return false;
-
-      const st = String(item.status || 'active').toLowerCase();
-      if (st === 'expired' || st === 'closed' || st === 'removed') return false;
-
-      if (onlySaved && !savedSet.has(item.id)) return false;
-
-      if (selectedCategory !== 'all') {
-        const cat = String(item.category || item.type || '').toLowerCase();
-        if (!cat.includes(selectedCategory)) return false;
-      }
-
-      if (tradeTypeFilter !== 'all') {
-        const tt = String(item.tradeType || '').toLowerCase();
-        if (tt && tt !== tradeTypeFilter && tt !== 'both') return false;
-      }
-
-      if (radarMode === 'personal') {
-        const itemHsn = String(item.hsnCode || '').toLowerCase();
-        const itemCountry = String(item.country || item.destination || '').toLowerCase();
-        const itemComm = String(item.commodity || item.product || '').toLowerCase();
-        const itemIndustry = String(item.industry || '').toLowerCase();
-
-        const hasAnyPreferenceSet =
-          prefHsn.length > 0 ||
-          prefCountries.length > 0 ||
-          prefCommodities.length > 0 ||
-          Boolean(bizRole);
-
-        const matchesPref =
-          (prefHsn.length > 0 && prefHsn.some((h) => itemHsn.includes(h))) ||
-          (prefCountries.length > 0 && prefCountries.some((c) => itemCountry.includes(c))) ||
-          (prefCommodities.length > 0 && prefCommodities.some((m) => itemComm.includes(m))) ||
-          (bizRole && itemIndustry && itemIndustry.includes(bizRole));
-
-        if (hasAnyPreferenceSet && !matchesPref) {
-          return false;
+  const filteredOpportunities = useMemo(
+    () =>
+      filterRadarOpportunities(
+        opportunities,
+        {
+          radarMode,
+          category: selectedCategory,
+          tradeType: tradeTypeFilter,
+          onlySaved,
+          searchText,
+          hsnFilter,
+          countryFilter,
+          commodityFilter,
+        },
+        {
+          savedSet,
+          preferences: normalizedPrefs,
+          profile,
         }
-      }
-
-      if (hsnQ && !String(item.hsnCode || '').toLowerCase().includes(hsnQ)) return false;
-      if (
-        countryQ &&
-        !`${item.country || ''} ${item.destination || ''} ${item.location || ''}`
-          .toLowerCase()
-          .includes(countryQ)
-      ) {
-        return false;
-      }
-      if (
-        commQ &&
-        !`${item.commodity || ''} ${item.product || ''} ${item.title || ''}`
-          .toLowerCase()
-          .includes(commQ)
-      ) {
-        return false;
-      }
-
-      if (q) {
-        const blob = [
-          item.title,
-          item.commodity,
-          item.product,
-          item.hsnCode,
-          item.country,
-          item.destination,
-          item.location,
-          item.source,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!blob.includes(q)) return false;
-      }
-
-      return true;
-    });
-  }, [
-    list,
-    onlySaved,
-    savedSet,
-    selectedCategory,
-    tradeTypeFilter,
-    radarMode,
-    preferences,
-    bizRole,
-    hsnFilter,
-    countryFilter,
-    commodityFilter,
-    searchText,
-  ]);
+      ),
+    [
+      opportunities,
+      radarMode,
+      selectedCategory,
+      tradeTypeFilter,
+      onlySaved,
+      searchText,
+      hsnFilter,
+      countryFilter,
+      commodityFilter,
+      savedSet,
+      normalizedPrefs,
+      profile,
+    ]
+  );
 
   const handleClearFilters = useCallback(() => {
     setSearchText('');
@@ -260,7 +177,7 @@ export default function TradeRadarScreen({
         .filter(Boolean);
 
     const nextPrefs = {
-      ...(preferences || {}),
+      ...normalizedPrefs,
       hsnCodes: parseList(draftHsn),
       countries: parseList(draftCountries),
       commodities: parseList(draftCommodities),
@@ -272,11 +189,11 @@ export default function TradeRadarScreen({
       onSavePreferences(nextPrefs);
     }
     setPrefsModalOpen(false);
-  }, [preferences, draftHsn, draftCountries, draftCommodities, draftTradeType, onSavePreferences]);
+  }, [normalizedPrefs, draftHsn, draftCountries, draftCommodities, draftTradeType, onSavePreferences]);
 
   const renderVerificationBadge = (rawStatus) => {
     const k = String(rawStatus || 'unavailable').toLowerCase();
-    const cfg = VERIFICATION_LABELS[k] || VERIFICATION_LABELS.unavailable;
+    const cfg = VERIFICATION_STATUS_MAP[k] || VERIFICATION_STATUS_MAP.unavailable;
     const isVer = k === 'verified';
     return (
       <View
@@ -307,7 +224,7 @@ export default function TradeRadarScreen({
       contentContainerStyle={styles.scrollBody}
       showsVerticalScrollIndicator={false}
     >
-      {/* Screen Header & Top Actions */}
+      {/* Screen Header & Two Main Toggles */}
       <View style={styles.headerBlock}>
         <View style={styles.titleRow}>
           <View style={{ flex: 1 }}>
@@ -371,7 +288,6 @@ export default function TradeRadarScreen({
           </View>
         </View>
 
-        {/* Two Main Toggles: Personal Radar & Global Radar */}
         <View
           style={[
             styles.toggleContainer,
@@ -430,7 +346,7 @@ export default function TradeRadarScreen({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.catRow}
       >
-        {CATEGORIES.map((cat) => {
+        {RADAR_CATEGORIES.map((cat) => {
           const active = selectedCategory === cat.id;
           return (
             <TouchableOpacity
@@ -458,7 +374,7 @@ export default function TradeRadarScreen({
         })}
       </ScrollView>
 
-      {/* Search & Quick Filter Inputs */}
+      {/* Search & Filters */}
       <View
         style={[
           styles.filterCard,
@@ -515,11 +431,7 @@ export default function TradeRadarScreen({
 
         <View style={styles.filterFooter}>
           <View style={styles.tradeTypeRow}>
-            {[
-              { id: 'all', en: 'All', hi: 'सभी' },
-              { id: 'import', en: 'Import', hi: 'इम्पोर्ट' },
-              { id: 'export', en: 'Export', hi: 'एक्सपोर्ट' },
-            ].map((tt) => {
+            {RADAR_TRADE_TYPES.map((tt) => {
               const active = tradeTypeFilter === tt.id;
               return (
                 <TouchableOpacity
@@ -540,7 +452,7 @@ export default function TradeRadarScreen({
                       fontWeight: '800',
                     }}
                   >
-                    {isHi ? tt.hi : tt.en}
+                    {isHi ? tt.labelHi : tt.labelEn}
                   </Text>
                 </TouchableOpacity>
               );
@@ -610,11 +522,7 @@ export default function TradeRadarScreen({
                   </View>
 
                   <TouchableOpacity
-                    onPress={() => {
-                      if (typeof onToggleSaveOpportunity === 'function') {
-                        onToggleSaveOpportunity(item.id, item);
-                      }
-                    }}
+                    onPress={() => onToggleSaveOpportunity?.(item.id, item)}
                     style={[
                       styles.saveBtn,
                       {
@@ -637,11 +545,7 @@ export default function TradeRadarScreen({
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={() => {
-                    if (typeof onOpenOpportunityDetails === 'function') {
-                      onOpenOpportunityDetails(item);
-                    }
-                  }}
+                  onPress={() => setSelectedOpportunity(item)}
                 >
                   <Text style={[styles.oppTitle, { color: T.text, fontSize: fs(14.5) }]}>
                     {item.title || (isHi ? 'ट्रेड Opportunity' : 'Trade Opportunity')}
@@ -679,11 +583,7 @@ export default function TradeRadarScreen({
 
                 <View style={styles.oppActionsRow}>
                   <TouchableOpacity
-                    onPress={() => {
-                      if (typeof onOpenOpportunityDetails === 'function') {
-                        onOpenOpportunityDetails(item);
-                      }
-                    }}
+                    onPress={() => setSelectedOpportunity(item)}
                     style={[
                       styles.secondaryActionBtn,
                       { backgroundColor: T.pill, borderColor: T.border },
@@ -696,11 +596,7 @@ export default function TradeRadarScreen({
 
                   <TouchableOpacity
                     activeOpacity={0.85}
-                    onPress={() => {
-                      if (typeof onSendEnquiry === 'function') {
-                        onSendEnquiry(item);
-                      }
-                    }}
+                    onPress={() => onSendEnquiry?.(item)}
                     style={[styles.enquiryBtn, { backgroundColor: T.teal }]}
                   >
                     <Text style={{ color: T.btnText, fontSize: fs(12), fontWeight: '900' }}>
@@ -713,6 +609,25 @@ export default function TradeRadarScreen({
           })}
         </View>
       )}
+
+      {/* Opportunity Details Modal */}
+      <OpportunityDetailsModal
+        opportunity={selectedOpportunity}
+        visible={Boolean(selectedOpportunity)}
+        isSaved={selectedOpportunity ? savedSet.has(selectedOpportunity.id) : false}
+        onClose={() => setSelectedOpportunity(null)}
+        onToggleSave={onToggleSaveOpportunity}
+        onSendEnquiry={(opp) => {
+          setSelectedOpportunity(null);
+          onSendEnquiry?.(opp);
+        }}
+        onConnect={onConnectOpportunity}
+        onReport={onReportOpportunity}
+        isDark={isDark}
+        palette={T}
+        appLanguage={appLanguage}
+        fontScale={fontScale}
+      />
 
       {/* Radar Preferences Modal */}
       <Modal
@@ -778,11 +693,7 @@ export default function TradeRadarScreen({
               {isHi ? 'ट्रेड प्रकार' : 'Trade Preference'}
             </Text>
             <View style={styles.tradeTypeRow}>
-              {[
-                { id: 'both', en: 'Both', hi: 'दोनों' },
-                { id: 'export', en: 'Export', hi: 'एक्सपोर्ट' },
-                { id: 'import', en: 'Import', hi: 'इम्पोर्ट' },
-              ].map((opt) => {
+              {PREFERENCE_TRADE_TYPES.map((opt) => {
                 const active = draftTradeType === opt.id;
                 return (
                   <TouchableOpacity
@@ -803,7 +714,7 @@ export default function TradeRadarScreen({
                         fontWeight: '800',
                       }}
                     >
-                      {isHi ? opt.hi : opt.en}
+                      {isHi ? opt.labelHi : opt.labelEn}
                     </Text>
                   </TouchableOpacity>
                 );
