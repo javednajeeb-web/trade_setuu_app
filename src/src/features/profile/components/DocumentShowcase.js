@@ -117,10 +117,10 @@ export default function DocumentShowcase({
     const map = {};
     if (Array.isArray(documents)) {
       documents.forEach((d) => {
-        if (d && d.categoryId) {
-          map[d.categoryId] = d;
-        } else if (d && d.id) {
-          map[d.id] = d;
+        if (!d || typeof d !== 'object') return;
+        const key = d.categoryId || d.id || d.category;
+        if (key) {
+          map[key] = d;
         }
       });
     }
@@ -151,6 +151,8 @@ export default function DocumentShowcase({
         onSelectDocument(cat, docRecord);
       } else if (typeof onRequestAccess === 'function') {
         onRequestAccess(cat, docRecord);
+      } else if (typeof onSelectDocument === 'function') {
+        onSelectDocument(cat, docRecord);
       }
       return;
     }
@@ -208,7 +210,7 @@ export default function DocumentShowcase({
       </View>
 
       <View style={styles.list}>
-        {categories.map((cat, idx) => {
+        {categories.map((cat) => {
           const rec = docMap[cat.id] || null;
           const isVerified = rec?.status === 'verified';
           const hasRecord = Boolean(rec && rec.status && rec.status !== 'not_added');
@@ -230,7 +232,6 @@ export default function DocumentShowcase({
               style={[
                 styles.docRow,
                 { backgroundColor: palette.surface, borderColor: palette.border },
-                idx === categories.length - 1 && { marginBottom: 0 },
               ]}
             >
               <View style={{ flex: 1, gap: 2 }}>
