@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,14 +17,17 @@ export default function TradeSetuuHeader({
   onBack,
   title = '',
   onOpenChat,
-  unreadChats = 2,
+  unreadChats = 0,
   onOpenNotifications,
-  unreadNotifs = 3,
+  unreadNotifs = 0,
   onOpenSettings,
   isDark = true,
   theme,
+  fontScale = 1,
 }) {
   const darkMode = typeof isDark === 'boolean' ? isDark : theme !== 'light';
+  const scale = typeof fontScale === 'number' && fontScale > 0 ? fontScale : 1;
+  const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
 
   const palette = darkMode
     ? {
@@ -37,10 +40,12 @@ export default function TradeSetuuHeader({
         searchBg: '#16263A',
         searchBorder: '#253952',
         text: '#FFFFFF',
+        subtext: '#94A3B8',
         placeholder: '#94A3B8',
         btnBg: 'rgba(255,255,255,0.07)',
         backTxt: '#C9B89A',
         badgeBg: '#0D9488',
+        accent: '#14B8A6',
       }
     : {
         headerBg: '#F2F4F7',
@@ -52,14 +57,21 @@ export default function TradeSetuuHeader({
         searchBg: '#FFFFFF',
         searchBorder: '#C3CCD5',
         text: '#1F2933',
+        subtext: '#52606D',
         placeholder: '#52606D',
         btnBg: 'rgba(15, 23, 42, 0.06)',
         backTxt: '#0F8A80',
         badgeBg: '#0F8A80',
+        accent: '#0F8A80',
       };
 
-  const renderLogo = (showMenuIndicator = false) => (
-    <View style={styles.logoWrap}>
+  const renderLogo = () => (
+    <TouchableOpacity
+      onPress={onOpenMenu}
+      activeOpacity={0.8}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      style={styles.logoWrap}
+    >
       <View
         style={[
           styles.logoCircle,
@@ -72,67 +84,67 @@ export default function TradeSetuuHeader({
         <Image
           source={logoSource}
           style={styles.logoImage}
-          resizeMode="contain"
+          resizeMode="cover"
         />
       </View>
 
-      {showMenuIndicator ? (
-        <View
-          style={[
-            styles.menuMiniTag,
-            {
-              backgroundColor: palette.menuTagBg,
-              borderColor: palette.menuTagBorder,
-            },
-          ]}
-        >
-          <Text style={styles.menuMiniTxt}>☰</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-
-  if (onBack) {
-    return (
       <View
         style={[
-          styles.header,
+          styles.menuMiniTag,
           {
-            backgroundColor: palette.headerBg,
-            borderBottomColor: palette.border,
+            backgroundColor: palette.menuTagBg,
+            borderColor: palette.menuTagBorder,
           },
         ]}
       >
+        <Text style={styles.menuMiniTxt}>☰</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderRightIcons = () => (
+    <View style={styles.rightActions}>
+      {typeof onOpenChat === 'function' ? (
         <TouchableOpacity
-          style={[styles.backBtn, { backgroundColor: palette.btnBg }]}
-          onPress={onBack}
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenChat}
           activeOpacity={0.8}
         >
-          <Text style={[styles.backTxt, { color: palette.backTxt }]}>
-            ← Back
-          </Text>
+          <Text style={[styles.iconTxt, { fontSize: fs(13.5) }]}>💬</Text>
+          {unreadChats > 0 ? (
+            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
+              <Text style={styles.badgeTxt}>{unreadChats}</Text>
+            </View>
+          ) : null}
         </TouchableOpacity>
+      ) : null}
 
-        <View style={styles.subCenter}>
-          {renderLogo(false)}
-          <Text
-            style={[styles.subTitle, { color: palette.text }]}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-        </View>
+      {typeof onOpenNotifications === 'function' ? (
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onOpenNotifications}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.iconTxt, { fontSize: fs(13.5) }]}>🔔</Text>
+          {unreadNotifs > 0 ? (
+            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
+              <Text style={styles.badgeTxt}>{unreadNotifs}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      ) : null}
 
+      {typeof onOpenSettings === 'function' ? (
         <TouchableOpacity
           style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
           onPress={onOpenSettings}
           activeOpacity={0.8}
         >
-          <Text style={styles.iconTxt}>⚙️</Text>
+          <Text style={[styles.iconTxt, { fontSize: fs(13.5) }]}>⚙️</Text>
         </TouchableOpacity>
-      </View>
-    );
-  }
+      ) : null}
+    </View>
+  );
 
   return (
     <View
@@ -144,68 +156,66 @@ export default function TradeSetuuHeader({
         },
       ]}
     >
-      <TouchableOpacity
-        onPress={onOpenMenu}
-        activeOpacity={0.8}
-        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-      >
-        {renderLogo(true)}
-      </TouchableOpacity>
-
-      <View
-        style={[
-          styles.searchBox,
-          {
-            backgroundColor: palette.searchBg,
-            borderColor: palette.searchBorder,
-          },
-        ]}
-      >
-        <Text style={styles.searchIcon}>🔍</Text>
-        <TextInput
-          style={[styles.searchInput, { color: palette.text }]}
-          placeholder="Search products, ports, RFQs..."
-          placeholderTextColor={palette.placeholder}
-          value={searchQuery}
-          onChangeText={onChangeSearch}
-        />
-      </View>
-
-      <View style={styles.rightActions}>
+      {typeof onBack === 'function' ? (
         <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
-          onPress={onOpenChat}
+          style={[styles.backBtn, { backgroundColor: palette.btnBg }]}
+          onPress={onBack}
           activeOpacity={0.8}
         >
-          <Text style={styles.iconTxt}>💬</Text>
-          {unreadChats > 0 && (
-            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
-              <Text style={styles.badgeTxt}>{unreadChats}</Text>
-            </View>
-          )}
+          <Text style={[styles.backTxt, { color: palette.backTxt, fontSize: fs(14) }]}>
+            ←
+          </Text>
         </TouchableOpacity>
+      ) : null}
 
-        <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
-          onPress={onOpenNotifications}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.iconTxt}>🔔</Text>
-          {unreadNotifs > 0 && (
-            <View style={[styles.badge, { backgroundColor: palette.badgeBg }]}>
-              <Text style={styles.badgeTxt}>{unreadNotifs}</Text>
-            </View>
-          )}
-        </TouchableOpacity>
+      {renderLogo()}
 
-        <TouchableOpacity
-          style={[styles.iconBtn, { backgroundColor: palette.btnBg }]}
-          onPress={onOpenSettings}
-          activeOpacity={0.8}
+      {typeof onChangeSearch === 'function' ? (
+        <View
+          style={[
+            styles.searchBox,
+            {
+              backgroundColor: palette.searchBg,
+              borderColor: palette.searchBorder,
+            },
+          ]}
         >
-          <Text style={styles.iconTxt}>⚙️</Text>
-        </TouchableOpacity>
-      </View>
+          <Text style={[styles.searchIcon, { fontSize: fs(11.5) }]}>🔍</Text>
+          <TextInput
+            style={[styles.searchInput, { color: palette.text, fontSize: fs(12) }]}
+            placeholder="Search products, ports, RFQs..."
+            placeholderTextColor={palette.placeholder}
+            value={searchQuery}
+            onChangeText={onChangeSearch}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => onChangeSearch('')}>
+              <Text style={{ color: palette.subtext, fontSize: fs(11), fontWeight: '800' }}>
+                ✕
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : (
+        <View style={styles.subCenter}>
+          <Text
+            style={[styles.brandTitle, { color: palette.text, fontSize: fs(13.5) }]}
+            numberOfLines={1}
+          >
+            Trade <Text style={{ color: palette.accent }}>SETUU®</Text>
+          </Text>
+          {title ? (
+            <Text
+              style={[styles.subTitle, { color: palette.subtext, fontSize: fs(11) }]}
+              numberOfLines={1}
+            >
+              {title}
+            </Text>
+          ) : null}
+        </View>
+      )}
+
+      {renderRightIcons()}
     </View>
   );
 }
@@ -216,21 +226,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#0D1B2A',
     paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: '#1E293B',
   },
   logoWrap: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
   logoCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: '#09131E',
     borderWidth: 1,
@@ -239,25 +249,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoImage: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
   },
   menuMiniTag: {
     position: 'absolute',
     bottom: -1,
     right: -2,
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuMiniTxt: {
     color: '#FFFFFF',
-    fontSize: 8,
+    fontSize: 7.5,
     fontWeight: '900',
-    lineHeight: 10,
+    lineHeight: 9,
   },
   searchBox: {
     flex: 1,
@@ -265,13 +275,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#16263A',
     borderRadius: 18,
-    paddingHorizontal: 10,
-    height: 36,
-    marginHorizontal: 8,
+    paddingHorizontal: 9,
+    height: 35,
+    marginHorizontal: 7,
     borderWidth: 1,
     borderColor: '#253952',
   },
-  searchIcon: { fontSize: 12, marginRight: 6 },
+  searchIcon: { fontSize: 11.5, marginRight: 5 },
   searchInput: {
     flex: 1,
     color: '#FFFFFF',
@@ -280,16 +290,16 @@ const styles = StyleSheet.create({
   },
   rightActions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 31,
+    height: 31,
+    borderRadius: 15.5,
     backgroundColor: 'rgba(255,255,255,0.07)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 5,
+    marginLeft: 4,
     position: 'relative',
   },
-  iconTxt: { fontSize: 14 },
+  iconTxt: { fontSize: 13.5 },
   badge: {
     position: 'absolute',
     top: -3,
@@ -304,23 +314,25 @@ const styles = StyleSheet.create({
   },
   badgeTxt: { color: '#FFFFFF', fontSize: 9, fontWeight: '900' },
   backBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    width: 30,
+    height: 30,
     backgroundColor: 'rgba(255,255,255,0.08)',
-    borderRadius: 8,
-    marginRight: 8,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 6,
   },
-  backTxt: { color: '#C9B89A', fontSize: 12, fontWeight: '800' },
+  backTxt: { color: '#C9B89A', fontSize: 14, fontWeight: '900' },
   subCenter: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
+    marginLeft: 9,
+    justifyContent: 'center',
+  },
+  brandTitle: {
+    fontWeight: '900',
   },
   subTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-    marginLeft: 9,
-    flex: 1,
+    fontWeight: '600',
+    marginTop: 1,
   },
 });
