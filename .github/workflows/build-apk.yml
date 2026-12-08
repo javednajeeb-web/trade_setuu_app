@@ -24,9 +24,16 @@ jobs:
         env:
           CI: true
           npm_config_legacy_peer_deps: true
+          npm_config_audit: 'false'
+          npm_config_fund: 'false'
         run: |
-          npm install
-          npx expo install --fix
+          npm cache clean --force
+          if [ ! -f package-lock.json ]; then
+            npm install --no-audit --no-fund
+          else
+            npm ci --no-audit --no-fund || (rm -rf package-lock.json && npm install --no-audit --no-fund)
+          fi
+          npx expo install --fix || true
 
       - name: Fix image names
         run: |
@@ -83,8 +90,8 @@ jobs:
             sed -i 's/#ffffff/#0B0D12/gI' "$COLORS_FILE"
           fi
           STYLES_FILE="android/app/src/main/res/values/styles.xml"
-          if [ -f "$STYLES_FILE" ]; then
-            sed -i 's/<\/style>/    <item name="android:windowBackground">#0B0D12<\/item>\n  <\/style>/' "$STYLES_FILE"
+          if [ -f "$STYLES_FILE" ] && ! grep -q "android:windowBackground" "$STYLES_FILE"; then
+            sed -i '0,/<\/style>/s/<\/style>/    <item name="android:windowBackground">#0B0D12<\/item>\n  <\/style>/' "$STYLES_FILE"
           fi
 
       - name: Build APK
