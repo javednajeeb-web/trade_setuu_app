@@ -19,6 +19,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as ThemeModule from './src/src/theme/tradeSetuuTheme';
+import TradeSetuuHeader from './src/src/components/TradeSetuuHeader';
 import TradeBottomNav from './src/src/components/TradeBottomNav';
 import GlobalLogisticsHubScreen from './src/GlobalLogisticsHub';
 import ServiceHubScreen from './src/screens/ServiceHubScreen';
@@ -915,6 +916,18 @@ function TradeSetuuMainApp() {
     setShowNotificationsScreen(true);
   }, []);
 
+  const openSetuDeskView = useCallback(() => {
+    setDrawerOpen(false);
+    if (ConnectHomeScreen) setShowConnectScreen(true);
+    else setModal('chat');
+  }, []);
+
+  const openSettingsView = useCallback(() => {
+    setDrawerOpen(false);
+    setShowCreatePostScreen(false);
+    setShowSettingsScreen(true);
+  }, []);
+
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
     setProfileRecord(updatedProfile);
@@ -1363,93 +1376,24 @@ function TradeSetuuMainApp() {
     return null;
   };
 
-  const renderTopHeader = () => (
-    <View
-      style={[
-        hdr.bar,
-        { backgroundColor: T.bg, borderBottomColor: T.border },
-      ]}
-    >
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={() => setDrawerOpen(true)}
-        style={hdr.brandBtn}
-      >
-        <View
-          style={[
-            hdr.logoRing,
-            { backgroundColor: T.card, borderColor: T.accent },
-          ]}
-        >
-          <Image
-            source={TS_LOGO}
-            style={{ width: 32, height: 32, borderRadius: 16 }}
-            resizeMode="cover"
-          />
-        </View>
-        <View style={hdr.brandTextCol}>
-          <Text style={[hdr.brandTitle, { color: T.text, fontSize: fs(12) }]} numberOfLines={1}>
-            Trade <Text style={{ color: T.accent }}>SETUU</Text>
-          </Text>
-          <Text style={[hdr.brandSub, { color: T.sub, fontSize: fs(8) }]} numberOfLines={1}>
-            {uiStrings.tagline}
-          </Text>
-        </View>
-      </TouchableOpacity>
-
-      <View
-        style={[
-          hdr.searchWrap,
-          { backgroundColor: T.card, borderColor: T.border },
-        ]}
-      >
-        <Text style={[hdr.searchIcon, { fontSize: fs(11) }]}>🔍</Text>
-        <TextInput
-          style={[hdr.searchInput, { color: T.text, fontSize: fs(11.5) }]}
-          placeholder={uiStrings.searchPlaceholder}
-          placeholderTextColor={T.sub}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          returnKeyType="search"
-        />
-        {searchQuery.length > 0 ? (
-          <TouchableOpacity onPress={() => setSearchQuery('')} style={hdr.clearBtn}>
-            <Text style={[hdr.clearBtnTxt, { color: T.sub, fontSize: fs(11) }]}>✕</Text>
-          </TouchableOpacity>
-        ) : null}
-      </View>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => {
-          if (ConnectHomeScreen) setShowConnectScreen(true);
-          else setModal('chat');
-        }}
-      >
-        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>💬</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={openNotificationsView}
-      >
-        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>🔔</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        style={[hdr.iconBtn, { backgroundColor: T.card, borderColor: T.border }]}
-        onPress={() => {
-          setShowCreatePostScreen(false);
-          setShowSettingsScreen(true);
-        }}
-      >
-        <Text style={[hdr.iconGlyph, { color: T.text, fontSize: fs(12.5) }]}>⚙️</Text>
-      </TouchableOpacity>
-    </View>
-  );
+  const renderBrandHeader = ({ onBack: customBack, title: customTitle = '' } = {}) => {
+    if (!TradeSetuuHeader) return null;
+    return (
+      <TradeSetuuHeader
+        searchQuery={customBack ? '' : searchQuery}
+        onChangeSearch={customBack ? undefined : setSearchQuery}
+        onOpenMenu={() => setDrawerOpen(true)}
+        onBack={customBack}
+        title={customTitle}
+        onOpenChat={openSetuDeskView}
+        onOpenNotifications={openNotificationsView}
+        onOpenSettings={openSettingsView}
+        isDark={isDark}
+        theme={themeString}
+        fontScale={fontScale}
+      />
+    );
+  };
 
   if (showSplash && SplashScreen) {
     return (
@@ -1512,7 +1456,7 @@ function TradeSetuuMainApp() {
         backgroundColor={T.bg}
       />
 
-      {!showSettingsScreen && !showCreatePostScreen ? renderTopHeader() : null}
+      {!showSettingsScreen && !showCreatePostScreen ? renderBrandHeader() : null}
 
       {showSettingsScreen && SettingsScreen ? (
         <View style={{ flex: 1, backgroundColor: T.bg }}>
@@ -1655,13 +1599,17 @@ function TradeSetuuMainApp() {
         </>
       )}
 
-      {/* Notifications Screen — Only on Notifications Button / Route */}
+      {/* Notifications Screen — Unified Brand Header + Notifications */}
       <Modal
         visible={showNotificationsScreen}
         animationType="slide"
         onRequestClose={() => setShowNotificationsScreen(false)}
       >
         <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowNotificationsScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'नोटिफिकेशंस' : 'Notifications',
+          })}
           {NotificationsScreen ? (
             <ModuleErrorBoundary
               label="Notifications"
@@ -1707,7 +1655,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Profile & Business Screen — Clean ProfileViewScreen Only */}
+      {/* Profile & Business Screen — Unified Brand Header + ProfileViewScreen */}
       <Modal
         visible={profileScreenOpen}
         animationType="slide"
@@ -1725,12 +1673,27 @@ function TradeSetuuMainApp() {
               isOwnProfile={true}
               isSaved={profileSaved}
               isDark={isDark}
+              themeColors={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
+              onRenderHeader={({ onBack: screenBack, title: screenTitle }) =>
+                renderBrandHeader({
+                  onBack: screenBack || (() => setProfileScreenOpen(false)),
+                  title:
+                    screenTitle ||
+                    (appLanguage === 'हिन्दी' ? 'प्रोफ़ाइल और बिज़नेस' : 'Profile & Business'),
+                })
+              }
               onBack={() => setProfileScreenOpen(false)}
               onShareStore={(url) => shareText(userCompany, url)}
               onProfileChange={handleProfileSaved}
+              onOpenMenu={() => setDrawerOpen(true)}
+              onOpenChat={openSetuDeskView}
               onOpenNotifications={openNotificationsView}
+              onOpenSettings={() => {
+                setProfileScreenOpen(false);
+                openSettingsView();
+              }}
             />
           </ModuleErrorBoundary>
         </View>
@@ -2179,11 +2142,7 @@ function TradeSetuuMainApp() {
             }}
             onOpenProfile={openProfileView}
             onOpenNotifications={openNotificationsView}
-            onOpenSettings={() => {
-              setDrawerOpen(false);
-              setShowCreatePostScreen(false);
-              setShowSettingsScreen(true);
-            }}
+            onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
               setDrawerOpen(false);
               if (SetuAiCopilotScreen) setCopilotOpen(true);
@@ -2311,84 +2270,6 @@ const errStyles = StyleSheet.create({
     color: '#E7EDF2',
     fontSize: 12,
     fontWeight: '800',
-  },
-});
-
-const hdr = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-  },
-  brandBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    maxWidth: 112,
-    marginRight: 6,
-  },
-  logoRing: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1.6,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandTextCol: {
-    marginLeft: 5,
-    flexShrink: 1,
-  },
-  brandTitle: {
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 0.2,
-  },
-  brandSub: {
-    fontSize: 8,
-    fontWeight: '600',
-    marginTop: 1,
-  },
-  searchWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 18,
-    paddingHorizontal: 9,
-    height: 34,
-    borderWidth: 1,
-  },
-  searchIcon: {
-    fontSize: 11,
-    marginRight: 5,
-    opacity: 0.85,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 11.5,
-    paddingVertical: 0,
-  },
-  clearBtn: {
-    paddingHorizontal: 4,
-  },
-  clearBtnTxt: {
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  iconBtn: {
-    width: 31,
-    height: 31,
-    borderRadius: 15.5,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 5,
-    position: 'relative',
-  },
-  iconGlyph: {
-    fontSize: 12.5,
   },
 });
 
