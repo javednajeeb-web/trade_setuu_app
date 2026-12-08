@@ -54,123 +54,76 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-let SplashScreen = null;
-try {
-  const m = require('./src/screens/SplashScreen');
-  SplashScreen = m?.default || m || null;
-} catch (e) {
-  logDiagnostic('error', 'SplashScreen', 'Failed to load SplashScreen', e);
-}
-
-let HomeScreen = null;
-try {
-  const m = require('./src/screens/HomeScreen');
-  HomeScreen = m?.default || m || null;
-} catch (e) {
-  logDiagnostic('error', 'HomeScreen', 'Failed to load HomeScreen', e);
-}
-
-let SideDrawer = null;
-try {
-  const m = require('./src/src/components/SideDrawer');
-  SideDrawer = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/components/SideDrawer');
-    SideDrawer = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('error', 'SideDrawer', 'Failed to load SideDrawer', e2);
+function loadSafeComponent(paths, label) {
+  for (const p of paths) {
+    try {
+      const m = require(p);
+      const candidate = m?.default || m;
+      if (typeof candidate === 'function') {
+        return candidate;
+      }
+    } catch (_e) {}
   }
+  logDiagnostic('warn', label, `Component not found in paths: ${paths.join(', ')}`);
+  return null;
 }
 
-let BusinessDashboardScreen = null;
-try {
-  const m = require('./src/features/businessDashboard/screens/BusinessDashboardScreen');
-  BusinessDashboardScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/src/features/businessDashboard/screens/BusinessDashboardScreen');
-    BusinessDashboardScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e2);
+function loadSafeModule(paths, label) {
+  for (const p of paths) {
+    try {
+      const m = require(p);
+      if (m && typeof m === 'object') {
+        return m;
+      }
+    } catch (_e) {}
   }
+  logDiagnostic('warn', label, `Module not found in paths: ${paths.join(', ')}`);
+  return null;
 }
 
-let DashboardServiceModule = null;
-try {
-  DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
-} catch (e1) {
-  try {
-    DashboardServiceModule = require('./src/src/features/businessDashboard/services/businessDashboardService');
-  } catch (e2) {
-    logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e2);
-  }
-}
+const SplashScreen = loadSafeComponent(['./src/screens/SplashScreen'], 'SplashScreen');
+const HomeScreen = loadSafeComponent(['./src/screens/HomeScreen'], 'HomeScreen');
+const SideDrawer = loadSafeComponent(
+  ['./src/src/components/SideDrawer', './src/components/SideDrawer'],
+  'SideDrawer'
+);
+const BusinessDashboardScreen = loadSafeComponent(
+  ['./src/features/businessDashboard/screens/BusinessDashboardScreen'],
+  'BusinessDashboardScreen'
+);
+const DashboardServiceModule = loadSafeModule(
+  ['./src/features/businessDashboard/services/businessDashboardService'],
+  'businessDashboardService'
+);
+const DocForgeMakerScreen = loadSafeComponent(
+  [
+    './src/screens/DocForgeMakerScreen',
+    './src/features/docforge/screens/DocForgeMakerScreen',
+  ],
+  'DocForgeMakerScreen'
+);
+const SetuAiCopilotScreen = loadSafeComponent(
+  ['./src/screens/SetuAiCopilotV2Screen'],
+  'SetuAiCopilotScreen'
+);
+const SetuAiFloatingTrigger = loadSafeComponent(
+  ['./src/screens/SetuAiFloatingTrigger'],
+  'SetuAiFloatingTrigger'
+);
 
-let DocForgeMakerScreen = null;
-try {
-  const m = require('./src/screens/DocForgeMakerScreen');
-  DocForgeMakerScreen = m?.default || m || null;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/features/docforge/screens/DocForgeMakerScreen');
-    DocForgeMakerScreen = mAlt?.default || mAlt || null;
-  } catch (e2) {
-    logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not yet linked', e2);
-  }
-}
-
-let SetuAiCopilotScreen = null;
-try {
-  const aiMod = require('./src/screens/SetuAiCopilotV2Screen');
-  SetuAiCopilotScreen = aiMod?.default || null;
-} catch (e) {
-  logDiagnostic('error', 'SetuAiCopilotScreen', 'Failed to load SetuAiCopilotV2Screen', e);
-}
-
-let SetuAiFloatingTrigger = null;
-try {
-  const trigMod = require('./src/screens/SetuAiFloatingTrigger');
-  SetuAiFloatingTrigger = trigMod?.SetuAiFloatingTrigger || trigMod?.default || null;
-} catch (e) {
-  logDiagnostic('error', 'SetuAiFloatingTrigger', 'Failed to load SetuAiFloatingTrigger', e);
-}
-
-let MemoryEngineModule = null;
-try {
-  MemoryEngineModule = require('./src/features/ai_memory/services/setuMemoryEngine');
-} catch (e) {
-  logDiagnostic('warn', 'setuMemoryEngine', 'setuMemoryEngine not available', e);
-}
-
-let FileSystemModule = null;
-try {
-  FileSystemModule = require('expo-file-system');
-} catch (e) {
-  logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
-}
-
-let SettingsSchemaModule = null;
-try {
-  SettingsSchemaModule = require('./src/src/features/settingsSchema');
-} catch (e1) {
-  try {
-    SettingsSchemaModule = require('./src/features/settingsSchema');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
-  }
-}
-
-let SettingsStorageModule = null;
-try {
-  SettingsStorageModule = require('./src/src/features/settingsStorage');
-} catch (e1) {
-  try {
-    SettingsStorageModule = require('./src/features/settingsStorage');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
-  }
-}
+const MemoryEngineModule = loadSafeModule(
+  ['./src/features/ai_memory/services/setuMemoryEngine'],
+  'setuMemoryEngine'
+);
+const FileSystemModule = loadSafeModule(['expo-file-system'], 'expo-file-system');
+const SettingsSchemaModule = loadSafeModule(
+  ['./src/src/features/settingsSchema', './src/features/settingsSchema'],
+  'settingsSchema'
+);
+const SettingsStorageModule = loadSafeModule(
+  ['./src/src/features/settingsStorage', './src/features/settingsStorage'],
+  'settingsStorage'
+);
 
 function resolveFontScale(rawFontPref) {
   if (typeof rawFontPref === 'number' && Number.isFinite(rawFontPref)) {
@@ -313,30 +266,58 @@ function getPreferredTranslateCode(contentLanguage, appLanguage) {
   return FALLBACK_LANG_CODES[chosen] || 'hi';
 }
 
-const FALLBACK_DARK = {
-  bg: '#0C141D',
-  card: '#151F29',
-  pill: '#1A2736',
-  border: '#243547',
-  text: '#E7EDF2',
-  subtext: '#9AA8B6',
-  accent: '#1AB3A6',
-  accentSoft: 'rgba(26, 179, 166, 0.16)',
-  gold: '#C9B89A',
-  dockBg: '#0A131C',
+const FALLBACK_DARK = ThemeModule?.DARK_THEME || {
+  bg: '#181C20',
+  surface: '#20262C',
+  card: '#20262C',
+  pill: '#283038',
+  border: '#35404A',
+  text: '#F1F4F7',
+  sub: '#A6B2BE',
+  subtext: '#A6B2BE',
+  accent: '#17A99B',
+  accentSoft: 'rgba(23, 169, 155, 0.16)',
+  amber: '#E6B65C',
+  amberSoft: 'rgba(230, 182, 92, 0.16)',
+  gold: '#E6B65C',
+  dockBg: '#14181C',
+  button: {
+    primaryBg: '#17A99B',
+    primaryText: '#071716',
+    secondaryBg: '#283038',
+    secondaryText: '#F1F4F7',
+  },
+  cards: {
+    default: { bg: '#20262C', border: '#35404A' },
+    inner: { bg: '#20262C', border: 'rgba(230, 182, 92, 0.34)' },
+  },
 };
 
-const FALLBACK_LIGHT = {
-  bg: '#E4E8EC',
-  card: '#F2F4F7',
-  pill: '#D9DFE5',
-  border: '#C3CCD5',
-  text: '#1F2933',
-  subtext: '#52606D',
-  accent: '#0F8A80',
-  accentSoft: 'rgba(15, 138, 128, 0.14)',
-  gold: '#9C855C',
-  dockBg: '#DCE1E6',
+const FALLBACK_LIGHT = ThemeModule?.LIGHT_THEME || {
+  bg: '#E5E8EC',
+  surface: '#EEF1F4',
+  card: '#F7F9FA',
+  pill: '#EEF1F4',
+  border: '#CFD6DE',
+  text: '#1B2229',
+  sub: '#52606E',
+  subtext: '#52606E',
+  accent: '#0E8A7E',
+  accentSoft: 'rgba(14, 138, 126, 0.12)',
+  amber: '#C48B24',
+  amberSoft: 'rgba(196, 139, 36, 0.13)',
+  gold: '#C48B24',
+  dockBg: '#EEF1F4',
+  button: {
+    primaryBg: '#0E8A7E',
+    primaryText: '#FFFFFF',
+    secondaryBg: '#EEF1F4',
+    secondaryText: '#1B2229',
+  },
+  cards: {
+    default: { bg: '#F7F9FA', border: '#CFD6DE' },
+    inner: { bg: '#F7F9FA', border: 'rgba(196, 139, 36, 0.36)' },
+  },
 };
 
 class ModuleErrorBoundary extends React.Component {
@@ -434,51 +415,39 @@ function stripHtmlTags(str = '') {
 
 function resolveThemeTokens(themeMode, systemScheme) {
   try {
+    const palette =
+      typeof ThemeModule?.createScreenPalette === 'function'
+        ? ThemeModule.createScreenPalette(themeMode, systemScheme)
+        : typeof ThemeModule?.getTradeSetuuTheme === 'function'
+        ? ThemeModule.getTradeSetuuTheme(themeMode, systemScheme)
+        : null;
+
+    if (palette && typeof palette === 'object') {
+      const isDark = Boolean(palette.isDark);
+      return {
+        ...palette,
+        isDark,
+        themeString: isDark ? 'dark' : 'light',
+        sub: palette.sub || palette.subtext,
+      };
+    }
+
     const isDark =
       themeMode === 'System' ? systemScheme !== 'light' : themeMode === 'Dark';
-
-    let raw = isDark
-      ? ThemeModule?.DARK_THEME || ThemeModule?.darkTheme || FALLBACK_DARK
-      : ThemeModule?.LIGHT_THEME || ThemeModule?.lightTheme || FALLBACK_LIGHT;
-
-    if (typeof ThemeModule?.getTradeSetuuTheme === 'function') {
-      raw = ThemeModule.getTradeSetuuTheme(themeMode, systemScheme) || raw;
-    }
-
-    if (!raw || typeof raw !== 'object') {
-      raw = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-    }
-
     const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
     return {
+      ...base,
       isDark,
       themeString: isDark ? 'dark' : 'light',
-      bg: raw.bg || base.bg,
-      card: raw.card || raw.surface || base.card,
-      pill: raw.pill || raw.pillBg || base.pill,
-      border: raw.border || base.border,
-      text: raw.text || base.text,
-      sub: raw.sub || raw.subtext || raw.muted || base.subtext,
-      accent: raw.accent || base.accent,
-      accentSoft: raw.accentSoft || base.accentSoft,
-      gold: raw.gold || base.gold,
-      dockBg: raw.dockBg || base.dockBg,
+      sub: base.subtext,
     };
   } catch (e) {
     logDiagnostic('warn', 'ThemeResolver', 'Fell back to default theme tokens', e);
     return {
+      ...FALLBACK_DARK,
       isDark: true,
       themeString: 'dark',
-      bg: FALLBACK_DARK.bg,
-      card: FALLBACK_DARK.card,
-      pill: FALLBACK_DARK.pill,
-      border: FALLBACK_DARK.border,
-      text: FALLBACK_DARK.text,
       sub: FALLBACK_DARK.subtext,
-      accent: FALLBACK_DARK.accent,
-      accentSoft: FALLBACK_DARK.accentSoft,
-      gold: FALLBACK_DARK.gold,
-      dockBg: FALLBACK_DARK.dockBg,
     };
   }
 }
@@ -919,8 +888,14 @@ function TradeSetuuMainApp() {
     return chosen || 'हिन्दी';
   }, [contentLanguage, appLanguage]);
 
-  const T = resolveThemeTokens(themeMode, systemScheme);
+  const T = useMemo(
+    () => resolveThemeTokens(themeMode, systemScheme),
+    [themeMode, systemScheme]
+  );
   const { isDark, themeString } = T;
+  const primaryBtnBg = T.button?.primaryBg || T.accent;
+  const primaryBtnText = T.button?.primaryText || '#071716';
+  const innerCardStyle = T.cards?.inner || { bg: T.card, border: T.border };
 
   const syncedProfile = useMemo(
     () => ({
@@ -1001,7 +976,7 @@ function TradeSetuuMainApp() {
   const openSetuDeskView = useCallback(() => {
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
-    if (ConnectHomeScreen) setShowConnectScreen(true);
+    if (typeof ConnectHomeScreen === 'function') setShowConnectScreen(true);
     else setModal('chat');
   }, []);
 
@@ -1012,23 +987,22 @@ function TradeSetuuMainApp() {
     setShowSettingsScreen(true);
   }, []);
 
-  const handleDashboardNavigate = useCallback(
-    (moduleKey) => {
-      setShowBusinessDashboard(false);
-      if (moduleKey === 'docforge' && DocForgeMakerScreen) {
-        setShowDocForgeScreen(true);
-      } else if (moduleKey === 'logistics') {
-        switchTab('logistics');
-      } else if (moduleKey === 'setu_desk' && ConnectHomeScreen) {
-        setShowConnectScreen(true);
-      } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
-        setProfileScreenOpen(true);
-      } else if (moduleKey === 'wallet') {
-        setModal('sub');
-      }
-    },
-    []
-  );
+  const handleDashboardNavigate = useCallback((moduleKey) => {
+    setShowBusinessDashboard(false);
+    if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
+      setShowDocForgeScreen(true);
+    } else if (moduleKey === 'logistics') {
+      setShowCreatePostScreen(false);
+      setShowSettingsScreen(false);
+      setActiveTab('logistics');
+    } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
+      setShowConnectScreen(true);
+    } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
+      setProfileScreenOpen(true);
+    } else if (moduleKey === 'wallet') {
+      setModal('sub');
+    }
+  }, []);
 
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
@@ -1505,7 +1479,7 @@ function TradeSetuuMainApp() {
   };
 
   const renderBrandHeader = ({ onBack: customBack, title: customTitle = '' } = {}) => {
-    if (!TradeSetuuHeader) return null;
+    if (typeof TradeSetuuHeader !== 'function') return null;
     return (
       <TradeSetuuHeader
         searchQuery={customBack ? '' : searchQuery}
@@ -1518,12 +1492,13 @@ function TradeSetuuMainApp() {
         onOpenSettings={openSettingsView}
         isDark={isDark}
         theme={themeString}
+        palette={T}
         fontScale={fontScale}
       />
     );
   };
 
-  if (showSplash && SplashScreen) {
+  if (showSplash && typeof SplashScreen === 'function') {
     return (
       <SplashScreen
         onFinish={() => setShowSplash(false)}
@@ -1562,8 +1537,8 @@ function TradeSetuuMainApp() {
           value={loginMobile}
           onChangeText={setLoginMobile}
         />
-        <TouchableOpacity style={[styles.mBtn, { backgroundColor: T.accent }]} onPress={() => setIsLoggedIn(true)}>
-          <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.continueBtn}</Text>
+        <TouchableOpacity style={[styles.mBtn, { backgroundColor: primaryBtnBg }]} onPress={() => setIsLoggedIn(true)}>
+          <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>{uiStrings.continueBtn}</Text>
         </TouchableOpacity>
       </SafeAreaView>
     );
@@ -1588,12 +1563,13 @@ function TradeSetuuMainApp() {
 
       {!showSettingsScreen && !showCreatePostScreen ? renderBrandHeader() : null}
 
-      {showSettingsScreen && SettingsScreen ? (
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
+      {showSettingsScreen && typeof SettingsScreen === 'function' ? (
+        <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <SettingsScreen
             theme={themeString}
             isDark={isDark}
             themeMode={themeMode}
+            palette={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
@@ -1605,11 +1581,12 @@ function TradeSetuuMainApp() {
             }}
           />
         </View>
-      ) : showCreatePostScreen && CreatePostScreen ? (
-        <View style={{ flex: 1, backgroundColor: T.bg }}>
+      ) : showCreatePostScreen && typeof CreatePostScreen === 'function' ? (
+        <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <CreatePostScreen
             theme={themeString}
             isDark={isDark}
+            palette={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             onClose={() => setShowCreatePostScreen(false)}
@@ -1640,10 +1617,11 @@ function TradeSetuuMainApp() {
         </View>
       ) : (
         <>
-          {activeTab === 'feed' && HomeScreen && (
+          {activeTab === 'feed' && typeof HomeScreen === 'function' && (
             <HomeScreen
               theme={themeString}
               isDark={isDark}
+              palette={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
               posts={posts}
@@ -1677,11 +1655,12 @@ function TradeSetuuMainApp() {
             />
           )}
 
-          {activeTab === 'mandi' && MarketPulseScreen && (
-            <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {activeTab === 'mandi' && typeof MarketPulseScreen === 'function' && (
+            <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <MarketPulseScreen
                 theme={themeString}
                 isDark={isDark}
+                palette={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onBackToApp={() => switchTab('feed')}
@@ -1689,11 +1668,12 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'logistics' && GlobalLogisticsHubScreen && (
-            <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {activeTab === 'logistics' && typeof GlobalLogisticsHubScreen === 'function' && (
+            <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <GlobalLogisticsHubScreen
                 theme={themeString}
                 isDark={isDark}
+                palette={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onExitHub={() => switchTab('feed')}
@@ -1701,11 +1681,12 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'services' && ServiceHubScreen && (
-            <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {activeTab === 'services' && typeof ServiceHubScreen === 'function' && (
+            <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <ServiceHubScreen
                 theme={themeString}
                 isDark={isDark}
+                palette={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 isPaid={isPaid}
@@ -1717,10 +1698,11 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {TradeBottomNav && (
+          {typeof TradeBottomNav === 'function' && (
             <TradeBottomNav
               activeTab={activeTab}
               isDark={isDark}
+              palette={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
               onSelectTab={switchTab}
@@ -1740,7 +1722,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowBusinessDashboard(false),
             title: appLanguage === 'हिन्दी' ? 'बिज़नेस डैशबोर्ड' : 'Business Dashboard',
           })}
-          {BusinessDashboardScreen ? (
+          {typeof BusinessDashboardScreen === 'function' ? (
             <ModuleErrorBoundary
               label="Business Dashboard"
               onError={(err) =>
@@ -1751,22 +1733,24 @@ function TradeSetuuMainApp() {
                 profile={syncedProfile}
                 summaryData={dashboardSummary}
                 isDark={isDark}
+                theme={T}
                 themeColors={T}
+                palette={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onNavigateModule={handleDashboardNavigate}
               />
             </ModuleErrorBoundary>
           ) : (
-            <SafeAreaView style={errStyles.root}>
-              <View style={errStyles.card}>
-                <Text style={errStyles.title}>Business Dashboard</Text>
-                <Text style={errStyles.msg}>BusinessDashboardScreen module is not available.</Text>
+            <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
+              <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
+                <Text style={[errStyles.title, { color: T.text }]}>Business Dashboard</Text>
+                <Text style={[errStyles.msg, { color: T.sub }]}>BusinessDashboardScreen module is not available.</Text>
                 <TouchableOpacity
-                  style={errStyles.btn}
+                  style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
                   onPress={() => setShowBusinessDashboard(false)}
                 >
-                  <Text style={errStyles.btnTxt}>{uiStrings.closeModal}</Text>
+                  <Text style={[errStyles.btnTxt, { color: primaryBtnText }]}>{uiStrings.closeModal}</Text>
                 </TouchableOpacity>
               </View>
             </SafeAreaView>
@@ -1775,7 +1759,7 @@ function TradeSetuuMainApp() {
       </Modal>
 
       {/* DocForge Screen */}
-      {DocForgeMakerScreen ? (
+      {typeof DocForgeMakerScreen === 'function' ? (
         <Modal
           visible={showDocForgeScreen}
           animationType="slide"
@@ -1787,7 +1771,14 @@ function TradeSetuuMainApp() {
               title: 'DocForge',
             })}
             <ModuleErrorBoundary label="DocForge">
-              <DocForgeMakerScreen onBack={() => setShowDocForgeScreen(false)} />
+              <DocForgeMakerScreen
+                theme={T}
+                palette={T}
+                isDark={isDark}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+                onBack={() => setShowDocForgeScreen(false)}
+              />
             </ModuleErrorBoundary>
           </View>
         </Modal>
@@ -1804,7 +1795,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowNotificationsScreen(false),
             title: appLanguage === 'हिन्दी' ? 'नोटिफिकेशंस' : 'Notifications',
           })}
-          {NotificationsScreen ? (
+          {typeof NotificationsScreen === 'function' ? (
             <ModuleErrorBoundary
               label="Notifications"
               onError={(err) =>
@@ -1814,6 +1805,7 @@ function TradeSetuuMainApp() {
               <NotificationsScreen
                 visible={showNotificationsScreen}
                 theme={themeString}
+                palette={T}
                 isDark={isDark}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
@@ -1822,7 +1814,7 @@ function TradeSetuuMainApp() {
                 onPrefsChange={(nextPrefs) => setNotifPrefs(nextPrefs)}
                 onNavigateTarget={(target) => {
                   setShowNotificationsScreen(false);
-                  if (target?.module === 'connect' && ConnectHomeScreen) {
+                  if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
                     switchTab('mandi');
@@ -1833,15 +1825,15 @@ function TradeSetuuMainApp() {
               />
             </ModuleErrorBoundary>
           ) : (
-            <SafeAreaView style={errStyles.root}>
-              <View style={errStyles.card}>
-                <Text style={errStyles.title}>Notifications Screen</Text>
-                <Text style={errStyles.msg}>Notifications module is not available.</Text>
+            <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
+              <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
+                <Text style={[errStyles.title, { color: T.text }]}>Notifications Screen</Text>
+                <Text style={[errStyles.msg, { color: T.sub }]}>Notifications module is not available.</Text>
                 <TouchableOpacity
-                  style={errStyles.btn}
+                  style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
                   onPress={() => setShowNotificationsScreen(false)}
                 >
-                  <Text style={errStyles.btnTxt}>{uiStrings.closeModal}</Text>
+                  <Text style={[errStyles.btnTxt, { color: primaryBtnText }]}>{uiStrings.closeModal}</Text>
                 </TouchableOpacity>
               </View>
             </SafeAreaView>
@@ -1868,6 +1860,7 @@ function TradeSetuuMainApp() {
               isSaved={profileSaved}
               isDark={isDark}
               themeColors={T}
+              palette={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
               onRenderHeader={({ onBack: screenBack, title: screenTitle }) =>
@@ -1893,7 +1886,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {!copilotOpen && SetuAiFloatingTrigger ? (
+      {!copilotOpen && typeof SetuAiFloatingTrigger === 'function' ? (
         <ModuleErrorBoundary
           label="SETU AI Trigger"
           onError={(err) =>
@@ -1905,15 +1898,16 @@ function TradeSetuuMainApp() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={onRetry}
-                style={errStyles.diagChip}
+                style={[errStyles.diagChip, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}
               >
-                <Text style={[errStyles.diagChipTxt, { fontSize: fs(11) }]}>AI Trigger Retry</Text>
+                <Text style={[errStyles.diagChipTxt, { color: T.text, fontSize: fs(11) }]}>AI Trigger Retry</Text>
               </TouchableOpacity>
             );
           }}
         >
           <SetuAiFloatingTrigger
             isDark={isDark}
+            palette={T}
             mode={triggerMode}
             initialPosition={triggerPositionRef.current}
             onPositionChange={handleTriggerPositionChange}
@@ -1922,23 +1916,23 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {ConnectHomeScreen ? (
+      {typeof ConnectHomeScreen === 'function' ? (
         <ModuleErrorBoundary
           label="Setu Desk"
           fallback={
             showConnectScreen ? (
               <Modal visible={showConnectScreen} transparent animationType="slide">
                 <View style={styles.modalOverlay}>
-                  <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                  <View style={[styles.modalBox, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
                     <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Setu Desk</Text>
                     <Text style={{ color: T.sub, fontSize: fs(13) }}>
                       Setu Desk encountered a temporary issue. Please reopen or continue on Feed.
                     </Text>
                     <TouchableOpacity
-                      style={[styles.mBtn, { backgroundColor: T.accent, marginTop: 12 }]}
+                      style={[styles.mBtn, { backgroundColor: primaryBtnBg, marginTop: 12 }]}
                       onPress={() => setShowConnectScreen(false)}
                     >
-                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
+                      <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1948,6 +1942,8 @@ function TradeSetuuMainApp() {
         >
           <ConnectHomeScreen
             visible={showConnectScreen}
+            palette={T}
+            isDark={isDark}
             appLanguage={appLanguage}
             fontScale={fontScale}
             onClose={() => setShowConnectScreen(false)}
@@ -1955,7 +1951,7 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {copilotOpen && SetuAiCopilotScreen ? (
+      {copilotOpen && typeof SetuAiCopilotScreen === 'function' ? (
         <ModuleErrorBoundary
           label="Setu Workspace"
           onError={(err) =>
@@ -1964,12 +1960,12 @@ function TradeSetuuMainApp() {
           renderFallback={({ errorMessage, onRetry }) => (
             <Modal visible={copilotOpen} transparent animationType="fade">
               <View style={styles.modalOverlay}>
-                <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+                <View style={[styles.modalBox, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
                   <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Setu Workspace</Text>
                   <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.5) }}>
                     Workspace window could not open right now.
                   </Text>
-                  <Text style={{ color: T.gold, fontSize: fs(11.5), marginTop: 8, lineHeight: Math.round(fs(11.5) * 1.5) }}>
+                  <Text style={{ color: T.amber || T.gold, fontSize: fs(11.5), marginTop: 8, lineHeight: Math.round(fs(11.5) * 1.5) }}>
                     Diagnostic: {errorMessage || 'Unknown error'}
                   </Text>
                   <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
@@ -1980,10 +1976,10 @@ function TradeSetuuMainApp() {
                       <Text style={[styles.mBtnTxt, { color: T.text, fontSize: fs(13) }]}>Retry</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[styles.mBtn, { backgroundColor: T.accent }]}
+                      style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                       onPress={handleCloseCopilot}
                     >
-                      <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
+                      <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>{uiStrings.closeModal}</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -1993,6 +1989,7 @@ function TradeSetuuMainApp() {
         >
           <SetuAiCopilotScreen
             isDark={isDark}
+            palette={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             floatingWindow={copilotFloating}
@@ -2017,7 +2014,7 @@ function TradeSetuuMainApp() {
 
       <Modal visible={Boolean(draftPreviewText)} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+          <View style={[styles.modalBox, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
             <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>{uiStrings.draftReady}</Text>
             <ScrollView style={{ maxHeight: 220, marginBottom: 10 }}>
               <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.55) }}>
@@ -2034,10 +2031,10 @@ function TradeSetuuMainApp() {
                 <Text style={[styles.mBtnTxt, { color: T.text, fontSize: fs(13) }]}>{uiStrings.shareCopy}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.mBtn, { backgroundColor: T.accent }]}
+                style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                 onPress={() => setDraftPreviewText('')}
               >
-                <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.done}</Text>
+                <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>{uiStrings.done}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -2046,7 +2043,7 @@ function TradeSetuuMainApp() {
 
       <Modal visible={!!selectedNews} transparent animationType="slide">
         <SafeAreaView style={styles.readerBackdrop}>
-          <View style={[styles.readerCard, { backgroundColor: T.card, borderColor: T.border }]}>
+          <View style={[styles.readerCard, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
             <View style={[styles.readerHeader, { borderBottomColor: T.border }]}>
               <Text style={{ color: T.accent, fontSize: fs(12), fontWeight: '800', flex: 1 }} numberOfLines={1}>
                 {selectedNews?.source || 'EXIM News'} • {selectedNews?.date || ''}
@@ -2080,10 +2077,10 @@ function TradeSetuuMainApp() {
 
               {selectedNews?.url ? (
                 <TouchableOpacity
-                  style={[styles.mBtn, { backgroundColor: T.accent }]}
+                  style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                   onPress={() => openFilteredLink(selectedNews.url)}
                 >
-                  <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Open Source Link →</Text>
+                  <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Open Source Link →</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -2094,7 +2091,7 @@ function TradeSetuuMainApp() {
       <Modal visible={!!modal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
-            <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+            <View style={[styles.modalBox, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
               {modal === 'ad' && (
                 <View>
                   <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>
@@ -2122,17 +2119,17 @@ function TradeSetuuMainApp() {
                         style={[
                           styles.chipBtn,
                           { borderColor: T.border },
-                          adBudget === b && { backgroundColor: T.accent, borderColor: T.accent },
+                          adBudget === b && { backgroundColor: primaryBtnBg, borderColor: primaryBtnBg },
                         ]}
                       >
-                        <Text style={{ color: adBudget === b ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                        <Text style={{ color: adBudget === b ? primaryBtnText : T.text, fontSize: fs(11), fontWeight: '800' }}>
                           ₹{b} Boost
                         </Text>
                       </TouchableOpacity>
                     ))}
                   </View>
                   <TouchableOpacity
-                    style={[styles.mBtn, { backgroundColor: T.accent }]}
+                    style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                     onPress={() => {
                       if (vaultBalance < adBudget) {
                         Alert.alert('Low Balance', 'Add funds to Setuu Vault first.');
@@ -2159,7 +2156,7 @@ function TradeSetuuMainApp() {
                       setModal(null);
                     }}
                   >
-                    <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Pay ₹{adBudget} & Boost</Text>
+                    <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Pay ₹{adBudget} & Boost</Text>
                   </TouchableOpacity>
                 </View>
               )}
@@ -2179,10 +2176,10 @@ function TradeSetuuMainApp() {
                         style={[
                           styles.chipBtn,
                           { borderColor: T.border },
-                          subRole === r.id && { backgroundColor: T.accent, borderColor: T.accent },
+                          subRole === r.id && { backgroundColor: primaryBtnBg, borderColor: primaryBtnBg },
                         ]}
                       >
-                        <Text style={{ color: subRole === r.id ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                        <Text style={{ color: subRole === r.id ? primaryBtnText : T.text, fontSize: fs(11), fontWeight: '800' }}>
                           {r.label}
                         </Text>
                       </TouchableOpacity>
@@ -2190,19 +2187,19 @@ function TradeSetuuMainApp() {
                   </ScrollView>
                   {subRole === 'commodity_broker' ? (
                     <View>
-                      <Text style={{ color: T.accent, fontSize: fs(11), fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
+                      <Text style={{ color: T.amber || T.accent, fontSize: fs(11), fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
                       <Text style={{ color: T.text, fontSize: fs(22), fontWeight: '900', marginVertical: 6 }}>
                         ₹11,499 Only
                       </Text>
                       <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.accent }]}
+                        style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                         onPress={() => {
                           setIsPaid(true);
                           setPlanLabel('Commodity Broker (₹11,499)');
                           setModal(null);
                         }}
                       >
-                        <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Activate Commodity Broker — ₹11,499</Text>
+                        <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Activate Commodity Broker — ₹11,499</Text>
                       </TouchableOpacity>
                     </View>
                   ) : (
@@ -2215,10 +2212,10 @@ function TradeSetuuMainApp() {
                             style={[
                               styles.chipBtn,
                               { borderColor: T.border },
-                              billingCycle === c && { backgroundColor: T.accent, borderColor: T.accent },
+                              billingCycle === c && { backgroundColor: primaryBtnBg, borderColor: primaryBtnBg },
                             ]}
                           >
-                            <Text style={{ color: billingCycle === c ? '#E7EDF2' : T.text, fontSize: fs(11), fontWeight: '800' }}>
+                            <Text style={{ color: billingCycle === c ? primaryBtnText : T.text, fontSize: fs(11), fontWeight: '800' }}>
                               {c === 'yearly' ? 'Yearly' : 'Monthly'}
                             </Text>
                           </TouchableOpacity>
@@ -2234,14 +2231,14 @@ function TradeSetuuMainApp() {
                             : '₹1,499 / Month'}
                       </Text>
                       <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: T.accent }]}
+                        style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
                         onPress={() => {
                           setIsPaid(true);
                           setPlanLabel('Pro Member');
                           setModal(null);
                         }}
                       >
-                        <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>Activate Plan</Text>
+                        <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Activate Plan</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -2271,7 +2268,7 @@ function TradeSetuuMainApp() {
 
       <Modal visible={!!commentPost} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: T.card, borderColor: T.accent }]}>
+          <View style={[styles.modalBox, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
             <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>
               {uiStrings.commentsTitle} — {commentPost?.trader_name}
             </Text>
@@ -2288,7 +2285,7 @@ function TradeSetuuMainApp() {
               onChangeText={setCommentText}
             />
             <TouchableOpacity
-              style={[styles.mBtn, { backgroundColor: T.accent }]}
+              style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
               onPress={() => {
                 if (!commentText.trim()) return;
                 setPosts(
@@ -2302,7 +2299,7 @@ function TradeSetuuMainApp() {
                 setCommentPost(null);
               }}
             >
-              <Text style={[styles.mBtnTxt, { fontSize: fs(13) }]}>{uiStrings.postComment}</Text>
+              <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>{uiStrings.postComment}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={{ marginTop: 10, alignItems: 'center' }} onPress={() => setCommentPost(null)}>
               <Text style={{ color: T.sub, fontSize: fs(12) }}>{uiStrings.closeModal}</Text>
@@ -2311,7 +2308,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {SideDrawer ? (
+      {typeof SideDrawer === 'function' ? (
         <ModuleErrorBoundary
           label="Side Drawer"
           onError={(err) => logDiagnostic('error', 'SideDrawer', 'Drawer render error', err)}
@@ -2320,6 +2317,8 @@ function TradeSetuuMainApp() {
             visible={drawerOpen}
             appLanguage={appLanguage}
             fontScale={fontScale}
+            palette={T}
+            isDark={isDark}
             onClose={() => setDrawerOpen(false)}
             profile={{
               ...syncedProfile,
@@ -2340,7 +2339,7 @@ function TradeSetuuMainApp() {
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
               setDrawerOpen(false);
-              if (SetuAiCopilotScreen) setCopilotOpen(true);
+              if (typeof SetuAiCopilotScreen === 'function') setCopilotOpen(true);
             }}
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
@@ -2404,13 +2403,13 @@ export default function App() {
 const errStyles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0C141D',
+    backgroundColor: '#181C20',
     justifyContent: 'center',
     padding: 20,
   },
   card: {
-    backgroundColor: '#151F29',
-    borderColor: '#1AB3A6',
+    backgroundColor: '#20262C',
+    borderColor: '#17A99B',
     borderWidth: 1,
     borderRadius: 16,
     padding: 18,
@@ -2419,9 +2418,9 @@ const errStyles = StyleSheet.create({
     margin: 12,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: '#151F29',
+    backgroundColor: '#20262C',
     borderWidth: 1,
-    borderColor: '#C9B89A',
+    borderColor: '#E6B65C',
   },
   diagChip: {
     position: 'absolute',
@@ -2429,39 +2428,39 @@ const errStyles = StyleSheet.create({
     bottom: 92,
     zIndex: 95,
     elevation: 18,
-    backgroundColor: '#151F29',
-    borderColor: '#C9B89A',
+    backgroundColor: '#20262C',
+    borderColor: '#E6B65C',
     borderWidth: 1,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: 10,
   },
   diagChipTxt: {
-    color: '#E7EDF2',
+    color: '#F1F4F7',
     fontSize: 11,
     fontWeight: '800',
   },
   title: {
-    color: '#E7EDF2',
+    color: '#F1F4F7',
     fontSize: 15,
     fontWeight: '900',
     marginBottom: 6,
   },
   msg: {
-    color: '#9AA8B6',
+    color: '#A6B2BE',
     fontSize: 12.5,
     lineHeight: 18,
   },
   btn: {
     marginTop: 10,
     alignSelf: 'flex-start',
-    backgroundColor: '#1AB3A6',
+    backgroundColor: '#17A99B',
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 8,
   },
   btnTxt: {
-    color: '#E7EDF2',
+    color: '#071716',
     fontSize: 12,
     fontWeight: '800',
   },
@@ -2484,17 +2483,17 @@ const styles = StyleSheet.create({
     height: 225,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#050C14',
+    backgroundColor: '#14181C',
     alignItems: 'center',
     justifyContent: 'center',
   },
   videoThumb: { width: '100%', height: '100%', opacity: 0.75 },
   videoBadge: {
     position: 'absolute',
-    color: '#E7EDF2',
+    color: '#F1F4F7',
     fontSize: 12.5,
     fontWeight: '800',
-    backgroundColor: 'rgba(0,0,0,0.68)',
+    backgroundColor: 'rgba(20, 24, 28, 0.78)',
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 8,
@@ -2556,7 +2555,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
 
-  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#1A2736', alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#283038', alignItems: 'center', justifyContent: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 16 },
   modalBox: { borderRadius: 16, padding: 16, borderWidth: 1 },
   mHead: { fontSize: 16, fontWeight: '900', marginBottom: 10 },
@@ -2568,8 +2567,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 9,
   },
-  mBtn: { flex: 1, backgroundColor: '#1AB3A6', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
-  mBtnTxt: { color: '#E7EDF2', fontSize: 13, fontWeight: '900' },
+  mBtn: { flex: 1, backgroundColor: '#17A99B', borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  mBtnTxt: { color: '#071716', fontSize: 13, fontWeight: '900' },
   chipBtn: {
     paddingHorizontal: 10,
     paddingVertical: 7,
