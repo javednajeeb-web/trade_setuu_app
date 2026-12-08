@@ -1,50 +1,86 @@
 /**
- * Trade SETUU — Storefront & 2-Page Quick Company Profile Component
+ * Trade SETUU — Digital Storefront & 2-Page Quick Company Profile Component
  * File: src/src/features/profile/components/StorefrontPreview.js
- *
- * Includes:
- * 1. Storefront Catalog overview (1st Page Identity, Middle Products with tier limits, Last Page Contact + Unique Profile/Setu Desk QR)
- * 2. Shareable Web Store URL & Catalog PDF export hooks
- * 3. Max 2-Page Editable Quick Company Profile modal with product/variety picker,
- *    monthly supply capacity, payment terms, theme presets, and SETU AI one-click Apply.
- * 4. Teal + Soft Amber visual hierarchy.
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
+  Image,
   TouchableOpacity,
   ScrollView,
   TextInput,
   Modal,
   StyleSheet,
   Share,
+  Linking,
   Alert,
 } from 'react-native';
 
+const DEFAULT_PRODUCTS = [
+  {
+    id: 'def_basmati',
+    name: '1121 Sella Basmati Rice',
+    category: 'Rice',
+    spec: 'Extra Long Grain · Sortex Clean · Moisture <12.5%',
+    moq: '1 x 20ft FCL (24 MT)',
+    priceLabel: 'FOB Quote on Request',
+    img: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=75',
+  },
+  {
+    id: 'def_parboiled',
+    name: 'Non-Basmati Parboiled Rice',
+    category: 'Rice',
+    spec: '5% Broken · Silky Polish · Export Grade',
+    moq: '1 x 20ft FCL (25 MT)',
+    priceLabel: 'FOB / CIF Quote on Request',
+    img: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=600&q=75',
+  },
+  {
+    id: 'def_maize',
+    name: 'Yellow Maize (Feed & Starch)',
+    category: 'Maize',
+    spec: 'Moisture <14% · Aflatoxin <20ppb · Bulk/Bagged',
+    moq: '500 MT',
+    priceLabel: 'CIF / FOB Quote on Request',
+    img: 'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=600&q=75',
+  },
+  {
+    id: 'def_turmeric',
+    name: 'Turmeric (Whole & Powder)',
+    category: 'Turmeric',
+    spec: 'High Curcumin · Sun-Dried · Food Grade',
+    moq: '5 MT',
+    priceLabel: 'On Enquiry',
+    img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&w=600&q=75',
+  },
+  {
+    id: 'def_spices',
+    name: 'Export Spices & Whole Masala',
+    category: 'Spices',
+    spec: 'Cleaned & Graded · Export Packaging Ready',
+    moq: '2 MT',
+    priceLabel: 'On Enquiry',
+    img: 'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=75',
+  },
+];
+
 const STOREFRONT_STRINGS = {
   English: {
-    headerTitle: 'Storefront & Buyer Catalog',
-    headerSub: 'Share live web store URL, full PDF catalog, or a 2-page quick company profile',
-    storeUrlLabel: 'Shareable Store URL',
-    copyOrShareUrl: 'Share Web Link',
-    catalogStructureTitle: 'Catalog Structure (PDF & Web)',
-    page1Title: 'Page 1 · Brand & Overview',
-    page1Desc: 'Company logo, business overview, location & verification status',
-    pageMiddleTitle: 'Middle · Product Catalog',
-    pageMiddleDesc: 'Selected or all products with specs, MOQ & quote options',
-    pageLastTitle: 'Last Page · Contact & Unique QR',
-    pageLastDesc: 'Authorized contact info + Unique Profile QR & Setu Desk QR',
-    minProductHint: 'Tip: Add at least 5 products for a complete storefront catalog.',
-    betaLimitBadge: 'Beta Mode · Unlimited testing (Live: Free up to 10 products, Paid Unlimited)',
-    freeLimitBadge: 'Free Plan · Up to 10 products (Upgrade for Unlimited)',
-    paidLimitBadge: 'Premium Plan · Unlimited products',
+    headerTitle: 'Digital Storefront',
+    headerSub: 'Verified export showcase, product specifications & buyer connect',
+    storeUrlLabel: 'Storefront Link',
+    copyOrShareUrl: 'Share Link',
+    productsHeading: 'Products & Specifications',
+    moqLabel: 'MOQ',
+    capacityTitle: 'Supply & Trade Terms',
+    monthlyCapacityLabel: 'Monthly Supply Capacity',
+    paymentTermsLabel: 'Payment & Delivery Terms',
+    sendEnquiry: 'Send Enquiry',
+    viewCatalogPdf: 'View Catalog PDF',
     exportCatalogPdf: 'Share Catalog PDF',
     openTwoPageProfile: '2-Page Company Profile',
-    qrSectionTitle: 'Unique Buyer Connect QRs',
-    profileQrLabel: 'Unique Profile QR',
-    deskQrLabel: 'Setu Desk QR',
     modalTitle: 'Quick Company Profile (Max 2 Pages)',
     modalSub: 'Tailor a crisp 2-page profile for a specific buyer inquiry',
     themeLabel: 'Trade SETUU Theme',
@@ -60,36 +96,29 @@ const STOREFRONT_STRINGS = {
     selectProductsLabel: 'Select Products / Varieties for Buyer',
     quickAddPlaceholder: 'Quick add product/variety (e.g., 1121 Sella Basmati)...',
     quickAddBtn: '+ Add',
-    capacityLabel: 'Monthly Supply Capacity',
+    capacityInputLabel: 'Monthly Supply Capacity',
     capacityPlaceholder: 'e.g., 500 MT / Month or 20 Containers / Month',
-    paymentTermsLabel: 'Payment & Trade Terms',
+    paymentInputLabel: 'Payment & Trade Terms',
     paymentTermsPlaceholder: 'e.g., LC at Sight, 30% Advance + 70% against BL, FOB/CIF',
     previewTwoPage: 'Preview 2-Page Layout',
     exportTwoPagePdf: 'Generate 2-Page PDF',
-    closeBtn: 'Close',
     noProductsYet: 'No products added yet. Use Quick Add above to include items.',
+    enquirySentTitle: 'Enquiry Ready',
   },
   हिन्दी: {
-    headerTitle: 'स्टोरफ़्रंट और बायर कैटलॉग',
-    headerSub: 'लाइव वेब स्टोर लिंक, पूरा PDF कैटलॉग या 2-पेज की कंपनी प्रोफ़ाइल शेयर करें',
-    storeUrlLabel: 'शेयर करने योग्य स्टोर URL',
-    copyOrShareUrl: 'वेब लिंक शेयर करें',
-    catalogStructureTitle: 'कैटलॉग संरचना (PDF और वेब)',
-    page1Title: 'पहला पेज · लोगो और कंपनी ओवरव्यू',
-    page1Desc: 'कंपनी लोगो, परिचय, लोकेशन और सत्यापन स्थिति',
-    pageMiddleTitle: 'बीच के पेजेज़ · प्रोडक्ट कैटलॉग',
-    pageMiddleDesc: 'चुने हुए या सभी प्रोडक्ट्स, स्पेसिफिकेशन, MOQ और कोट विकल्प',
-    pageLastTitle: 'आखिरी पेज · कॉन्टैक्ट और यूनिक QR',
-    pageLastDesc: 'अनुमति प्राप्त कॉन्टैक्ट + यूनिक Profile QR और Setu Desk QR',
-    minProductHint: 'सुझाव: बेहतर स्टोरफ़्रंट के लिए कम से कम 5 प्रोडक्ट्स जोड़ें।',
-    betaLimitBadge: 'बीटा मोड · अनलिमिटेड टेस्टिंग (लाइव: Free में 10 तक, Paid में Unlimited)',
-    freeLimitBadge: 'Free प्लान · अधिकतम 10 प्रोडक्ट्स (Unlimited के लिए अपग्रेड करें)',
-    paidLimitBadge: 'Premium प्लान · अनलिमिटेड प्रोडक्ट्स',
+    headerTitle: 'डिजिटल स्टोरफ़्रंट',
+    headerSub: 'सत्यापित एक्सपोर्ट शोकेस, प्रोडक्ट स्पेसिफिकेशन और बायर कनेक्ट',
+    storeUrlLabel: 'स्टोरफ़्रंट लिंक',
+    copyOrShareUrl: 'लिंक शेयर करें',
+    productsHeading: 'प्रोडक्ट्स और स्पेसिफिकेशन्स',
+    moqLabel: 'MOQ',
+    capacityTitle: 'सप्लाई और ट्रेड शर्तें',
+    monthlyCapacityLabel: 'मासिक सप्लाई क्षमता',
+    paymentTermsLabel: 'पेमेंट और डिलीवरी शर्तें',
+    sendEnquiry: 'इन्क्वायरी भेजें',
+    viewCatalogPdf: 'कैटलॉग PDF देखें',
     exportCatalogPdf: 'कैटलॉग PDF शेयर करें',
     openTwoPageProfile: '2-पेज कंपनी प्रोफ़ाइल',
-    qrSectionTitle: 'यूनिक बायर कनेक्ट QR कोड्स',
-    profileQrLabel: 'यूनिक प्रोफ़ाइल QR',
-    deskQrLabel: 'सेतु डेस्क QR',
     modalTitle: 'क्विक कंपनी प्रोफ़ाइल (अधिकतम 2 पेज)',
     modalSub: 'बायर की खास मांग के हिसाब से 2-पेज की सटीक प्रोफ़ाइल तैयार करें',
     themeLabel: 'Trade SETUU थीम',
@@ -105,14 +134,14 @@ const STOREFRONT_STRINGS = {
     selectProductsLabel: 'बायर के लिए प्रोडक्ट्स / वैरायटी चुनें',
     quickAddPlaceholder: 'नया प्रोडक्ट/वैरायटी जोड़ें (जैसे 1121 Sella Rice)...',
     quickAddBtn: '+ जोड़ें',
-    capacityLabel: 'मासिक सप्लाई क्षमता (Monthly Capacity)',
+    capacityInputLabel: 'मासिक सप्लाई क्षमता (Monthly Capacity)',
     capacityPlaceholder: 'जैसे 500 MT / माह या 20 कंटेनर / माह',
-    paymentTermsLabel: 'पेमेंट और ट्रेड शर्तें',
+    paymentInputLabel: 'पेमेंट और ट्रेड शर्तें',
     paymentTermsPlaceholder: 'जैसे LC at Sight, 30% Advance + 70% BL, FOB/CIF',
     previewTwoPage: '2-पेज प्रीव्यू देखें',
     exportTwoPagePdf: '2-पेज PDF बनाएँ',
-    closeBtn: 'बंद करें',
     noProductsYet: 'अभी कोई प्रोडक्ट नहीं है। ऊपर Quick Add से जोड़ें।',
+    enquirySentTitle: 'इन्क्वायरी तैयार',
   },
 };
 
@@ -132,18 +161,19 @@ function sanitizeSlug(raw) {
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'company'
+      .replace(/^-|-$/g, '') || 'uaexim'
   );
 }
 
 export default function StorefrontPreview({
   profile = {},
   products = [],
-  isBetaMode = true,
+  isVisitorView = false,
   isDark = true,
   themeColors = null,
   appLanguage = 'English',
   fontScale = 1,
+  onSendEnquiry,
   onShareWebStore,
   onExportCatalogPdf,
   onExportTwoPageProfilePdf,
@@ -157,16 +187,9 @@ export default function StorefrontPreview({
 
   const business = profile?.business || {};
   const storefront = profile?.storefront || {};
-  const subscription = profile?.subscription || {};
   const visibility = profile?.visibility || {};
 
-  const isPaidPlan =
-    subscription?.status === 'active' &&
-    Boolean(subscription?.plan) &&
-    String(subscription.plan).toLowerCase() !== 'free';
-
-  const slug = sanitizeSlug(storefront.slug || business.companyName || 'company');
-
+  const slug = sanitizeSlug(storefront.slug || business.companyName || 'uaexim');
   const shareableStoreUrl = `https://tradesetuu.com/store/${slug}`;
   const uniqueProfileQrPayload = `tradesetuu://profile/${slug}`;
   const uniqueDeskQrPayload = `tradesetuu://setu-desk/${slug}`;
@@ -174,8 +197,8 @@ export default function StorefrontPreview({
   const [builderOpen, setBuilderOpen] = useState(false);
   const [selectedThemeId, setSelectedThemeId] = useState('setuu_teal_amber');
   const [customOverview, setCustomOverview] = useState(business.description || '');
-  const [monthlyCapacity, setMonthlyCapacity] = useState('');
-  const [paymentTerms, setPaymentTerms] = useState('');
+  const [monthlyCapacity, setMonthlyCapacity] = useState(business.supplyCapacity || '');
+  const [paymentTerms, setPaymentTerms] = useState(business.paymentTerms || '');
   const [quickItemText, setQuickItemText] = useState('');
   const [localAddedItems, setLocalAddedItems] = useState([]);
   const [selectedItemIds, setSelectedItemIds] = useState({});
@@ -188,6 +211,18 @@ export default function StorefrontPreview({
       setCustomOverview(business.description);
     }
   }, [business.description, customOverview]);
+
+  useEffect(() => {
+    if (!monthlyCapacity && business.supplyCapacity) {
+      setMonthlyCapacity(business.supplyCapacity);
+    }
+  }, [business.supplyCapacity, monthlyCapacity]);
+
+  useEffect(() => {
+    if (!paymentTerms && business.paymentTerms) {
+      setPaymentTerms(business.paymentTerms);
+    }
+  }, [business.paymentTerms, paymentTerms]);
 
   const palette = useMemo(() => {
     const base = isDark
@@ -237,16 +272,38 @@ export default function StorefrontPreview({
     };
   }, [themeColors, isDark]);
 
+  const displayProducts = useMemo(() => {
+    const sourceList =
+      Array.isArray(products) && products.length > 0 ? products : DEFAULT_PRODUCTS;
+    return sourceList.map((p, i) => {
+      const fallback = DEFAULT_PRODUCTS[i % DEFAULT_PRODUCTS.length];
+      const showPrice = storefront.showProductPrices !== false;
+      return {
+        id: p.id || `prod_${i}`,
+        name: p.productName || p.name || fallback.name,
+        category: p.category || fallback.category,
+        spec:
+          p.spec ||
+          p.description ||
+          [p.variety, p.grade].filter(Boolean).join(' · ') ||
+          fallback.spec,
+        moq: p.moq || fallback.moq,
+        priceLabel: showPrice
+          ? p.price || p.priceLabel || fallback.priceLabel
+          : 'Quote on Request',
+        img: p.imageUrl || p.img || fallback.img,
+      };
+    });
+  }, [products, storefront.showProductPrices]);
+
   const combinedItems = useMemo(() => {
-    const base = Array.isArray(products)
-      ? products.map((p, i) => ({
-          id: p.id || `prod_${i}`,
-          name: p.productName || p.name || `Item ${i + 1}`,
-          meta: [p.category, p.variety, p.grade].filter(Boolean).join(' · '),
-        }))
-      : [];
+    const base = displayProducts.map((p) => ({
+      id: p.id,
+      name: p.name,
+      meta: [p.category, p.moq].filter(Boolean).join(' · '),
+    }));
     return [...base, ...localAddedItems];
-  }, [products, localAddedItems]);
+  }, [displayProducts, localAddedItems]);
 
   const activeTheme = useMemo(
     () => PROFILE_THEMES.find((t) => t.id === selectedThemeId) || PROFILE_THEMES[0],
@@ -294,7 +351,7 @@ export default function StorefrontPreview({
       } catch (_e) {}
     }
 
-    const companyLabel = business.companyName || 'Our company';
+    const companyLabel = business.companyName || 'UA EXIM Overseas';
     const selectedNames = combinedItems
       .filter((it) => selectedItemIds[it.id])
       .map((it) => it.name)
@@ -338,30 +395,53 @@ export default function StorefrontPreview({
     } catch (_e) {}
   };
 
-  const handleExportFullCatalog = () => {
+  const handleEnquiryPress = (productItem = null) => {
+    const companyName = business.companyName || 'UA EXIM Overseas';
+    const enquiryPayload = {
+      companyName,
+      storeUrl: shareableStoreUrl,
+      product: productItem || null,
+    };
+    if (typeof onSendEnquiry === 'function') {
+      onSendEnquiry(enquiryPayload);
+      return;
+    }
+    const text = productItem
+      ? `Hello ${companyName}, enquiry regarding ${productItem.name} (${productItem.moq}). Store: ${shareableStoreUrl}`
+      : `Hello ${companyName}, trade enquiry via ${shareableStoreUrl}`;
+
+    if (visibility.businessPhone !== 'private' && business.businessPhone) {
+      const cleanPhone = String(business.businessPhone).replace(/[^0-9]/g, '');
+      if (cleanPhone) {
+        Linking.openURL(
+          `https://wa.me/${cleanPhone}?text=${encodeURIComponent(text)}`
+        ).catch(() => {});
+        return;
+      }
+    }
+    Alert.alert(strings.enquirySentTitle, text);
+  };
+
+  const handleCatalogPdfPress = () => {
     const payload = {
       type: 'FULL_CATALOG_PDF',
-      page1: {
-        companyName: business.companyName || '',
-        logoUrl: business.logoUrl || null,
-        overview: business.description || '',
-        location: [business.city, business.state, business.country].filter(Boolean).join(', '),
-      },
-      products: combinedItems,
+      companyName: business.companyName || 'UA EXIM Overseas',
+      storeUrl: shareableStoreUrl,
+      products: displayProducts,
       lastPage: {
         storeUrl: shareableStoreUrl,
         profileQr: uniqueProfileQrPayload,
         deskQr: uniqueDeskQrPayload,
-        showContactDetails: Boolean(storefront.showContactDetails),
-        email: visibility.businessEmail !== 'private' ? business.businessEmail : null,
-        phone: visibility.businessPhone !== 'private' ? business.businessPhone : null,
       },
     };
     if (typeof onExportCatalogPdf === 'function') {
       onExportCatalogPdf(payload);
       return;
     }
-    Alert.alert(strings.exportCatalogPdf, shareableStoreUrl);
+    Alert.alert(
+      isVisitorView ? strings.viewCatalogPdf : strings.exportCatalogPdf,
+      `${business.companyName || 'UA EXIM Overseas'} · ${displayProducts.length} products`
+    );
   };
 
   const handleExportTwoPage = () => {
@@ -395,11 +475,12 @@ export default function StorefrontPreview({
     );
   };
 
-  const limitBadgeText = isBetaMode
-    ? strings.betaLimitBadge
-    : isPaidPlan
-    ? strings.paidLimitBadge
-    : strings.freeLimitBadge;
+  const capacityText =
+    monthlyCapacity || business.supplyCapacity || '500+ MT / Month · Export Ready';
+  const termsText =
+    paymentTerms ||
+    business.paymentTerms ||
+    'FOB / CIF · LC at Sight or Advance + BL against Inspection';
 
   return (
     <View style={[styles.wrap, style]}>
@@ -409,13 +490,14 @@ export default function StorefrontPreview({
           { backgroundColor: palette.card, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(15) }]}>
+        <Text style={[styles.sectionTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
           {strings.headerTitle}
         </Text>
         <Text style={[styles.sectionSub, { color: palette.subtext, fontSize: fs(12) }]}>
           {strings.headerSub}
         </Text>
 
+        {/* Store URL Pill */}
         <View
           style={[
             styles.urlBox,
@@ -427,502 +509,559 @@ export default function StorefrontPreview({
               {strings.storeUrlLabel}
             </Text>
             <Text
-              style={[styles.urlValue, { color: palette.teal, fontSize: fs(12.5) }]}
+              style={[styles.urlValue, { color: palette.teal, fontSize: fs(12) }]}
               numberOfLines={1}
             >
               {shareableStoreUrl}
             </Text>
           </View>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleShareUrlPress}
-            style={[styles.urlShareBtn, { backgroundColor: palette.teal }]}
-          >
-            <Text style={[styles.urlShareBtnTxt, { fontSize: fs(11.5) }]}>
-              {strings.copyOrShareUrl}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View
-          style={[
-            styles.infoBanner,
-            { backgroundColor: palette.amberSoft, borderColor: palette.amber },
-          ]}
-        >
-          <Text style={[styles.infoBannerTxt, { color: palette.text, fontSize: fs(11.5) }]}>
-            {limitBadgeText}
-          </Text>
-          {combinedItems.length < 5 ? (
-            <Text style={[styles.minHintTxt, { color: palette.amber, fontSize: fs(11) }]}>
-              {strings.minProductHint}
-            </Text>
+          {!isVisitorView ? (
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleShareUrlPress}
+              style={[styles.urlShareBtn, { backgroundColor: palette.teal }]}
+            >
+              <Text style={[styles.urlShareBtnTxt, { fontSize: fs(11.5) }]}>
+                {strings.copyOrShareUrl}
+              </Text>
+            </TouchableOpacity>
           ) : null}
         </View>
 
-        <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
-          {strings.catalogStructureTitle}
+        {/* Visual Product Cards */}
+        <Text style={[styles.subHeading, { color: palette.text, fontSize: fs(13.5) }]}>
+          {strings.productsHeading}
         </Text>
 
-        <View style={styles.pagesList}>
-          {[
-            { key: 'p1', title: strings.page1Title, desc: strings.page1Desc, accent: palette.teal },
-            { key: 'pm', title: strings.pageMiddleTitle, desc: strings.pageMiddleDesc, accent: palette.amber },
-            { key: 'pl', title: strings.pageLastTitle, desc: strings.pageLastDesc, accent: palette.teal },
-          ].map((item) => (
+        <View style={styles.productList}>
+          {displayProducts.map((prod) => (
             <View
-              key={item.key}
+              key={prod.id}
               style={[
-                styles.pageItem,
+                styles.productCard,
                 { backgroundColor: palette.surface, borderColor: palette.border },
               ]}
             >
-              <Text style={[styles.pageItemTitle, { color: item.accent, fontSize: fs(12.5) }]}>
-                {item.title}
-              </Text>
-              <Text style={[styles.pageItemDesc, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                {item.desc}
-              </Text>
+              <Image
+                source={{ uri: prod.img }}
+                style={styles.productThumb}
+                resizeMode="cover"
+              />
+              <View style={styles.productInfo}>
+                <View style={styles.productTopRow}>
+                  <Text
+                    style={[styles.productName, { color: palette.text, fontSize: fs(13) }]}
+                    numberOfLines={1}
+                  >
+                    {prod.name}
+                  </Text>
+                  <Text
+                    style={[styles.productPrice, { color: palette.amber, fontSize: fs(11) }]}
+                    numberOfLines={1}
+                  >
+                    {prod.priceLabel}
+                  </Text>
+                </View>
+
+                <Text
+                  style={[styles.productSpec, { color: palette.subtext, fontSize: fs(11) }]}
+                  numberOfLines={2}
+                >
+                  {prod.spec}
+                </Text>
+
+                <View style={styles.productBottomRow}>
+                  <Text
+                    style={[styles.productMoq, { color: palette.teal, fontSize: fs(11) }]}
+                    numberOfLines={1}
+                  >
+                    {`${strings.moqLabel}: ${prod.moq}`}
+                  </Text>
+
+                  {isVisitorView ? (
+                    <TouchableOpacity
+                      onPress={() => handleEnquiryPress(prod)}
+                      style={[styles.miniEnquiryBtn, { backgroundColor: palette.teal }]}
+                    >
+                      <Text style={[styles.miniEnquiryTxt, { fontSize: fs(10.5) }]}>
+                        {strings.sendEnquiry}
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              </View>
             </View>
           ))}
         </View>
 
-        <Text style={[styles.subHeading, { color: palette.amber, fontSize: fs(13) }]}>
-          {strings.qrSectionTitle}
-        </Text>
-        <View style={styles.qrRow}>
-          <View
-            style={[
-              styles.qrCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.qrIcon, { color: palette.teal, fontSize: fs(18) }]}>
-              ⊞
-            </Text>
-            <Text style={[styles.qrTitle, { color: palette.text, fontSize: fs(12) }]}>
-              {strings.profileQrLabel}
+        {/* Supply Capacity & Trade Terms */}
+        <View
+          style={[
+            styles.termsBox,
+            { backgroundColor: palette.surface, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.termsHeading, { color: palette.amber, fontSize: fs(12.5) }]}>
+            {strings.capacityTitle}
+          </Text>
+          <View style={styles.termsLine}>
+            <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>
+              {strings.monthlyCapacityLabel}
             </Text>
             <Text
-              style={[styles.qrPayload, { color: palette.subtext, fontSize: fs(10) }]}
+              style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '800' }}
               numberOfLines={1}
             >
-              {uniqueProfileQrPayload}
+              {capacityText}
             </Text>
           </View>
-
-          <View
-            style={[
-              styles.qrCard,
-              { backgroundColor: palette.surface, borderColor: palette.border },
-            ]}
-          >
-            <Text style={[styles.qrIcon, { color: palette.amber, fontSize: fs(18) }]}>
-              ◈
-            </Text>
-            <Text style={[styles.qrTitle, { color: palette.text, fontSize: fs(12) }]}>
-              {strings.deskQrLabel}
+          <View style={[styles.termsLine, { marginTop: 6 }]}>
+            <Text style={{ color: palette.subtext, fontSize: fs(11.5) }}>
+              {strings.paymentTermsLabel}
             </Text>
             <Text
-              style={[styles.qrPayload, { color: palette.subtext, fontSize: fs(10) }]}
-              numberOfLines={1}
+              style={{ color: palette.text, fontSize: fs(11.5), fontWeight: '700', flex: 1, textAlign: 'right' }}
+              numberOfLines={2}
             >
-              {uniqueDeskQrPayload}
+              {termsText}
             </Text>
           </View>
         </View>
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleExportFullCatalog}
-            style={[
-              styles.secondaryActionBtn,
-              { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-            ]}
-          >
-            <Text style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}>
-              {`▤ ${strings.exportCatalogPdf}`}
-            </Text>
-          </TouchableOpacity>
+        {/* Mode-aware CTA Buttons: Visitor vs Owner */}
+        {isVisitorView ? (
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleCatalogPdfPress}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+              ]}
+            >
+              <Text style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}>
+                {`📄 ${strings.viewCatalogPdf}`}
+              </Text>
+            </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setBuilderOpen(true)}
-            style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
-          >
-            <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
-              {`✎ ${strings.openTwoPageProfile}`}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handleEnquiryPress(null)}
+              style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
+            >
+              <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
+                {`✉ ${strings.sendEnquiry}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleCatalogPdfPress}
+              style={[
+                styles.secondaryActionBtn,
+                { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+              ]}
+            >
+              <Text style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}>
+                {`▤ ${strings.exportCatalogPdf}`}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setBuilderOpen(true)}
+              style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
+            >
+              <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
+                {`✎ ${strings.openTwoPageProfile}`}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      <Modal
-        visible={builderOpen}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setBuilderOpen(false)}
-      >
-        <View style={styles.modalBackdrop}>
-          <View
-            style={[
-              styles.modalSheet,
-              { backgroundColor: palette.card, borderColor: palette.border },
-            ]}
-          >
-            <View style={[styles.modalHeader, { borderBottomColor: palette.divider }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
-                  {strings.modalTitle}
-                </Text>
-                <Text style={[styles.modalSub, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                  {strings.modalSub}
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setBuilderOpen(false)}
-                style={[styles.closePill, { backgroundColor: palette.surface }]}
-              >
-                <Text style={[styles.closePillTxt, { color: palette.text, fontSize: fs(13) }]}>
-                  ✕
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.modalBody}
+      {/* Owner-only 2-Page Company Profile Builder Modal */}
+      {!isVisitorView ? (
+        <Modal
+          visible={builderOpen}
+          animationType="slide"
+          transparent
+          onRequestClose={() => setBuilderOpen(false)}
+        >
+          <View style={styles.modalBackdrop}>
+            <View
+              style={[
+                styles.modalSheet,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
             >
-              <Text style={[styles.fieldLabel, { color: palette.amber, fontSize: fs(12) }]}>
-                {strings.themeLabel}
-              </Text>
-              <View style={styles.themeRow}>
-                {PROFILE_THEMES.map((th) => {
-                  const active = th.id === selectedThemeId;
-                  return (
-                    <TouchableOpacity
-                      key={th.id}
-                      onPress={() => setSelectedThemeId(th.id)}
-                      style={[
-                        styles.themeChip,
-                        {
-                          backgroundColor: th.bg,
-                          borderColor: active ? th.border : palette.border,
-                          borderWidth: active ? 2 : 1,
-                        },
-                      ]}
-                    >
-                      <Text style={{ color: '#FFFFFF', fontSize: fs(10.5), fontWeight: '800' }} numberOfLines={1}>
-                        {th.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
+              <View style={[styles.modalHeader, { borderBottomColor: palette.divider }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { color: palette.amber, fontSize: fs(15.5) }]}>
+                    {strings.modalTitle}
+                  </Text>
+                  <Text style={[styles.modalSub, { color: palette.subtext, fontSize: fs(11.5) }]}>
+                    {strings.modalSub}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setBuilderOpen(false)}
+                  style={[styles.closePill, { backgroundColor: palette.surface }]}
+                >
+                  <Text style={[styles.closePillTxt, { color: palette.text, fontSize: fs(13) }]}>
+                    ✕
+                  </Text>
+                </TouchableOpacity>
               </View>
 
-              <View
-                style={[
-                  styles.pageBlock,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.modalBody}
               >
-                <Text style={[styles.pageBlockHeader, { color: palette.teal, fontSize: fs(13) }]}>
-                  {strings.pageOneHeading}
+                <Text style={[styles.fieldLabel, { color: palette.amber, fontSize: fs(12) }]}>
+                  {strings.themeLabel}
                 </Text>
-
-                <Text style={[styles.fieldLabel, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                  {strings.overviewInputLabel}
-                </Text>
-                <TextInput
-                  value={customOverview}
-                  onChangeText={setCustomOverview}
-                  placeholder={strings.overviewPlaceholder}
-                  placeholderTextColor={palette.subtext}
-                  multiline
-                  style={[
-                    styles.textArea,
-                    {
-                      color: palette.text,
-                      backgroundColor: palette.card,
-                      borderColor: palette.border,
-                      fontSize: fs(12.5),
-                    },
-                  ]}
-                />
-
-                <View style={styles.aiBtnRow}>
-                  <TouchableOpacity
-                    onPress={() => handleRequestAiHelp('draft', 'overview')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.teal, backgroundColor: palette.tealSoft }]}
-                  >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.teal, fontSize: fs(11.5) }]}>
-                      {`🤖 ${strings.askAiDraft}`}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    onPress={() => handleRequestAiHelp('polish', 'overview')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
-                  >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
-                      {`✨ ${strings.askAiPolish}`}
-                    </Text>
-                  </TouchableOpacity>
+                <View style={styles.themeRow}>
+                  {PROFILE_THEMES.map((th) => {
+                    const active = th.id === selectedThemeId;
+                    return (
+                      <TouchableOpacity
+                        key={th.id}
+                        onPress={() => setSelectedThemeId(th.id)}
+                        style={[
+                          styles.themeChip,
+                          {
+                            backgroundColor: th.bg,
+                            borderColor: active ? th.border : palette.border,
+                            borderWidth: active ? 2 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{ color: '#FFFFFF', fontSize: fs(10.5), fontWeight: '800' }}
+                          numberOfLines={1}
+                        >
+                          {th.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
 
-                {aiSuggestedText ? (
-                  <View
-                    style={[
-                      styles.aiSuggestionCard,
-                      { backgroundColor: palette.card, borderColor: palette.amber },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.aiSuggestionHead,
-                        { color: palette.amber, fontSize: fs(11.5) },
-                      ]}
-                    >
-                      {strings.aiSuggestionTitle}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.aiSuggestionBody,
-                        { color: palette.text, fontSize: fs(12) },
-                      ]}
-                    >
-                      {aiSuggestedText}
-                    </Text>
-                    <View style={styles.aiSuggestionActions}>
-                      <TouchableOpacity
-                        onPress={handleApplyAiSuggestion}
-                        style={[styles.applyBtn, { backgroundColor: palette.teal }]}
-                      >
-                        <Text style={[styles.applyBtnTxt, { fontSize: fs(11.5) }]}>
-                          {strings.applyOneClick}
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => setAiSuggestedText('')}
-                        style={styles.dismissBtn}
-                      >
-                        <Text style={{ color: palette.subtext, fontSize: fs(11.5), fontWeight: '700' }}>
-                          {strings.dismissAi}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ) : null}
-              </View>
+                <View
+                  style={[
+                    styles.pageBlock,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Text style={[styles.pageBlockHeader, { color: palette.teal, fontSize: fs(13) }]}>
+                    {strings.pageOneHeading}
+                  </Text>
 
-              <View
-                style={[
-                  styles.pageBlock,
-                  { backgroundColor: palette.surface, borderColor: palette.border },
-                ]}
-              >
-                <Text style={[styles.pageBlockHeader, { color: palette.amber, fontSize: fs(13) }]}>
-                  {strings.pageTwoHeading}
-                </Text>
-
-                <Text style={[styles.fieldLabel, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                  {strings.selectProductsLabel}
-                </Text>
-
-                <View style={styles.quickAddRow}>
+                  <Text style={[styles.fieldLabel, { color: palette.subtext, fontSize: fs(11.5) }]}>
+                    {strings.overviewInputLabel}
+                  </Text>
                   <TextInput
-                    value={quickItemText}
-                    onChangeText={setQuickItemText}
-                    placeholder={strings.quickAddPlaceholder}
+                    value={customOverview}
+                    onChangeText={setCustomOverview}
+                    placeholder={strings.overviewPlaceholder}
                     placeholderTextColor={palette.subtext}
+                    multiline
                     style={[
-                      styles.quickInput,
+                      styles.textArea,
                       {
                         color: palette.text,
                         backgroundColor: palette.card,
                         borderColor: palette.border,
-                        fontSize: fs(12),
+                        fontSize: fs(12.5),
                       },
                     ]}
                   />
-                  <TouchableOpacity
-                    onPress={handleQuickAdd}
-                    style={[styles.quickAddBtn, { backgroundColor: palette.amber }]}
-                  >
-                    <Text style={[styles.quickAddBtnTxt, { fontSize: fs(12) }]}>
-                      {strings.quickAddBtn}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
 
-                {combinedItems.length === 0 ? (
-                  <Text style={[styles.emptyTxt, { color: palette.subtext, fontSize: fs(11.5) }]}>
-                    {strings.noProductsYet}
-                  </Text>
-                ) : (
-                  <View style={styles.itemsWrap}>
-                    {combinedItems.map((item) => {
-                      const checked = Boolean(selectedItemIds[item.id]);
-                      return (
+                  <View style={styles.aiBtnRow}>
+                    <TouchableOpacity
+                      onPress={() => handleRequestAiHelp('draft', 'overview')}
+                      style={[
+                        styles.aiMiniBtn,
+                        { borderColor: palette.teal, backgroundColor: palette.tealSoft },
+                      ]}
+                    >
+                      <Text style={[styles.aiMiniBtnTxt, { color: palette.teal, fontSize: fs(11.5) }]}>
+                        {`🤖 ${strings.askAiDraft}`}
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => handleRequestAiHelp('polish', 'overview')}
+                      style={[
+                        styles.aiMiniBtn,
+                        { borderColor: palette.amber, backgroundColor: palette.amberSoft },
+                      ]}
+                    >
+                      <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
+                        {`✨ ${strings.askAiPolish}`}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {aiSuggestedText ? (
+                    <View
+                      style={[
+                        styles.aiSuggestionCard,
+                        { backgroundColor: palette.card, borderColor: palette.amber },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.aiSuggestionHead,
+                          { color: palette.amber, fontSize: fs(11.5) },
+                        ]}
+                      >
+                        {strings.aiSuggestionTitle}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.aiSuggestionBody,
+                          { color: palette.text, fontSize: fs(12) },
+                        ]}
+                      >
+                        {aiSuggestedText}
+                      </Text>
+                      <View style={styles.aiSuggestionActions}>
                         <TouchableOpacity
-                          key={item.id}
-                          onPress={() => toggleItemSelection(item.id)}
-                          style={[
-                            styles.itemChip,
-                            {
-                              backgroundColor: checked ? palette.tealSoft : palette.card,
-                              borderColor: checked ? palette.teal : palette.border,
-                            },
-                          ]}
+                          onPress={handleApplyAiSuggestion}
+                          style={[styles.applyBtn, { backgroundColor: palette.teal }]}
                         >
-                          <Text
-                            style={{
-                              color: checked ? palette.teal : palette.text,
-                              fontSize: fs(12),
-                              fontWeight: '700',
-                            }}
-                          >
-                            {`${checked ? '☑' : '☐'} ${item.name}`}
+                          <Text style={[styles.applyBtnTxt, { fontSize: fs(11.5) }]}>
+                            {strings.applyOneClick}
                           </Text>
                         </TouchableOpacity>
-                      );
-                    })}
+                        <TouchableOpacity
+                          onPress={() => setAiSuggestedText('')}
+                          style={styles.dismissBtn}
+                        >
+                          <Text style={{ color: palette.subtext, fontSize: fs(11.5), fontWeight: '700' }}>
+                            {strings.dismissAi}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View
+                  style={[
+                    styles.pageBlock,
+                    { backgroundColor: palette.surface, borderColor: palette.border },
+                  ]}
+                >
+                  <Text style={[styles.pageBlockHeader, { color: palette.amber, fontSize: fs(13) }]}>
+                    {strings.pageTwoHeading}
+                  </Text>
+
+                  <Text style={[styles.fieldLabel, { color: palette.subtext, fontSize: fs(11.5) }]}>
+                    {strings.selectProductsLabel}
+                  </Text>
+
+                  <View style={styles.quickAddRow}>
+                    <TextInput
+                      value={quickItemText}
+                      onChangeText={setQuickItemText}
+                      placeholder={strings.quickAddPlaceholder}
+                      placeholderTextColor={palette.subtext}
+                      style={[
+                        styles.quickInput,
+                        {
+                          color: palette.text,
+                          backgroundColor: palette.card,
+                          borderColor: palette.border,
+                          fontSize: fs(12),
+                        },
+                      ]}
+                    />
+                    <TouchableOpacity
+                      onPress={handleQuickAdd}
+                      style={[styles.quickAddBtn, { backgroundColor: palette.amber }]}
+                    >
+                      <Text style={[styles.quickAddBtnTxt, { fontSize: fs(12) }]}>
+                        {strings.quickAddBtn}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                )}
 
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: palette.subtext, fontSize: fs(11.5), marginTop: 10 },
-                  ]}
-                >
-                  {strings.capacityLabel}
-                </Text>
-                <TextInput
-                  value={monthlyCapacity}
-                  onChangeText={setMonthlyCapacity}
-                  placeholder={strings.capacityPlaceholder}
-                  placeholderTextColor={palette.subtext}
-                  style={[
-                    styles.singleInput,
-                    {
-                      color: palette.text,
-                      backgroundColor: palette.card,
-                      borderColor: palette.border,
-                      fontSize: fs(12.5),
-                    },
-                  ]}
-                />
+                  {combinedItems.length === 0 ? (
+                    <Text style={[styles.emptyTxt, { color: palette.subtext, fontSize: fs(11.5) }]}>
+                      {strings.noProductsYet}
+                    </Text>
+                  ) : (
+                    <View style={styles.itemsWrap}>
+                      {combinedItems.map((item) => {
+                        const checked = Boolean(selectedItemIds[item.id]);
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            onPress={() => toggleItemSelection(item.id)}
+                            style={[
+                              styles.itemChip,
+                              {
+                                backgroundColor: checked ? palette.tealSoft : palette.card,
+                                borderColor: checked ? palette.teal : palette.border,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={{
+                                color: checked ? palette.teal : palette.text,
+                                fontSize: fs(12),
+                                fontWeight: '700',
+                              }}
+                            >
+                              {`${checked ? '☑' : '☐'} ${item.name}`}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  )}
 
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: palette.subtext, fontSize: fs(11.5), marginTop: 10 },
-                  ]}
-                >
-                  {strings.paymentTermsLabel}
-                </Text>
-                <TextInput
-                  value={paymentTerms}
-                  onChangeText={setPaymentTerms}
-                  placeholder={strings.paymentTermsPlaceholder}
-                  placeholderTextColor={palette.subtext}
-                  multiline
-                  style={[
-                    styles.textArea,
-                    {
-                      color: palette.text,
-                      backgroundColor: palette.card,
-                      borderColor: palette.border,
-                      fontSize: fs(12.5),
-                    },
-                  ]}
-                />
-                <View style={styles.aiBtnRow}>
-                  <TouchableOpacity
-                    onPress={() => handleRequestAiHelp('draft', 'terms')}
-                    style={[styles.aiMiniBtn, { borderColor: palette.amber, backgroundColor: palette.amberSoft }]}
+                  <Text
+                    style={[
+                      styles.fieldLabel,
+                      { color: palette.subtext, fontSize: fs(11.5), marginTop: 10 },
+                    ]}
                   >
-                    <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
-                      {`🤖 ${strings.askAiDraft}`}
+                    {strings.capacityInputLabel}
+                  </Text>
+                  <TextInput
+                    value={monthlyCapacity}
+                    onChangeText={setMonthlyCapacity}
+                    placeholder={strings.capacityPlaceholder}
+                    placeholderTextColor={palette.subtext}
+                    style={[
+                      styles.singleInput,
+                      {
+                        color: palette.text,
+                        backgroundColor: palette.card,
+                        borderColor: palette.border,
+                        fontSize: fs(12.5),
+                      },
+                    ]}
+                  />
+
+                  <Text
+                    style={[
+                      styles.fieldLabel,
+                      { color: palette.subtext, fontSize: fs(11.5), marginTop: 10 },
+                    ]}
+                  >
+                    {strings.paymentInputLabel}
+                  </Text>
+                  <TextInput
+                    value={paymentTerms}
+                    onChangeText={setPaymentTerms}
+                    placeholder={strings.paymentTermsPlaceholder}
+                    placeholderTextColor={palette.subtext}
+                    multiline
+                    style={[
+                      styles.textArea,
+                      {
+                        color: palette.text,
+                        backgroundColor: palette.card,
+                        borderColor: palette.border,
+                        fontSize: fs(12.5),
+                      },
+                    ]}
+                  />
+                  <View style={styles.aiBtnRow}>
+                    <TouchableOpacity
+                      onPress={() => handleRequestAiHelp('draft', 'terms')}
+                      style={[
+                        styles.aiMiniBtn,
+                        { borderColor: palette.amber, backgroundColor: palette.amberSoft },
+                      ]}
+                    >
+                      <Text style={[styles.aiMiniBtnTxt, { color: palette.amber, fontSize: fs(11.5) }]}>
+                        {`🤖 ${strings.askAiDraft}`}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {showTwoPagePreview ? (
+                  <View
+                    style={[
+                      styles.previewCard,
+                      {
+                        backgroundColor: activeTheme.bg,
+                        borderColor: activeTheme.border,
+                      },
+                    ]}
+                  >
+                    <Text style={{ color: activeTheme.accent, fontSize: fs(12), fontWeight: '900' }}>
+                      {`PAGE 1 / 2 · ${business.companyName || 'Company Profile'}`}
+                    </Text>
+                    <Text style={{ color: '#F0F6FA', fontSize: fs(12), marginTop: 4 }}>
+                      {customOverview || strings.overviewPlaceholder}
+                    </Text>
+                    <View style={styles.previewDivider} />
+                    <Text style={{ color: activeTheme.border, fontSize: fs(12), fontWeight: '900' }}>
+                      PAGE 2 / 2 · PRODUCTS, CAPACITY & TERMS
+                    </Text>
+                    <Text style={{ color: '#F0F6FA', fontSize: fs(11.5), marginTop: 4 }}>
+                      {`Items: ${
+                        combinedItems
+                          .filter((it) => selectedItemIds[it.id])
+                          .map((it) => it.name)
+                          .join(', ') || 'All listed products'
+                      }`}
+                    </Text>
+                    {monthlyCapacity ? (
+                      <Text style={{ color: '#CBD5E1', fontSize: fs(11.5), marginTop: 2 }}>
+                        {`Capacity: ${monthlyCapacity}`}
+                      </Text>
+                    ) : null}
+                    {paymentTerms ? (
+                      <Text style={{ color: '#CBD5E1', fontSize: fs(11.5), marginTop: 2 }}>
+                        {`Terms: ${paymentTerms}`}
+                      </Text>
+                    ) : null}
+                    <Text style={{ color: activeTheme.accent, fontSize: fs(10.5), marginTop: 6 }}>
+                      {`QR: ${uniqueDeskQrPayload} · ${uniqueProfileQrPayload}`}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.actionRow}>
+                  <TouchableOpacity
+                    onPress={() => setShowTwoPagePreview((v) => !v)}
+                    style={[
+                      styles.secondaryActionBtn,
+                      { backgroundColor: palette.tealSoft, borderColor: palette.teal },
+                    ]}
+                  >
+                    <Text
+                      style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}
+                    >
+                      {strings.previewTwoPage}
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    onPress={handleExportTwoPage}
+                    style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
+                  >
+                    <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
+                      {strings.exportTwoPagePdf}
                     </Text>
                   </TouchableOpacity>
                 </View>
-              </View>
-
-              {showTwoPagePreview ? (
-                <View
-                  style={[
-                    styles.previewCard,
-                    {
-                      backgroundColor: activeTheme.bg,
-                      borderColor: activeTheme.border,
-                    },
-                  ]}
-                >
-                  <Text style={{ color: activeTheme.accent, fontSize: fs(12), fontWeight: '900' }}>
-                    {`PAGE 1 / 2 · ${business.companyName || 'Company Profile'}`}
-                  </Text>
-                  <Text style={{ color: '#F0F6FA', fontSize: fs(12), marginTop: 4 }}>
-                    {customOverview || strings.overviewPlaceholder}
-                  </Text>
-                  <View style={styles.previewDivider} />
-                  <Text style={{ color: activeTheme.border, fontSize: fs(12), fontWeight: '900' }}>
-                    PAGE 2 / 2 · PRODUCTS, CAPACITY & TERMS
-                  </Text>
-                  <Text style={{ color: '#F0F6FA', fontSize: fs(11.5), marginTop: 4 }}>
-                    {`Items: ${
-                      combinedItems
-                        .filter((it) => selectedItemIds[it.id])
-                        .map((it) => it.name)
-                        .join(', ') || 'All listed products'
-                    }`}
-                  </Text>
-                  {monthlyCapacity ? (
-                    <Text style={{ color: '#CBD5E1', fontSize: fs(11.5), marginTop: 2 }}>
-                      {`Capacity: ${monthlyCapacity}`}
-                    </Text>
-                  ) : null}
-                  {paymentTerms ? (
-                    <Text style={{ color: '#CBD5E1', fontSize: fs(11.5), marginTop: 2 }}>
-                      {`Terms: ${paymentTerms}`}
-                    </Text>
-                  ) : null}
-                  <Text style={{ color: activeTheme.accent, fontSize: fs(10.5), marginTop: 6 }}>
-                    {`QR: ${uniqueDeskQrPayload} · ${uniqueProfileQrPayload}`}
-                  </Text>
-                </View>
-              ) : null}
-
-              <View style={styles.actionRow}>
-                <TouchableOpacity
-                  onPress={() => setShowTwoPagePreview((v) => !v)}
-                  style={[
-                    styles.secondaryActionBtn,
-                    { backgroundColor: palette.tealSoft, borderColor: palette.teal },
-                  ]}
-                >
-                  <Text
-                    style={[styles.secondaryActionTxt, { color: palette.teal, fontSize: fs(12) }]}
-                  >
-                    {strings.previewTwoPage}
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={handleExportTwoPage}
-                  style={[styles.primaryActionBtn, { backgroundColor: palette.amber }]}
-                >
-                  <Text style={[styles.primaryActionTxt, { fontSize: fs(12) }]}>
-                    {strings.exportTwoPagePdf}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
+              </ScrollView>
+            </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
+      ) : null}
     </View>
   );
 }
@@ -935,7 +1074,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
-    gap: 10,
+    gap: 11,
   },
   sectionTitle: {
     fontWeight: '900',
@@ -967,62 +1106,85 @@ const styles = StyleSheet.create({
     color: '#06121C',
     fontWeight: '900',
   },
-  infoBanner: {
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 10,
-    gap: 3,
-  },
-  infoBannerTxt: {
-    fontWeight: '700',
-  },
-  minHintTxt: {
-    fontWeight: '600',
-  },
   subHeading: {
     fontWeight: '800',
     marginTop: 2,
   },
-  pagesList: {
-    gap: 7,
+  productList: {
+    gap: 9,
   },
-  pageItem: {
-    borderRadius: 11,
-    borderWidth: 1,
-    padding: 10,
-    gap: 2,
-  },
-  pageItemTitle: {
-    fontWeight: '800',
-  },
-  pageItemDesc: {
-    fontWeight: '500',
-  },
-  qrRow: {
+  productCard: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  qrCard: {
-    flex: 1,
     borderRadius: 12,
     borderWidth: 1,
-    padding: 10,
+    padding: 9,
+    gap: 10,
     alignItems: 'center',
+  },
+  productThumb: {
+    width: 72,
+    height: 72,
+    borderRadius: 10,
+  },
+  productInfo: {
+    flex: 1,
     gap: 3,
   },
-  qrIcon: {
-    fontWeight: '900',
+  productTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
-  qrTitle: {
+  productName: {
+    fontWeight: '800',
+    flex: 1,
+  },
+  productPrice: {
     fontWeight: '800',
   },
-  qrPayload: {
-    fontWeight: '600',
+  productSpec: {
+    fontWeight: '500',
+  },
+  productBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginTop: 2,
+  },
+  productMoq: {
+    fontWeight: '700',
+    flex: 1,
+  },
+  miniEnquiryBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 7,
+  },
+  miniEnquiryTxt: {
+    color: '#06121C',
+    fontWeight: '900',
+  },
+  termsBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 11,
+  },
+  termsHeading: {
+    fontWeight: '800',
+    marginBottom: 6,
+  },
+  termsLine: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 8,
   },
   actionRow: {
     flexDirection: 'row',
     gap: 8,
-    marginTop: 4,
+    marginTop: 2,
   },
   primaryActionBtn: {
     flex: 1,
