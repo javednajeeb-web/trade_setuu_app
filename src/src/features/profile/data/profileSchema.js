@@ -54,6 +54,7 @@ export const DEFAULT_PROFILE_DATA = Object.freeze({
     description: '',
     establishedYear: '',
     teamSize: '',
+    annualTurnover: '',
     address: '',
     city: '',
     state: '',
@@ -63,8 +64,13 @@ export const DEFAULT_PROFILE_DATA = Object.freeze({
     businessPhone: '',
     logoUrl: null,
     coverImageUrl: null,
+    iecCode: '',
     iecStatus: '',
+    gstNumber: '',
     gstStatus: '',
+    exportMarkets: '',
+    supplyCapacity: '',
+    moqSummary: '',
   },
   visibility: {
     address: 'public', // 'public' | 'private'
@@ -108,8 +114,12 @@ export const DEFAULT_PROFILE_DATA = Object.freeze({
   products: [],
 });
 
+function asObject(val) {
+  return val && typeof val === 'object' && !Array.isArray(val) ? val : {};
+}
+
 export function createNormalizedProfile(rawProfile = {}) {
-  const src = rawProfile && typeof rawProfile === 'object' ? rawProfile : {};
+  const src = asObject(rawProfile);
   const mode = Object.values(PROFILE_IDENTITY_MODES).includes(src.identityMode)
     ? src.identityMode
     : DEFAULT_PROFILE_DATA.identityMode;
@@ -120,39 +130,39 @@ export function createNormalizedProfile(rawProfile = {}) {
     identityMode: mode,
     personal: {
       ...DEFAULT_PROFILE_DATA.personal,
-      ...(src.personal || {}),
+      ...asObject(src.personal),
     },
     business: {
       ...DEFAULT_PROFILE_DATA.business,
-      ...(src.business || {}),
+      ...asObject(src.business),
     },
     visibility: {
       ...DEFAULT_PROFILE_DATA.visibility,
-      ...(src.visibility || {}),
+      ...asObject(src.visibility),
     },
     storefront: {
       ...DEFAULT_PROFILE_DATA.storefront,
-      ...(src.storefront || {}),
+      ...asObject(src.storefront),
     },
     verification: {
       ...DEFAULT_PROFILE_DATA.verification,
-      ...(src.verification || {}),
+      ...asObject(src.verification),
     },
     subscription: {
       ...DEFAULT_PROFILE_DATA.subscription,
-      ...(src.subscription || {}),
+      ...asObject(src.subscription),
     },
     responsePerformance: {
       ...DEFAULT_PROFILE_DATA.responsePerformance,
-      ...(src.responsePerformance || {}),
+      ...asObject(src.responsePerformance),
     },
     activityStats: {
       ...DEFAULT_PROFILE_DATA.activityStats,
-      ...(src.activityStats || {}),
+      ...asObject(src.activityStats),
     },
     ratingSummary: {
       ...DEFAULT_PROFILE_DATA.ratingSummary,
-      ...(src.ratingSummary || {}),
+      ...asObject(src.ratingSummary),
     },
     reviews: Array.isArray(src.reviews) ? src.reviews : [],
     documents: Array.isArray(src.documents) ? src.documents : [],
