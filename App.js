@@ -54,76 +54,116 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-function loadSafeComponent(paths, label) {
-  for (const p of paths) {
-    try {
-      const m = require(p);
-      const candidate = m?.default || m;
-      if (typeof candidate === 'function') {
-        return candidate;
-      }
-    } catch (_e) {}
-  }
-  logDiagnostic('warn', label, `Component not found in paths: ${paths.join(', ')}`);
-  return null;
+function toComponent(mod) {
+  const candidate = mod?.default || mod;
+  return typeof candidate === 'function' ? candidate : null;
 }
 
-function loadSafeModule(paths, label) {
-  for (const p of paths) {
-    try {
-      const m = require(p);
-      if (m && typeof m === 'object') {
-        return m;
-      }
-    } catch (_e) {}
-  }
-  logDiagnostic('warn', label, `Module not found in paths: ${paths.join(', ')}`);
-  return null;
+let SplashScreen = null;
+try {
+  SplashScreen = toComponent(require('./src/screens/SplashScreen'));
+} catch (e) {
+  logDiagnostic('warn', 'SplashScreen', 'SplashScreen not available', e);
 }
 
-const SplashScreen = loadSafeComponent(['./src/screens/SplashScreen'], 'SplashScreen');
-const HomeScreen = loadSafeComponent(['./src/screens/HomeScreen'], 'HomeScreen');
-const SideDrawer = loadSafeComponent(
-  ['./src/src/components/SideDrawer', './src/components/SideDrawer'],
-  'SideDrawer'
-);
-const BusinessDashboardScreen = loadSafeComponent(
-  ['./src/features/businessDashboard/screens/BusinessDashboardScreen'],
-  'BusinessDashboardScreen'
-);
-const DashboardServiceModule = loadSafeModule(
-  ['./src/features/businessDashboard/services/businessDashboardService'],
-  'businessDashboardService'
-);
-const DocForgeMakerScreen = loadSafeComponent(
-  [
-    './src/screens/DocForgeMakerScreen',
-    './src/features/docforge/screens/DocForgeMakerScreen',
-  ],
-  'DocForgeMakerScreen'
-);
-const SetuAiCopilotScreen = loadSafeComponent(
-  ['./src/screens/SetuAiCopilotV2Screen'],
-  'SetuAiCopilotScreen'
-);
-const SetuAiFloatingTrigger = loadSafeComponent(
-  ['./src/screens/SetuAiFloatingTrigger'],
-  'SetuAiFloatingTrigger'
-);
+let HomeScreen = null;
+try {
+  HomeScreen = toComponent(require('./src/screens/HomeScreen'));
+} catch (e) {
+  logDiagnostic('warn', 'HomeScreen', 'HomeScreen not available', e);
+}
 
-const MemoryEngineModule = loadSafeModule(
-  ['./src/features/ai_memory/services/setuMemoryEngine'],
-  'setuMemoryEngine'
-);
-const FileSystemModule = loadSafeModule(['expo-file-system'], 'expo-file-system');
-const SettingsSchemaModule = loadSafeModule(
-  ['./src/src/features/settingsSchema', './src/features/settingsSchema'],
-  'settingsSchema'
-);
-const SettingsStorageModule = loadSafeModule(
-  ['./src/src/features/settingsStorage', './src/features/settingsStorage'],
-  'settingsStorage'
-);
+let SideDrawer = null;
+try {
+  SideDrawer = toComponent(require('./src/src/components/SideDrawer'));
+} catch (_e1) {
+  try {
+    SideDrawer = toComponent(require('./src/components/SideDrawer'));
+  } catch (e2) {
+    logDiagnostic('warn', 'SideDrawer', 'SideDrawer not available', e2);
+  }
+}
+
+let BusinessDashboardScreen = null;
+try {
+  BusinessDashboardScreen = toComponent(
+    require('./src/features/businessDashboard/screens/BusinessDashboardScreen')
+  );
+} catch (e) {
+  logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e);
+}
+
+let DashboardServiceModule = null;
+try {
+  DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
+} catch (e) {
+  logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e);
+}
+
+let DocForgeMakerScreen = null;
+try {
+  DocForgeMakerScreen = toComponent(require('./src/screens/DocForgeMakerScreen'));
+} catch (_e1) {
+  try {
+    DocForgeMakerScreen = toComponent(
+      require('./src/features/docforge/screens/DocForgeMakerScreen')
+    );
+  } catch (e2) {
+    logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not yet linked', e2);
+  }
+}
+
+let SetuAiCopilotScreen = null;
+try {
+  SetuAiCopilotScreen = toComponent(require('./src/screens/SetuAiCopilotV2Screen'));
+} catch (e) {
+  logDiagnostic('warn', 'SetuAiCopilotScreen', 'SetuAiCopilotV2Screen not available', e);
+}
+
+let SetuAiFloatingTrigger = null;
+try {
+  const trigMod = require('./src/screens/SetuAiFloatingTrigger');
+  const candidate = trigMod?.SetuAiFloatingTrigger || trigMod?.default || trigMod;
+  SetuAiFloatingTrigger = typeof candidate === 'function' ? candidate : null;
+} catch (e) {
+  logDiagnostic('warn', 'SetuAiFloatingTrigger', 'SetuAiFloatingTrigger not available', e);
+}
+
+let MemoryEngineModule = null;
+try {
+  MemoryEngineModule = require('./src/features/ai_memory/services/setuMemoryEngine');
+} catch (e) {
+  logDiagnostic('warn', 'setuMemoryEngine', 'setuMemoryEngine not available', e);
+}
+
+let FileSystemModule = null;
+try {
+  FileSystemModule = require('expo-file-system');
+} catch (e) {
+  logDiagnostic('warn', 'expo-file-system', 'expo-file-system not available', e);
+}
+
+let SettingsSchemaModule = null;
+try {
+  SettingsSchemaModule = require('./src/src/features/settingsSchema');
+} catch (_e1) {
+  try {
+    SettingsSchemaModule = require('./src/features/settingsSchema');
+  } catch (e2) {
+    logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
+  }
+}
+
+let SettingsStorageModule = null;
+try {
+  SettingsStorageModule = require('./src/src/features/settingsStorage');
+} catch (_e1) {
+  try {
+    SettingsStorageModule = require('./src/features/settingsStorage');
+  } catch (e2) {
+    logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
+  }
+}
 
 function resolveFontScale(rawFontPref) {
   if (typeof rawFontPref === 'number' && Number.isFinite(rawFontPref)) {
