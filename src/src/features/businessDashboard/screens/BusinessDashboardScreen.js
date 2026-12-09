@@ -106,6 +106,8 @@ export default function BusinessDashboardScreen({
           tealSoft: 'rgba(23, 169, 155, 0.16)',
           amber: '#E6B65C',
           amberSoft: 'rgba(230, 182, 92, 0.16)',
+          danger: '#F87171',
+          dangerSoft: 'rgba(248, 113, 113, 0.16)',
           btnText: '#071716',
           innerBg: '#20262C',
           innerBorder: 'rgba(230, 182, 92, 0.34)',
@@ -121,6 +123,8 @@ export default function BusinessDashboardScreen({
           tealSoft: 'rgba(14, 138, 126, 0.12)',
           amber: '#C48B24',
           amberSoft: 'rgba(196, 139, 36, 0.13)',
+          danger: '#DC2626',
+          dangerSoft: 'rgba(220, 38, 38, 0.12)',
           btnText: '#FFFFFF',
           innerBg: '#F7F9FA',
           innerBorder: 'rgba(196, 139, 36, 0.36)',
@@ -138,6 +142,8 @@ export default function BusinessDashboardScreen({
       tealSoft: ext.accentSoft || ext.tealSoft || base.tealSoft,
       amber: ext.amber || ext.gold || base.amber,
       amberSoft: ext.amberSoft || base.amberSoft,
+      danger: ext.danger || base.danger,
+      dangerSoft: ext.dangerSoft || base.dangerSoft,
       btnText: ext.button?.primaryText || base.btnText,
       innerBg: ext.cards?.inner?.bg || ext.innerScreenBg || base.innerBg,
       innerBorder: ext.cards?.inner?.border || base.innerBorder,
@@ -169,6 +175,15 @@ export default function BusinessDashboardScreen({
 
   const safeSummary =
     summaryData && typeof summaryData === 'object' ? summaryData : {};
+
+  const handleNavigate = useCallback(
+    (moduleKey, payload = null) => {
+      if (typeof onNavigateModule === 'function') {
+        onNavigateModule(moduleKey, payload);
+      }
+    },
+    [onNavigateModule]
+  );
 
   const handleRefresh = useCallback(async () => {
     if (typeof onRefresh !== 'function') return;
@@ -309,9 +324,7 @@ export default function BusinessDashboardScreen({
         {/* Business Identity Card */}
         <TouchableOpacity
           activeOpacity={0.88}
-          onPress={() => {
-            if (typeof onNavigateModule === 'function') onNavigateModule('profile');
-          }}
+          onPress={() => handleNavigate('profile')}
           style={[
             styles.identityCard,
             { backgroundColor: palette.card, borderColor: palette.border },
