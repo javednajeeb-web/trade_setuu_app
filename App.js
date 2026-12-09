@@ -54,24 +54,29 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
+function isPlainFunction(fn) {
+  if (typeof fn !== 'function') return false;
+  try {
+    const src = Function.prototype.toString.call(fn);
+    if (/^\s*class\s/.test(src)) return false;
+  } catch (_e) {}
+  return true;
+}
+
 function extractComponent(mod, label) {
   if (!mod) {
     return { component: null, error: `${label}: module is null or undefined` };
   }
-  if (typeof mod === 'function') {
+  if (isPlainFunction(mod)) {
     return { component: mod, error: '' };
   }
-  if (typeof mod?.default === 'function') {
+  if (isPlainFunction(mod?.default)) {
     return { component: mod.default, error: '' };
   }
   if (typeof mod === 'object') {
-    const namedFn = Object.values(mod).find((val) => typeof val === 'function');
-    if (namedFn) {
-      return { component: namedFn, error: '' };
-    }
     return {
       component: null,
-      error: `${label}: Expected function export, got: object (keys: ${Object.keys(mod).join(', ') || 'none'})`,
+      error: `${label}: Expected function export, got: object`,
     };
   }
   return {
@@ -185,7 +190,7 @@ let SetuAiFloatingTrigger = null;
 try {
   const trigMod = require('./src/screens/SetuAiFloatingTrigger');
   const candidate = trigMod?.SetuAiFloatingTrigger || trigMod?.default || trigMod;
-  SetuAiFloatingTrigger = typeof candidate === 'function' ? candidate : null;
+  SetuAiFloatingTrigger = isPlainFunction(candidate) ? candidate : null;
 } catch (e) {
   logDiagnostic('warn', 'SetuAiFloatingTrigger', 'SetuAiFloatingTrigger not available', e);
 }
@@ -1113,7 +1118,7 @@ function TradeSetuuMainApp() {
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
-    if (typeof ConnectHomeScreen === 'function') setShowConnectScreen(true);
+    if (isPlainFunction(ConnectHomeScreen)) setShowConnectScreen(true);
     else setModal('chat');
   }, []);
 
@@ -1128,13 +1133,13 @@ function TradeSetuuMainApp() {
   const handleDashboardNavigate = useCallback((moduleKey) => {
     setShowBusinessDashboard(false);
     setShowTradeRadarScreen(false);
-    if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
+    if (moduleKey === 'docforge' && isPlainFunction(DocForgeMakerScreen)) {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
       setShowCreatePostScreen(false);
       setShowSettingsScreen(false);
       setActiveTab('logistics');
-    } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
+    } else if (moduleKey === 'setu_desk' && isPlainFunction(ConnectHomeScreen)) {
       setShowConnectScreen(true);
     } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
       setProfileScreenOpen(true);
@@ -1162,7 +1167,7 @@ function TradeSetuuMainApp() {
           summaryMsg
         )}`
       ).catch(() => {
-        if (typeof ConnectHomeScreen === 'function') {
+        if (isPlainFunction(ConnectHomeScreen)) {
           setShowTradeRadarScreen(false);
           setShowConnectScreen(true);
         }
@@ -1170,7 +1175,7 @@ function TradeSetuuMainApp() {
       return;
     }
 
-    if (typeof ConnectHomeScreen === 'function') {
+    if (isPlainFunction(ConnectHomeScreen)) {
       setShowTradeRadarScreen(false);
       setShowConnectScreen(true);
       return;
@@ -1670,7 +1675,7 @@ function TradeSetuuMainApp() {
   };
 
   const renderBrandHeader = ({ onBack: customBack, title: customTitle = '' } = {}) => {
-    if (typeof TradeSetuuHeader !== 'function') return null;
+    if (!isPlainFunction(TradeSetuuHeader)) return null;
     return (
       <TradeSetuuHeader
         searchQuery={customBack ? '' : searchQuery}
@@ -1689,7 +1694,7 @@ function TradeSetuuMainApp() {
     );
   };
 
-  if (showSplash && typeof SplashScreen === 'function') {
+  if (showSplash && isPlainFunction(SplashScreen)) {
     return (
       <SplashScreen
         onFinish={() => setShowSplash(false)}
@@ -1755,7 +1760,7 @@ function TradeSetuuMainApp() {
 
       {!showSettingsScreen && !showCreatePostScreen ? renderBrandHeader() : null}
 
-      {showSettingsScreen && typeof SettingsScreen === 'function' ? (
+      {showSettingsScreen && isPlainFunction(SettingsScreen) ? (
         <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <SettingsScreen
             theme={themeString}
@@ -1773,7 +1778,7 @@ function TradeSetuuMainApp() {
             }}
           />
         </View>
-      ) : showCreatePostScreen && typeof CreatePostScreen === 'function' ? (
+      ) : showCreatePostScreen && isPlainFunction(CreatePostScreen) ? (
         <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <CreatePostScreen
             theme={themeString}
@@ -1809,7 +1814,7 @@ function TradeSetuuMainApp() {
         </View>
       ) : (
         <>
-          {activeTab === 'feed' && typeof HomeScreen === 'function' && (
+          {activeTab === 'feed' && isPlainFunction(HomeScreen) && (
             <HomeScreen
               theme={themeString}
               isDark={isDark}
@@ -1847,7 +1852,7 @@ function TradeSetuuMainApp() {
             />
           )}
 
-          {activeTab === 'mandi' && typeof MarketPulseScreen === 'function' && (
+          {activeTab === 'mandi' && isPlainFunction(MarketPulseScreen) && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <MarketPulseScreen
                 theme={themeString}
@@ -1860,7 +1865,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'logistics' && typeof GlobalLogisticsHubScreen === 'function' && (
+          {activeTab === 'logistics' && isPlainFunction(GlobalLogisticsHubScreen) && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <GlobalLogisticsHubScreen
                 theme={themeString}
@@ -1873,7 +1878,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'services' && typeof ServiceHubScreen === 'function' && (
+          {activeTab === 'services' && isPlainFunction(ServiceHubScreen) && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <ServiceHubScreen
                 theme={themeString}
@@ -1890,7 +1895,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {typeof TradeBottomNav === 'function' && (
+          {isPlainFunction(TradeBottomNav) && (
             <TradeBottomNav
               activeTab={activeTab}
               isDark={isDark}
@@ -1914,7 +1919,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowTradeRadarScreen(false),
             title: appLanguage === 'हिन्दी' ? 'ट्रेड रडार' : 'Trade Radar',
           })}
-          {typeof TradeRadarScreen === 'function' ? (
+          {isPlainFunction(TradeRadarScreen) ? (
             <ModuleErrorBoundary
               label="Trade Radar"
               onError={(err) =>
@@ -1967,7 +1972,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowBusinessDashboard(false),
             title: appLanguage === 'हिन्दी' ? 'बिज़नेस डैशबोर्ड' : 'Business Dashboard',
           })}
-          {typeof BusinessDashboardScreen === 'function' ? (
+          {isPlainFunction(BusinessDashboardScreen) ? (
             <ModuleErrorBoundary
               label="Business Dashboard"
               onError={(err) =>
@@ -2006,7 +2011,7 @@ function TradeSetuuMainApp() {
       </Modal>
 
       {/* DocForge Screen */}
-      {typeof DocForgeMakerScreen === 'function' ? (
+      {isPlainFunction(DocForgeMakerScreen) ? (
         <Modal
           visible={showDocForgeScreen}
           animationType="slide"
@@ -2042,7 +2047,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowNotificationsScreen(false),
             title: appLanguage === 'हिन्दी' ? 'नोटिफिकेशंस' : 'Notifications',
           })}
-          {typeof NotificationsScreen === 'function' ? (
+          {isPlainFunction(NotificationsScreen) ? (
             <ModuleErrorBoundary
               label="Notifications"
               onError={(err) =>
@@ -2063,7 +2068,7 @@ function TradeSetuuMainApp() {
                   setShowNotificationsScreen(false);
                   if (target?.module === 'trade_radar') {
                     openTradeRadarView();
-                  } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
+                  } else if (target?.module === 'connect' && isPlainFunction(ConnectHomeScreen)) {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
                     switchTab('mandi');
@@ -2135,7 +2140,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {!copilotOpen && typeof SetuAiFloatingTrigger === 'function' ? (
+      {!copilotOpen && isPlainFunction(SetuAiFloatingTrigger) ? (
         <ModuleErrorBoundary
           label="SETU AI Trigger"
           onError={(err) =>
@@ -2165,7 +2170,7 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {typeof ConnectHomeScreen === 'function' ? (
+      {isPlainFunction(ConnectHomeScreen) ? (
         <ModuleErrorBoundary
           label="Setu Desk"
           fallback={
@@ -2200,7 +2205,7 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {copilotOpen && typeof SetuAiCopilotScreen === 'function' ? (
+      {copilotOpen && isPlainFunction(SetuAiCopilotScreen) ? (
         <ModuleErrorBoundary
           label="Setu Workspace"
           onError={(err) =>
@@ -2557,7 +2562,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {typeof SideDrawer === 'function' ? (
+      {isPlainFunction(SideDrawer) ? (
         <ModuleErrorBoundary
           label="Side Drawer"
           onError={(err) => logDiagnostic('error', 'SideDrawer', 'Drawer render error', err)}
@@ -2588,7 +2593,7 @@ function TradeSetuuMainApp() {
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
               setDrawerOpen(false);
-              if (typeof SetuAiCopilotScreen === 'function') setCopilotOpen(true);
+              if (isPlainFunction(SetuAiCopilotScreen)) setCopilotOpen(true);
             }}
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
