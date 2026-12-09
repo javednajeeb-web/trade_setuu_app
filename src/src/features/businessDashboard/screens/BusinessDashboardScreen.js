@@ -1,6 +1,6 @@
 /**
- * Trade SETUU — Business Dashboard Screen (v2.0)
- * File: src/features/businessDashboard/screens/BusinessDashboardScreen.js
+ * Trade SETUU — Business Dashboard Screen (v2.1)
+ * File: src/src/features/businessDashboard/screens/BusinessDashboardScreen.js
  *
  * Connected Business Control Centre with two top toggles:
  * 1. Business Overview (DashboardOverviewPage)
@@ -18,23 +18,25 @@ import {
   StatusBar,
 } from 'react-native';
 
-let DashboardOverviewPage = null;
-try {
-  const m = require('../components/DashboardOverviewPage');
-  const candidate = m?.default || m;
-  DashboardOverviewPage = typeof candidate === 'function' ? candidate : null;
-} catch (_e) {
-  DashboardOverviewPage = null;
+function loadSafeSubComponent(loaderFn) {
+  try {
+    const mod = loaderFn();
+    const candidate = mod?.default || mod;
+    if (typeof candidate === 'function') return candidate;
+    if (candidate && typeof candidate === 'object' && candidate.$$typeof) return candidate;
+    return null;
+  } catch (_e) {
+    return null;
+  }
 }
 
-let DashboardOperationsPage = null;
-try {
-  const m = require('../components/DashboardOperationsPage');
-  const candidate = m?.default || m;
-  DashboardOperationsPage = typeof candidate === 'function' ? candidate : null;
-} catch (_e) {
-  DashboardOperationsPage = null;
-}
+const DashboardOverviewPage = loadSafeSubComponent(() =>
+  require('../components/DashboardOverviewPage')
+);
+
+const DashboardOperationsPage = loadSafeSubComponent(() =>
+  require('../components/DashboardOperationsPage')
+);
 
 const DATE_RANGES = ['Today', '7 Days', '30 Days', '90 Days', 'Custom'];
 
@@ -48,7 +50,8 @@ const DASHBOARD_STRINGS = {
     unverifiedBadge: 'Verification Pending',
     profileStrengthLabel: 'Profile',
     pageMissingTitle: 'View component not ready yet',
-    pageMissingSub: 'Ensure DashboardOverviewPage and DashboardOperationsPage export a default function.',
+    pageMissingSub:
+      'Ensure DashboardOverviewPage and DashboardOperationsPage export a default function.',
   },
   हिन्दी: {
     screenTitle: 'बिज़नेस डैशबोर्ड',
@@ -59,7 +62,8 @@ const DASHBOARD_STRINGS = {
     unverifiedBadge: 'सत्यापन लंबित',
     profileStrengthLabel: 'प्रोफ़ाइल',
     pageMissingTitle: 'पेज कॉम्पोनेंट अभी उपलब्ध नहीं है',
-    pageMissingSub: 'जाँचें कि DashboardOverviewPage और DashboardOperationsPage डिफ़ॉल्ट फ़ंक्शन एक्सपोर्ट करते हों।',
+    pageMissingSub:
+      'जाँचें कि DashboardOverviewPage और DashboardOperationsPage डिफ़ॉल्ट फ़ंक्शन एक्सपोर्ट करते हों।',
   },
 };
 
@@ -72,6 +76,7 @@ export default function BusinessDashboardScreen({
   summaryData = null,
   isDark = true,
   themeColors = null,
+  palette: incomingPalette = null,
   appLanguage = 'English',
   fontScale = 1,
   onNavigateModule,
@@ -88,52 +93,61 @@ export default function BusinessDashboardScreen({
   const [refreshing, setRefreshing] = useState(false);
 
   const palette = useMemo(() => {
+    const ext = incomingPalette || themeColors || {};
     const base = isDark
       ? {
-          bg: '#0D171B',
-          card: '#172329',
-          surface: '#202D32',
-          border: '#304047',
-          text: '#F1F5F6',
-          subtext: '#A7B4B8',
+          bg: '#181C20',
+          card: '#20262C',
+          surface: '#283038',
+          border: '#35404A',
+          text: '#F1F4F7',
+          subtext: '#A6B2BE',
           teal: '#17A99B',
           tealSoft: 'rgba(23, 169, 155, 0.16)',
           amber: '#E6B65C',
           amberSoft: 'rgba(230, 182, 92, 0.16)',
-          danger: '#EF4444',
-          dangerSoft: 'rgba(239, 68, 68, 0.16)',
+          btnText: '#071716',
+          innerBg: '#20262C',
+          innerBorder: 'rgba(230, 182, 92, 0.34)',
         }
       : {
-          bg: '#F3F6F7',
-          card: '#FFFFFF',
-          surface: '#E9EFF0',
-          border: '#D6E0E2',
-          text: '#172329',
-          subtext: '#66777D',
-          teal: '#17A99B',
-          tealSoft: 'rgba(23, 169, 155, 0.13)',
-          amber: '#C9932E',
-          amberSoft: 'rgba(201, 147, 46, 0.14)',
-          danger: '#DC2626',
-          dangerSoft: 'rgba(220, 38, 38, 0.12)',
+          bg: '#E5E8EC',
+          card: '#F7F9FA',
+          surface: '#EEF1F4',
+          border: '#CFD6DE',
+          text: '#1B2229',
+          subtext: '#52606E',
+          teal: '#0E8A7E',
+          tealSoft: 'rgba(14, 138, 126, 0.12)',
+          amber: '#C48B24',
+          amberSoft: 'rgba(196, 139, 36, 0.13)',
+          btnText: '#FFFFFF',
+          innerBg: '#F7F9FA',
+          innerBorder: 'rgba(196, 139, 36, 0.36)',
         };
 
-    if (!themeColors) return base;
     return {
       ...base,
-      bg: themeColors.bg || base.bg,
-      card: themeColors.card || base.card,
-      surface: themeColors.pill || themeColors.surface || base.surface,
-      border: themeColors.border || base.border,
-      text: themeColors.text || base.text,
-      subtext: themeColors.sub || themeColors.subtext || base.subtext,
-      teal: themeColors.accent || themeColors.teal || base.teal,
-      amber: themeColors.gold || themeColors.amber || base.amber,
+      bg: ext.bg || base.bg,
+      card: ext.cards?.default?.bg || ext.card || base.card,
+      surface: ext.pill || ext.surface || base.surface,
+      border: ext.cards?.default?.border || ext.border || base.border,
+      text: ext.text || base.text,
+      subtext: ext.sub || ext.subtext || base.subtext,
+      teal: ext.button?.primaryBg || ext.accent || ext.teal || base.teal,
+      tealSoft: ext.accentSoft || ext.tealSoft || base.tealSoft,
+      amber: ext.amber || ext.gold || base.amber,
+      amberSoft: ext.amberSoft || base.amberSoft,
+      btnText: ext.button?.primaryText || base.btnText,
+      innerBg: ext.cards?.inner?.bg || ext.innerScreenBg || base.innerBg,
+      innerBorder: ext.cards?.inner?.border || base.innerBorder,
     };
-  }, [isDark, themeColors]);
+  }, [isDark, themeColors, incomingPalette]);
 
-  const business = profile?.business && typeof profile.business === 'object' ? profile.business : {};
-  const personal = profile?.personal && typeof profile.personal === 'object' ? profile.personal : {};
+  const business =
+    profile?.business && typeof profile.business === 'object' ? profile.business : {};
+  const personal =
+    profile?.personal && typeof profile.personal === 'object' ? profile.personal : {};
 
   const businessName =
     business.companyName || personal.fullName || 'Business Profile';
@@ -168,6 +182,12 @@ export default function BusinessDashboardScreen({
 
   const ActivePageComponent =
     activeToggle === 'overview' ? DashboardOverviewPage : DashboardOperationsPage;
+
+  const canRenderActivePage = Boolean(
+    ActivePageComponent &&
+      (typeof ActivePageComponent === 'function' ||
+        (typeof ActivePageComponent === 'object' && ActivePageComponent.$$typeof))
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: palette.bg }, style]}>
@@ -217,7 +237,7 @@ export default function BusinessDashboardScreen({
                 style={[
                   styles.toggleTxt,
                   {
-                    color: activeToggle === 'overview' ? '#071416' : palette.text,
+                    color: activeToggle === 'overview' ? palette.btnText : palette.text,
                     fontSize: fs(12.5),
                   },
                 ]}
@@ -239,7 +259,7 @@ export default function BusinessDashboardScreen({
                 style={[
                   styles.toggleTxt,
                   {
-                    color: activeToggle === 'operations' ? '#071416' : palette.text,
+                    color: activeToggle === 'operations' ? palette.btnText : palette.text,
                     fontSize: fs(12.5),
                   },
                 ]}
@@ -272,7 +292,10 @@ export default function BusinessDashboardScreen({
                   <Text
                     style={[
                       styles.rangeTxt,
-                      { color: active ? palette.teal : palette.subtext, fontSize: fs(11) },
+                      {
+                        color: active ? palette.teal : palette.subtext,
+                        fontSize: fs(11),
+                      },
                     ]}
                   >
                     {rng}
@@ -347,7 +370,13 @@ export default function BusinessDashboardScreen({
                 { backgroundColor: palette.surface, borderColor: palette.border },
               ]}
             >
-              <Text style={{ color: palette.subtext, fontSize: fs(9.5), fontWeight: '700' }}>
+              <Text
+                style={{
+                  color: palette.subtext,
+                  fontSize: fs(9.5),
+                  fontWeight: '700',
+                }}
+              >
                 {strings.profileStrengthLabel}
               </Text>
               <Text style={{ color: palette.amber, fontSize: fs(13.5), fontWeight: '900' }}>
@@ -358,12 +387,13 @@ export default function BusinessDashboardScreen({
         </TouchableOpacity>
 
         {/* Active Toggle Page */}
-        {typeof ActivePageComponent === 'function' ? (
+        {canRenderActivePage ? (
           <ActivePageComponent
             summary={safeSummary}
             selectedRange={selectedRange}
             isDark={isDark}
             themeColors={palette}
+            palette={palette}
             appLanguage={appLanguage}
             fontScale={scale}
             onNavigateModule={onNavigateModule}
@@ -373,7 +403,7 @@ export default function BusinessDashboardScreen({
           <View
             style={[
               styles.fallbackCard,
-              { backgroundColor: palette.card, borderColor: palette.border },
+              { backgroundColor: palette.innerBg, borderColor: palette.innerBorder },
             ]}
           >
             <Text style={[styles.fallbackTitle, { color: palette.text, fontSize: fs(14) }]}>
