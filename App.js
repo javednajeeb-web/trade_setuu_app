@@ -54,31 +54,52 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-function toComponent(mod) {
-  const candidate = mod?.default || mod;
-  return typeof candidate === 'function' ? candidate : null;
+function extractComponent(mod, label) {
+  if (!mod) {
+    return { component: null, error: `${label}: module is null or undefined` };
+  }
+  if (typeof mod === 'function') {
+    return { component: mod, error: '' };
+  }
+  if (typeof mod?.default === 'function') {
+    return { component: mod.default, error: '' };
+  }
+  if (typeof mod === 'object') {
+    const namedFn = Object.values(mod).find((val) => typeof val === 'function');
+    if (namedFn) {
+      return { component: namedFn, error: '' };
+    }
+    return {
+      component: null,
+      error: `${label}: Expected function export, got: object (keys: ${Object.keys(mod).join(', ') || 'none'})`,
+    };
+  }
+  return {
+    component: null,
+    error: `${label}: Expected function export, got: ${typeof mod}`,
+  };
 }
 
 let SplashScreen = null;
 try {
-  SplashScreen = toComponent(require('./src/screens/SplashScreen'));
+  SplashScreen = extractComponent(require('./src/screens/SplashScreen'), 'SplashScreen').component;
 } catch (e) {
   logDiagnostic('warn', 'SplashScreen', 'SplashScreen not available', e);
 }
 
 let HomeScreen = null;
 try {
-  HomeScreen = toComponent(require('./src/screens/HomeScreen'));
+  HomeScreen = extractComponent(require('./src/screens/HomeScreen'), 'HomeScreen').component;
 } catch (e) {
   logDiagnostic('warn', 'HomeScreen', 'HomeScreen not available', e);
 }
 
 let SideDrawer = null;
 try {
-  SideDrawer = toComponent(require('./src/src/components/SideDrawer'));
+  SideDrawer = extractComponent(require('./src/src/components/SideDrawer'), 'SideDrawer').component;
 } catch (_e1) {
   try {
-    SideDrawer = toComponent(require('./src/components/SideDrawer'));
+    SideDrawer = extractComponent(require('./src/components/SideDrawer'), 'SideDrawer').component;
   } catch (e2) {
     logDiagnostic('warn', 'SideDrawer', 'SideDrawer not available', e2);
   }
@@ -88,21 +109,15 @@ let BusinessDashboardScreen = null;
 let _businessDashboardErr = '';
 try {
   const m = require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen');
-  const c = m?.default || m;
-  if (typeof c === 'function') {
-    BusinessDashboardScreen = c;
-  } else {
-    _businessDashboardErr = `Expected function export, got: ${typeof c}`;
-  }
+  const res = extractComponent(m, 'BusinessDashboardScreen');
+  BusinessDashboardScreen = res.component;
+  _businessDashboardErr = res.error;
 } catch (e1) {
   try {
     const mAlt = require('./src/features/businessDashboard/screens/BusinessDashboardScreen');
-    const cAlt = mAlt?.default || mAlt;
-    if (typeof cAlt === 'function') {
-      BusinessDashboardScreen = cAlt;
-    } else {
-      _businessDashboardErr = String(e1?.message || e1);
-    }
+    const resAlt = extractComponent(mAlt, 'BusinessDashboardScreen');
+    BusinessDashboardScreen = resAlt.component;
+    _businessDashboardErr = resAlt.error || String(e1?.message || e1);
   } catch (e2) {
     _businessDashboardErr = String(e1?.message || e2?.message || e1);
     logDiagnostic('error', 'BusinessDashboardScreen', _businessDashboardErr, e1);
@@ -124,12 +139,9 @@ let TradeRadarScreen = null;
 let _tradeRadarErr = '';
 try {
   const m = require('./src/src/features/trade-radar/screens/TradeRadarScreen');
-  const c = m?.default || m;
-  if (typeof c === 'function') {
-    TradeRadarScreen = c;
-  } else {
-    _tradeRadarErr = `Expected function export, got: ${typeof c}`;
-  }
+  const res = extractComponent(m, 'TradeRadarScreen');
+  TradeRadarScreen = res.component;
+  _tradeRadarErr = res.error;
 } catch (e) {
   _tradeRadarErr = String(e?.message || e);
   logDiagnostic('error', 'TradeRadarScreen', _tradeRadarErr, e);
@@ -144,12 +156,16 @@ try {
 
 let DocForgeMakerScreen = null;
 try {
-  DocForgeMakerScreen = toComponent(require('./src/screens/DocForgeMakerScreen'));
+  DocForgeMakerScreen = extractComponent(
+    require('./src/screens/DocForgeMakerScreen'),
+    'DocForgeMakerScreen'
+  ).component;
 } catch (_e1) {
   try {
-    DocForgeMakerScreen = toComponent(
-      require('./src/features/docforge/screens/DocForgeMakerScreen')
-    );
+    DocForgeMakerScreen = extractComponent(
+      require('./src/features/docforge/screens/DocForgeMakerScreen'),
+      'DocForgeMakerScreen'
+    ).component;
   } catch (e2) {
     logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not yet linked', e2);
   }
@@ -157,7 +173,10 @@ try {
 
 let SetuAiCopilotScreen = null;
 try {
-  SetuAiCopilotScreen = toComponent(require('./src/screens/SetuAiCopilotV2Screen'));
+  SetuAiCopilotScreen = extractComponent(
+    require('./src/screens/SetuAiCopilotV2Screen'),
+    'SetuAiCopilotScreen'
+  ).component;
 } catch (e) {
   logDiagnostic('warn', 'SetuAiCopilotScreen', 'SetuAiCopilotV2Screen not available', e);
 }
