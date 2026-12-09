@@ -1,6 +1,6 @@
 /**
  * Trade SETUU — Business Dashboard Operations & Activity Page (Toggle 2)
- * File: src/features/businessDashboard/components/DashboardOperationsPage.js
+ * File: src/src/features/businessDashboard/components/DashboardOperationsPage.js
  *
  * Renders:
  * 1. Document Activity (DocForge counts + recent documents)
@@ -106,6 +106,7 @@ export default function DashboardOperationsPage({
   summary = {},
   isDark = true,
   themeColors = null,
+  palette: incomingPalette = null,
   appLanguage = 'English',
   fontScale = 1,
   onNavigateModule,
@@ -117,44 +118,53 @@ export default function DashboardOperationsPage({
   const strings = useMemo(() => getStrings(appLanguage), [appLanguage]);
 
   const palette = useMemo(() => {
+    const ext = incomingPalette || themeColors || {};
     const base = isDark
       ? {
-          card: '#172329',
-          surface: '#202D32',
-          border: '#304047',
-          text: '#F1F5F6',
-          subtext: '#A7B4B8',
+          card: '#20262C',
+          surface: '#283038',
+          border: '#35404A',
+          text: '#F1F4F7',
+          subtext: '#A6B2BE',
           teal: '#17A99B',
           tealSoft: 'rgba(23, 169, 155, 0.16)',
           amber: '#E6B65C',
           amberSoft: 'rgba(230, 182, 92, 0.16)',
-          danger: '#EF4444',
+          danger: '#F87171',
+          innerBg: '#20262C',
+          innerBorder: 'rgba(230, 182, 92, 0.34)',
         }
       : {
-          card: '#FFFFFF',
-          surface: '#E9EFF0',
-          border: '#D6E0E2',
-          text: '#172329',
-          subtext: '#66777D',
-          teal: '#17A99B',
-          tealSoft: 'rgba(23, 169, 155, 0.13)',
-          amber: '#C9932E',
-          amberSoft: 'rgba(201, 147, 46, 0.14)',
+          card: '#F7F9FA',
+          surface: '#EEF1F4',
+          border: '#CFD6DE',
+          text: '#1B2229',
+          subtext: '#52606E',
+          teal: '#0E8A7E',
+          tealSoft: 'rgba(14, 138, 126, 0.12)',
+          amber: '#C48B24',
+          amberSoft: 'rgba(196, 139, 36, 0.13)',
           danger: '#DC2626',
+          innerBg: '#F7F9FA',
+          innerBorder: 'rgba(196, 139, 36, 0.36)',
         };
 
-    if (!themeColors) return base;
     return {
       ...base,
-      card: themeColors.card || base.card,
-      surface: themeColors.pill || themeColors.surface || base.surface,
-      border: themeColors.border || base.border,
-      text: themeColors.text || base.text,
-      subtext: themeColors.sub || themeColors.subtext || base.subtext,
-      teal: themeColors.accent || themeColors.teal || base.teal,
-      amber: themeColors.gold || themeColors.amber || base.amber,
+      card: ext.cards?.default?.bg || ext.card || base.card,
+      surface: ext.pill || ext.surface || base.surface,
+      border: ext.cards?.default?.border || ext.border || base.border,
+      text: ext.text || base.text,
+      subtext: ext.sub || ext.subtext || base.subtext,
+      teal: ext.button?.primaryBg || ext.accent || ext.teal || base.teal,
+      tealSoft: ext.accentSoft || ext.tealSoft || base.tealSoft,
+      amber: ext.amber || ext.gold || base.amber,
+      amberSoft: ext.amberSoft || base.amberSoft,
+      danger: ext.danger || base.danger,
+      innerBg: ext.cards?.inner?.bg || ext.innerScreenBg || base.innerBg,
+      innerBorder: ext.cards?.inner?.border || base.innerBorder,
     };
-  }, [isDark, themeColors]);
+  }, [isDark, themeColors, incomingPalette]);
 
   const docActivity = {
     quotations: summary?.documents?.quotations ?? 0,
@@ -255,7 +265,7 @@ export default function DashboardOperationsPage({
           <View
             style={[
               styles.emptyBox,
-              { backgroundColor: palette.surface, borderColor: palette.border },
+              { backgroundColor: palette.innerBg, borderColor: palette.innerBorder },
             ]}
           >
             <Text style={[styles.emptyTitle, { color: palette.text, fontSize: fs(12.5) }]}>
@@ -382,7 +392,7 @@ export default function DashboardOperationsPage({
           <View
             style={[
               styles.emptyBox,
-              { backgroundColor: palette.surface, borderColor: palette.border },
+              { backgroundColor: palette.innerBg, borderColor: palette.innerBorder },
             ]}
           >
             <Text style={[styles.emptyTitle, { color: palette.text, fontSize: fs(12.5) }]}>
@@ -459,7 +469,7 @@ export default function DashboardOperationsPage({
           <View
             style={[
               styles.emptyBox,
-              { backgroundColor: palette.surface, borderColor: palette.border },
+              { backgroundColor: palette.innerBg, borderColor: palette.innerBorder },
             ]}
           >
             <Text style={[styles.emptyTitle, { color: palette.text, fontSize: fs(12.5) }]}>
@@ -522,7 +532,7 @@ export default function DashboardOperationsPage({
           <View
             style={[
               styles.emptyBox,
-              { backgroundColor: palette.surface, borderColor: palette.border },
+              { backgroundColor: palette.innerBg, borderColor: palette.innerBorder },
             ]}
           >
             <Text style={[styles.emptyTitle, { color: palette.text, fontSize: fs(12.5) }]}>
