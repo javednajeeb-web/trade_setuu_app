@@ -73,10 +73,14 @@ function extractComponent(mod, label) {
   if (isPlainFunction(mod?.default)) {
     return { component: mod.default, error: '' };
   }
+  if (mod && typeof mod === 'object' && isPlainFunction(mod[label])) {
+    return { component: mod[label], error: '' };
+  }
   if (typeof mod === 'object') {
+    const keys = Object.keys(mod).join(', ') || 'none';
     return {
       component: null,
-      error: `${label}: Expected function export, got: object`,
+      error: `${label}: Expected function export, got: object (keys: ${keys})`,
     };
   }
   return {
@@ -119,7 +123,7 @@ try {
   _businessDashboardErr = res.error;
 } catch (e1) {
   try {
-    const mAlt = require('./src/features/businessDashboard/screens/BusinessDashboardScreen');
+    const mAlt = require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen');
     const resAlt = extractComponent(mAlt, 'BusinessDashboardScreen');
     BusinessDashboardScreen = resAlt.component;
     _businessDashboardErr = resAlt.error || String(e1?.message || e1);
@@ -134,7 +138,7 @@ try {
   DashboardServiceModule = require('./src/src/features/business-dashboard/services/businessDashboardService');
 } catch (_e1) {
   try {
-    DashboardServiceModule = require('./src/features/businessDashboard/services/businessDashboardService');
+    DashboardServiceModule = require('./src/src/features/business-dashboard/services/businessDashboardService');
   } catch (e2) {
     logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e2);
   }
@@ -214,7 +218,7 @@ try {
   SettingsSchemaModule = require('./src/src/features/settingsSchema');
 } catch (_e1) {
   try {
-    SettingsSchemaModule = require('./src/features/settingsSchema');
+    SettingsSchemaModule = require('./src/src/features/settingsSchema');
   } catch (e2) {
     logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
   }
@@ -225,7 +229,7 @@ try {
   SettingsStorageModule = require('./src/src/features/settingsStorage');
 } catch (_e1) {
   try {
-    SettingsStorageModule = require('./src/features/settingsStorage');
+    SettingsStorageModule = require('./src/src/features/settingsStorage');
   } catch (e2) {
     logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
   }
