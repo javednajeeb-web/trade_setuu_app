@@ -14,11 +14,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
 
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Install packages
         env:
@@ -27,7 +29,6 @@ jobs:
           npm_config_audit: 'false'
           npm_config_fund: 'false'
         run: |
-          npm cache clean --force
           if [ ! -f package-lock.json ]; then
             npm install --no-audit --no-fund
           else
@@ -95,10 +96,12 @@ jobs:
           fi
 
       - name: Build APK
+        env:
+          ORG_GRADLE_PROJECT_org.gradle.java.installations.auto-download: 'false'
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
