@@ -85,17 +85,27 @@ try {
 }
 
 let BusinessDashboardScreen = null;
+let _businessDashboardErr = '';
 try {
-  BusinessDashboardScreen = toComponent(
-    require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen')
-  );
-} catch (_e1) {
+  const m = require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen');
+  const c = m?.default || m;
+  if (typeof c === 'function') {
+    BusinessDashboardScreen = c;
+  } else {
+    _businessDashboardErr = `Expected function export, got: ${typeof c}`;
+  }
+} catch (e1) {
   try {
-    BusinessDashboardScreen = toComponent(
-      require('./src/features/businessDashboard/screens/BusinessDashboardScreen')
-    );
+    const mAlt = require('./src/features/businessDashboard/screens/BusinessDashboardScreen');
+    const cAlt = mAlt?.default || mAlt;
+    if (typeof cAlt === 'function') {
+      BusinessDashboardScreen = cAlt;
+    } else {
+      _businessDashboardErr = String(e1?.message || e1);
+    }
   } catch (e2) {
-    logDiagnostic('warn', 'BusinessDashboardScreen', 'BusinessDashboardScreen not yet linked', e2);
+    _businessDashboardErr = String(e1?.message || e2?.message || e1);
+    logDiagnostic('error', 'BusinessDashboardScreen', _businessDashboardErr, e1);
   }
 }
 
@@ -111,12 +121,18 @@ try {
 }
 
 let TradeRadarScreen = null;
+let _tradeRadarErr = '';
 try {
-  TradeRadarScreen = toComponent(
-    require('./src/src/features/trade-radar/screens/TradeRadarScreen')
-  );
+  const m = require('./src/src/features/trade-radar/screens/TradeRadarScreen');
+  const c = m?.default || m;
+  if (typeof c === 'function') {
+    TradeRadarScreen = c;
+  } else {
+    _tradeRadarErr = `Expected function export, got: ${typeof c}`;
+  }
 } catch (e) {
-  logDiagnostic('warn', 'TradeRadarScreen', 'TradeRadarScreen not yet linked', e);
+  _tradeRadarErr = String(e?.message || e);
+  logDiagnostic('error', 'TradeRadarScreen', _tradeRadarErr, e);
 }
 
 let RadarServiceModule = null;
@@ -862,6 +878,9 @@ function TradeSetuuMainApp() {
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
+
+  const [businessDashboardErr] = useState(_businessDashboardErr);
+  const [tradeRadarErr] = useState(_tradeRadarErr);
 
   const [radarPreferences, setRadarPreferences] = useState(null);
   const [radarOpportunities, setRadarOpportunities] = useState([]);
@@ -1903,7 +1922,9 @@ function TradeSetuuMainApp() {
             <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
               <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
                 <Text style={[errStyles.title, { color: T.text }]}>Trade Radar</Text>
-                <Text style={[errStyles.msg, { color: T.sub }]}>TradeRadarScreen module is not available.</Text>
+                <Text style={[errStyles.msg, { color: T.sub }]}>
+                  {tradeRadarErr || 'TradeRadarScreen module is not available.'}
+                </Text>
                 <TouchableOpacity
                   style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
                   onPress={() => setShowTradeRadarScreen(false)}
@@ -1950,7 +1971,9 @@ function TradeSetuuMainApp() {
             <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
               <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
                 <Text style={[errStyles.title, { color: T.text }]}>Business Dashboard</Text>
-                <Text style={[errStyles.msg, { color: T.sub }]}>BusinessDashboardScreen module is not available.</Text>
+                <Text style={[errStyles.msg, { color: T.sub }]}>
+                  {businessDashboardErr || 'BusinessDashboardScreen module is not available.'}
+                </Text>
                 <TouchableOpacity
                   style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
                   onPress={() => setShowBusinessDashboard(false)}
