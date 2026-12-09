@@ -19,16 +19,63 @@ import {
   Modal,
 } from 'react-native';
 import {
-  RADAR_CATEGORIES,
-  RADAR_TRADE_TYPES,
-  PREFERENCE_TRADE_TYPES,
-  VERIFICATION_STATUS_MAP,
+  RADAR_CATEGORIES as CONFIG_CATEGORIES,
+  RADAR_TRADE_TYPES as CONFIG_TRADE_TYPES,
+  PREFERENCE_TRADE_TYPES as CONFIG_PREF_TRADE_TYPES,
+  VERIFICATION_STATUS_MAP as CONFIG_VERIFICATION_MAP,
 } from '../config/radarConfig';
 import {
   filterRadarOpportunities,
   normalizeRadarPreferences,
 } from '../services/radarService';
 import OpportunityDetailsModal from '../components/OpportunityDetailsModal';
+
+const FALLBACK_CATEGORIES = [
+  { id: 'all', labelEn: 'All', labelHi: 'सभी' },
+  { id: 'buyer', labelEn: 'Buyers', labelHi: 'बायर्स' },
+  { id: 'supplier', labelEn: 'Suppliers', labelHi: 'सप्लायर्स' },
+  { id: 'requirement', labelEn: 'Requirements', labelHi: 'रिक्वायरमेंट्स' },
+  { id: 'logistics', labelEn: 'Logistics', labelHi: 'लॉजिस्टिक्स' },
+];
+
+const FALLBACK_TRADE_TYPES = [
+  { id: 'all', labelEn: 'All', labelHi: 'सभी' },
+  { id: 'import', labelEn: 'Import', labelHi: 'इम्पोर्ट' },
+  { id: 'export', labelEn: 'Export', labelHi: 'एक्सपोर्ट' },
+];
+
+const FALLBACK_PREF_TRADE_TYPES = [
+  { id: 'both', labelEn: 'Both', labelHi: 'दोनों' },
+  { id: 'export', labelEn: 'Export', labelHi: 'एक्सपोर्ट' },
+  { id: 'import', labelEn: 'Import', labelHi: 'इम्पोर्ट' },
+];
+
+const FALLBACK_VERIFICATION_MAP = {
+  verified: { en: 'Verified', hi: 'सत्यापित' },
+  unverified: { en: 'Unverified', hi: 'असत्यापित' },
+  pending: { en: 'Verification Pending', hi: 'सत्यापन लंबित' },
+  unavailable: { en: 'Source Unavailable', hi: 'स्रोत उपलब्ध नहीं' },
+};
+
+const RADAR_CATEGORIES =
+  Array.isArray(CONFIG_CATEGORIES) && CONFIG_CATEGORIES.length > 0
+    ? CONFIG_CATEGORIES
+    : FALLBACK_CATEGORIES;
+
+const RADAR_TRADE_TYPES =
+  Array.isArray(CONFIG_TRADE_TYPES) && CONFIG_TRADE_TYPES.length > 0
+    ? CONFIG_TRADE_TYPES
+    : FALLBACK_TRADE_TYPES;
+
+const PREFERENCE_TRADE_TYPES =
+  Array.isArray(CONFIG_PREF_TRADE_TYPES) && CONFIG_PREF_TRADE_TYPES.length > 0
+    ? CONFIG_PREF_TRADE_TYPES
+    : FALLBACK_PREF_TRADE_TYPES;
+
+const VERIFICATION_STATUS_MAP =
+  CONFIG_VERIFICATION_MAP && typeof CONFIG_VERIFICATION_MAP === 'object'
+    ? { ...FALLBACK_VERIFICATION_MAP, ...CONFIG_VERIFICATION_MAP }
+    : FALLBACK_VERIFICATION_MAP;
 
 export default function TradeRadarScreen({
   profile = null,
@@ -101,10 +148,14 @@ export default function TradeRadarScreen({
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
   const [prefsModalOpen, setPrefsModalOpen] = useState(false);
 
-  const normalizedPrefs = useMemo(
-    () => normalizeRadarPreferences(preferences, profile),
-    [preferences, profile]
-  );
+  const normalizedPrefs = useMemo(() => {
+    try {
+      if (typeof normalizeRadarPreferences === 'function') {
+        return normalizeRadarPreferences(preferences, profile) || {};
+      }
+    } catch (_e) {}
+    return preferences && typeof preferences === 'object' ? preferences : {};
+  }, [preferences, profile]);
 
   const [draftHsn, setDraftHsn] = useState('');
   const [draftCountries, setDraftCountries] = useState('');
@@ -112,9 +163,13 @@ export default function TradeRadarScreen({
   const [draftTradeType, setDraftTradeType] = useState('both');
 
   useEffect(() => {
-    setDraftHsn((normalizedPrefs.hsnCodes || []).join(', '));
-    setDraftCountries((normalizedPrefs.countries || []).join(', '));
-    setDraftCommodities((normalizedPrefs.commodities || []).join(', '));
+    setDraftHsn(Array.isArray(normalizedPrefs.hsnCodes) ? normalizedPrefs.hsnCodes.join(', ') : '');
+    setDraftCountries(
+      Array.isArray(normalizedPrefs.countries) ? normalizedPrefs.countries.join(', ') : ''
+    );
+    setDraftCommodities(
+      Array.isArray(normalizedPrefs.commodities) ? normalizedPrefs.commodities.join(', ') : ''
+    );
     setDraftTradeType(normalizedPrefs.tradeType || 'both');
   }, [normalizedPrefs, prefsModalOpen]);
 
@@ -123,41 +178,46 @@ export default function TradeRadarScreen({
     [savedIds]
   );
 
-  const filteredOpportunities = useMemo(
-    () =>
-      filterRadarOpportunities(
-        opportunities,
-        {
-          radarMode,
-          category: selectedCategory,
-          tradeType: tradeTypeFilter,
-          onlySaved,
-          searchText,
-          hsnFilter,
-          countryFilter,
-          commodityFilter,
-        },
-        {
-          savedSet,
-          preferences: normalizedPrefs,
-          profile,
-        }
-      ),
-    [
-      opportunities,
-      radarMode,
-      selectedCategory,
-      tradeTypeFilter,
-      onlySaved,
-      searchText,
-      hsnFilter,
-      countryFilter,
-      commodityFilter,
-      savedSet,
-      normalizedPrefs,
-      profile,
-    ]
-  );
+  const filteredOpportunities = useMemo(() => {
+    const safeList = Array.isArray(opportunities) ? opportunities : [];
+    try {
+      if (typeof filterRadarOpportunities === 'function') {
+        const res = filterRadarOpportunities(
+          safeList,
+          {
+            radarMode,
+            category: selectedCategory,
+            tradeType: tradeTypeFilter,
+            onlySaved,
+            searchText,
+            hsnFilter,
+            countryFilter,
+            commodityFilter,
+          },
+          {
+            savedSet,
+            preferences: normalizedPrefs,
+            profile,
+          }
+        );
+        return Array.isArray(res) ? res : [];
+      }
+    } catch (_e) {}
+    return safeList;
+  }, [
+    opportunities,
+    radarMode,
+    selectedCategory,
+    tradeTypeFilter,
+    onlySaved,
+    searchText,
+    hsnFilter,
+    countryFilter,
+    commodityFilter,
+    savedSet,
+    normalizedPrefs,
+    profile,
+  ]);
 
   const handleClearFilters = useCallback(() => {
     setSearchText('');
@@ -189,7 +249,14 @@ export default function TradeRadarScreen({
       onSavePreferences(nextPrefs);
     }
     setPrefsModalOpen(false);
-  }, [normalizedPrefs, draftHsn, draftCountries, draftCommodities, draftTradeType, onSavePreferences]);
+  }, [
+    normalizedPrefs,
+    draftHsn,
+    draftCountries,
+    draftCommodities,
+    draftTradeType,
+    onSavePreferences,
+  ]);
 
   const renderVerificationBadge = (rawStatus) => {
     const k = String(rawStatus || 'unavailable').toLowerCase();
@@ -611,23 +678,25 @@ export default function TradeRadarScreen({
       )}
 
       {/* Opportunity Details Modal */}
-      <OpportunityDetailsModal
-        opportunity={selectedOpportunity}
-        visible={Boolean(selectedOpportunity)}
-        isSaved={selectedOpportunity ? savedSet.has(selectedOpportunity.id) : false}
-        onClose={() => setSelectedOpportunity(null)}
-        onToggleSave={onToggleSaveOpportunity}
-        onSendEnquiry={(opp) => {
-          setSelectedOpportunity(null);
-          onSendEnquiry?.(opp);
-        }}
-        onConnect={onConnectOpportunity}
-        onReport={onReportOpportunity}
-        isDark={isDark}
-        palette={T}
-        appLanguage={appLanguage}
-        fontScale={fontScale}
-      />
+      {typeof OpportunityDetailsModal === 'function' ? (
+        <OpportunityDetailsModal
+          opportunity={selectedOpportunity}
+          visible={Boolean(selectedOpportunity)}
+          isSaved={selectedOpportunity ? savedSet.has(selectedOpportunity.id) : false}
+          onClose={() => setSelectedOpportunity(null)}
+          onToggleSave={onToggleSaveOpportunity}
+          onSendEnquiry={(opp) => {
+            setSelectedOpportunity(null);
+            onSendEnquiry?.(opp);
+          }}
+          onConnect={onConnectOpportunity}
+          onReport={onReportOpportunity}
+          isDark={isDark}
+          palette={T}
+          appLanguage={appLanguage}
+          fontScale={fontScale}
+        />
+      ) : null}
 
       {/* Radar Preferences Modal */}
       <Modal
