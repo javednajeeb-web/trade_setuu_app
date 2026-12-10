@@ -29,6 +29,8 @@ import SettingsScreen from './src/screens/SettingsScreen';
 import ConnectHomeScreen from './src/src/features/connect/screens/ConnectHomeScreen';
 import ProfileViewScreen from './src/src/features/profile/screens/ProfileViewScreen';
 import NotificationsScreen from './src/src/features/notifications/screens/NotificationsScreen';
+import BusinessDashboardScreen from './src/src/features/businessDashboard/screens/BusinessDashboardScreen';
+import TradeRadarScreen from './src/src/features/trade-radar/screens/TradeRadarScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -54,124 +56,58 @@ function logDiagnostic(level, source, detail, err = null) {
   } catch (e) {}
 }
 
-function isComponentLike(val) {
-  if (typeof val === 'function') return true;
-  if (val && typeof val === 'object' && val.$$typeof) return true;
-  return false;
-}
-
-function extractComponent(mod, label) {
-  if (!mod) {
-    return { component: null, error: `${label}: module is null or undefined` };
-  }
-  if (isComponentLike(mod)) {
-    return { component: mod, error: '' };
-  }
-  if (isComponentLike(mod?.default)) {
-    return { component: mod.default, error: '' };
-  }
-  if (mod && typeof mod === 'object' && isComponentLike(mod[label])) {
-    return { component: mod[label], error: '' };
-  }
-  if (typeof mod === 'object') {
-    const keys = Object.keys(mod).join(', ') || 'none';
-    return {
-      component: null,
-      error: `${label}: Expected component export, got object (keys: ${keys})`,
-    };
-  }
-  return {
-    component: null,
-    error: `${label}: Expected component export, got: ${typeof mod}`,
-  };
+function toComponent(mod) {
+  const candidate = mod?.default || mod;
+  if (typeof candidate === 'function') return candidate;
+  if (candidate && typeof candidate === 'object' && candidate.$$typeof) return candidate;
+  return null;
 }
 
 let SplashScreen = null;
 try {
-  SplashScreen = extractComponent(require('./src/screens/SplashScreen'), 'SplashScreen').component;
+  SplashScreen = toComponent(require('./src/screens/SplashScreen'));
 } catch (e) {
   logDiagnostic('warn', 'SplashScreen', 'SplashScreen not available', e);
 }
 
 let HomeScreen = null;
 try {
-  HomeScreen = extractComponent(require('./src/screens/HomeScreen'), 'HomeScreen').component;
+  HomeScreen = toComponent(require('./src/screens/HomeScreen'));
 } catch (e) {
   logDiagnostic('warn', 'HomeScreen', 'HomeScreen not available', e);
 }
 
 let SideDrawer = null;
 try {
-  SideDrawer = extractComponent(require('./src/src/components/SideDrawer'), 'SideDrawer').component;
-} catch (_e1) {
-  try {
-    SideDrawer = extractComponent(require('./src/components/SideDrawer'), 'SideDrawer').component;
-  } catch (e2) {
-    logDiagnostic('warn', 'SideDrawer', 'SideDrawer not available', e2);
-  }
-}
-
-let BusinessDashboardScreen = null;
-let _businessDashboardErr = '';
-try {
-  const m = require('./src/src/features/businessDashboard/screens/BusinessDashboardScreen');
-  const res = extractComponent(m, 'BusinessDashboardScreen');
-  BusinessDashboardScreen = res.component;
-  _businessDashboardErr = res.error;
+  SideDrawer = toComponent(require('./src/src/components/SideDrawer'));
 } catch (e) {
-  _businessDashboardErr = String(e?.message || e);
-  logDiagnostic('error', 'BusinessDashboardScreen', _businessDashboardErr, e);
+  logDiagnostic('warn', 'SideDrawer', 'SideDrawer not available', e);
 }
 
 let DashboardServiceModule = null;
 try {
   DashboardServiceModule = require('./src/src/features/businessDashboard/services/businessDashboardService');
 } catch (e) {
-  logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e);
-}
-
-let TradeRadarScreen = null;
-let _tradeRadarErr = '';
-try {
-  const m = require('./src/src/features/trade-radar/screens/TradeRadarScreen');
-  const res = extractComponent(m, 'TradeRadarScreen');
-  TradeRadarScreen = res.component;
-  _tradeRadarErr = res.error;
-} catch (e) {
-  _tradeRadarErr = String(e?.message || e);
-  logDiagnostic('error', 'TradeRadarScreen', _tradeRadarErr, e);
+  logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not available', e);
 }
 
 let RadarServiceModule = null;
 try {
   RadarServiceModule = require('./src/src/features/trade-radar/services/radarService');
 } catch (e) {
-  logDiagnostic('warn', 'radarService', 'radarService not yet linked', e);
+  logDiagnostic('warn', 'radarService', 'radarService not available', e);
 }
 
 let DocForgeMakerScreen = null;
 try {
-  DocForgeMakerScreen = extractComponent(
-    require('./src/screens/DocForgeMakerScreen'),
-    'DocForgeMakerScreen'
-  ).component;
-} catch (_e1) {
-  try {
-    DocForgeMakerScreen = extractComponent(
-      require('./src/features/docforge/screens/DocForgeMakerScreen'),
-      'DocForgeMakerScreen'
-    ).component;
-  } catch (e2) {
-    logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not yet linked', e2);
-  }
+  DocForgeMakerScreen = toComponent(require('./src/screens/DocForgeMakerScreen'));
+} catch (e) {
+  logDiagnostic('warn', 'DocForgeMakerScreen', 'DocForgeMakerScreen not available', e);
 }
 
 let SetuAiCopilotScreen = null;
 try {
-  SetuAiCopilotScreen = extractComponent(
-    require('./src/screens/SetuAiCopilotV2Screen'),
-    'SetuAiCopilotScreen'
-  ).component;
+  SetuAiCopilotScreen = toComponent(require('./src/screens/SetuAiCopilotV2Screen'));
 } catch (e) {
   logDiagnostic('warn', 'SetuAiCopilotScreen', 'SetuAiCopilotV2Screen not available', e);
 }
@@ -179,8 +115,7 @@ try {
 let SetuAiFloatingTrigger = null;
 try {
   const trigMod = require('./src/screens/SetuAiFloatingTrigger');
-  const candidate = trigMod?.SetuAiFloatingTrigger || trigMod?.default || trigMod;
-  SetuAiFloatingTrigger = isComponentLike(candidate) ? candidate : null;
+  SetuAiFloatingTrigger = toComponent(trigMod?.SetuAiFloatingTrigger || trigMod);
 } catch (e) {
   logDiagnostic('warn', 'SetuAiFloatingTrigger', 'SetuAiFloatingTrigger not available', e);
 }
@@ -202,23 +137,15 @@ try {
 let SettingsSchemaModule = null;
 try {
   SettingsSchemaModule = require('./src/src/features/settingsSchema');
-} catch (_e1) {
-  try {
-    SettingsSchemaModule = require('./src/features/settingsSchema');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e2);
-  }
+} catch (e) {
+  logDiagnostic('warn', 'settingsSchema', 'settingsSchema not available', e);
 }
 
 let SettingsStorageModule = null;
 try {
   SettingsStorageModule = require('./src/src/features/settingsStorage');
-} catch (_e1) {
-  try {
-    SettingsStorageModule = require('./src/features/settingsStorage');
-  } catch (e2) {
-    logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e2);
-  }
+} catch (e) {
+  logDiagnostic('warn', 'settingsStorage', 'settingsStorage not available', e);
 }
 
 function resolveFontScale(rawFontPref) {
@@ -893,9 +820,6 @@ function TradeSetuuMainApp() {
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
 
-  const [businessDashboardErr] = useState(_businessDashboardErr);
-  const [tradeRadarErr] = useState(_tradeRadarErr);
-
   const [radarPreferences, setRadarPreferences] = useState(null);
   const [radarOpportunities, setRadarOpportunities] = useState([]);
   const [savedRadarIds, setSavedRadarIds] = useState([]);
@@ -1108,7 +1032,7 @@ function TradeSetuuMainApp() {
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
-    if (isComponentLike(ConnectHomeScreen)) setShowConnectScreen(true);
+    if (typeof ConnectHomeScreen === 'function') setShowConnectScreen(true);
     else setModal('chat');
   }, []);
 
@@ -1123,13 +1047,13 @@ function TradeSetuuMainApp() {
   const handleDashboardNavigate = useCallback((moduleKey) => {
     setShowBusinessDashboard(false);
     setShowTradeRadarScreen(false);
-    if (moduleKey === 'docforge' && isComponentLike(DocForgeMakerScreen)) {
+    if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
       setShowCreatePostScreen(false);
       setShowSettingsScreen(false);
       setActiveTab('logistics');
-    } else if (moduleKey === 'setu_desk' && isComponentLike(ConnectHomeScreen)) {
+    } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
       setShowConnectScreen(true);
     } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
       setProfileScreenOpen(true);
@@ -1157,7 +1081,7 @@ function TradeSetuuMainApp() {
           summaryMsg
         )}`
       ).catch(() => {
-        if (isComponentLike(ConnectHomeScreen)) {
+        if (typeof ConnectHomeScreen === 'function') {
           setShowTradeRadarScreen(false);
           setShowConnectScreen(true);
         }
@@ -1165,7 +1089,7 @@ function TradeSetuuMainApp() {
       return;
     }
 
-    if (isComponentLike(ConnectHomeScreen)) {
+    if (typeof ConnectHomeScreen === 'function') {
       setShowTradeRadarScreen(false);
       setShowConnectScreen(true);
       return;
@@ -1665,7 +1589,7 @@ function TradeSetuuMainApp() {
   };
 
   const renderBrandHeader = ({ onBack: customBack, title: customTitle = '' } = {}) => {
-    if (!isComponentLike(TradeSetuuHeader)) return null;
+    if (typeof TradeSetuuHeader !== 'function') return null;
     return (
       <TradeSetuuHeader
         searchQuery={customBack ? '' : searchQuery}
@@ -1684,7 +1608,7 @@ function TradeSetuuMainApp() {
     );
   };
 
-  if (showSplash && isComponentLike(SplashScreen)) {
+  if (showSplash && typeof SplashScreen === 'function') {
     return (
       <SplashScreen
         onFinish={() => setShowSplash(false)}
@@ -1750,7 +1674,7 @@ function TradeSetuuMainApp() {
 
       {!showSettingsScreen && !showCreatePostScreen ? renderBrandHeader() : null}
 
-      {showSettingsScreen && isComponentLike(SettingsScreen) ? (
+      {showSettingsScreen && typeof SettingsScreen === 'function' ? (
         <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <SettingsScreen
             theme={themeString}
@@ -1768,7 +1692,7 @@ function TradeSetuuMainApp() {
             }}
           />
         </View>
-      ) : showCreatePostScreen && isComponentLike(CreatePostScreen) ? (
+      ) : showCreatePostScreen && typeof CreatePostScreen === 'function' ? (
         <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
           <CreatePostScreen
             theme={themeString}
@@ -1804,7 +1728,7 @@ function TradeSetuuMainApp() {
         </View>
       ) : (
         <>
-          {activeTab === 'feed' && isComponentLike(HomeScreen) && (
+          {activeTab === 'feed' && typeof HomeScreen === 'function' && (
             <HomeScreen
               theme={themeString}
               isDark={isDark}
@@ -1842,7 +1766,7 @@ function TradeSetuuMainApp() {
             />
           )}
 
-          {activeTab === 'mandi' && isComponentLike(MarketPulseScreen) && (
+          {activeTab === 'mandi' && typeof MarketPulseScreen === 'function' && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <MarketPulseScreen
                 theme={themeString}
@@ -1855,7 +1779,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'logistics' && isComponentLike(GlobalLogisticsHubScreen) && (
+          {activeTab === 'logistics' && typeof GlobalLogisticsHubScreen === 'function' && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <GlobalLogisticsHubScreen
                 theme={themeString}
@@ -1868,7 +1792,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {activeTab === 'services' && isComponentLike(ServiceHubScreen) && (
+          {activeTab === 'services' && typeof ServiceHubScreen === 'function' && (
             <View style={{ flex: 1, backgroundColor: T.innerScreenBg || T.bg }}>
               <ServiceHubScreen
                 theme={themeString}
@@ -1885,7 +1809,7 @@ function TradeSetuuMainApp() {
             </View>
           )}
 
-          {isComponentLike(TradeBottomNav) && (
+          {typeof TradeBottomNav === 'function' && (
             <TradeBottomNav
               activeTab={activeTab}
               isDark={isDark}
@@ -1909,47 +1833,30 @@ function TradeSetuuMainApp() {
             onBack: () => setShowTradeRadarScreen(false),
             title: appLanguage === 'हिन्दी' ? 'ट्रेड रडार' : 'Trade Radar',
           })}
-          {isComponentLike(TradeRadarScreen) ? (
-            <ModuleErrorBoundary
-              label="Trade Radar"
-              onError={(err) =>
-                logDiagnostic('error', 'TradeRadarScreen', 'Trade Radar failure', err)
-              }
-            >
-              <View style={{ flex: 1 }}>
-                <TradeRadarScreen
-                  profile={syncedProfile}
-                  opportunities={radarOpportunities}
-                  savedIds={savedRadarIds}
-                  onToggleSaveOpportunity={handleToggleSaveRadarOpportunity}
-                  onSendEnquiry={handleSendRadarEnquiry}
-                  onOpenNotifications={openNotificationsView}
-                  preferences={radarPreferences}
-                  onSavePreferences={(nextPrefs) => setRadarPreferences(nextPrefs)}
-                  isDark={isDark}
-                  themeColors={T}
-                  palette={T}
-                  appLanguage={appLanguage}
-                  fontScale={fontScale}
-                />
-              </View>
-            </ModuleErrorBoundary>
-          ) : (
-            <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
-              <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
-                <Text style={[errStyles.title, { color: T.text }]}>Trade Radar</Text>
-                <Text style={[errStyles.msg, { color: T.sub }]}>
-                  {tradeRadarErr || 'TradeRadarScreen module is not available.'}
-                </Text>
-                <TouchableOpacity
-                  style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
-                  onPress={() => setShowTradeRadarScreen(false)}
-                >
-                  <Text style={[errStyles.btnTxt, { color: primaryBtnText }]}>{uiStrings.closeModal}</Text>
-                </TouchableOpacity>
-              </View>
-            </SafeAreaView>
-          )}
+          <ModuleErrorBoundary
+            label="Trade Radar"
+            onError={(err) =>
+              logDiagnostic('error', 'TradeRadarScreen', 'Trade Radar failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <TradeRadarScreen
+                profile={syncedProfile}
+                opportunities={radarOpportunities}
+                savedIds={savedRadarIds}
+                onToggleSaveOpportunity={handleToggleSaveRadarOpportunity}
+                onSendEnquiry={handleSendRadarEnquiry}
+                onOpenNotifications={openNotificationsView}
+                preferences={radarPreferences}
+                onSavePreferences={(nextPrefs) => setRadarPreferences(nextPrefs)}
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
         </View>
       </Modal>
 
@@ -1964,48 +1871,31 @@ function TradeSetuuMainApp() {
             onBack: () => setShowBusinessDashboard(false),
             title: appLanguage === 'हिन्दी' ? 'बिज़नेस डैशबोर्ड' : 'Business Dashboard',
           })}
-          {isComponentLike(BusinessDashboardScreen) ? (
-            <ModuleErrorBoundary
-              label="Business Dashboard"
-              onError={(err) =>
-                logDiagnostic('error', 'BusinessDashboardScreen', 'Dashboard failure', err)
-              }
-            >
-              <View style={{ flex: 1 }}>
-                <BusinessDashboardScreen
-                  profile={syncedProfile}
-                  summaryData={dashboardSummary}
-                  isDark={isDark}
-                  theme={T}
-                  themeColors={T}
-                  palette={T}
-                  appLanguage={appLanguage}
-                  fontScale={fontScale}
-                  onNavigateModule={handleDashboardNavigate}
-                />
-              </View>
-            </ModuleErrorBoundary>
-          ) : (
-            <SafeAreaView style={[errStyles.root, { backgroundColor: T.bg }]}>
-              <View style={[errStyles.card, { backgroundColor: innerCardStyle.bg, borderColor: innerCardStyle.border }]}>
-                <Text style={[errStyles.title, { color: T.text }]}>Business Dashboard</Text>
-                <Text style={[errStyles.msg, { color: T.sub }]}>
-                  {businessDashboardErr || 'BusinessDashboardScreen module is not available.'}
-                </Text>
-                <TouchableOpacity
-                  style={[errStyles.btn, { backgroundColor: primaryBtnBg }]}
-                  onPress={() => setShowBusinessDashboard(false)}
-                >
-                  <Text style={[errStyles.btnTxt, { color: primaryBtnText }]}>{uiStrings.closeModal}</Text>
-                </TouchableOpacity>
-              </View>
-            </SafeAreaView>
-          )}
+          <ModuleErrorBoundary
+            label="Business Dashboard"
+            onError={(err) =>
+              logDiagnostic('error', 'BusinessDashboardScreen', 'Dashboard failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <BusinessDashboardScreen
+                profile={syncedProfile}
+                summaryData={dashboardSummary}
+                isDark={isDark}
+                theme={T}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+                onNavigateModule={handleDashboardNavigate}
+              />
+            </View>
+          </ModuleErrorBoundary>
         </View>
       </Modal>
 
       {/* DocForge Screen */}
-      {isComponentLike(DocForgeMakerScreen) ? (
+      {typeof DocForgeMakerScreen === 'function' ? (
         <Modal
           visible={showDocForgeScreen}
           animationType="slide"
@@ -2041,7 +1931,7 @@ function TradeSetuuMainApp() {
             onBack: () => setShowNotificationsScreen(false),
             title: appLanguage === 'हिन्दी' ? 'नोटिफिकेशंस' : 'Notifications',
           })}
-          {isComponentLike(NotificationsScreen) ? (
+          {typeof NotificationsScreen === 'function' ? (
             <ModuleErrorBoundary
               label="Notifications"
               onError={(err) =>
@@ -2062,7 +1952,7 @@ function TradeSetuuMainApp() {
                   setShowNotificationsScreen(false);
                   if (target?.module === 'trade_radar') {
                     openTradeRadarView();
-                  } else if (target?.module === 'connect' && isComponentLike(ConnectHomeScreen)) {
+                  } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
                     switchTab('mandi');
@@ -2134,7 +2024,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {!copilotOpen && isComponentLike(SetuAiFloatingTrigger) ? (
+      {!copilotOpen && typeof SetuAiFloatingTrigger === 'function' ? (
         <ModuleErrorBoundary
           label="SETU AI Trigger"
           onError={(err) =>
@@ -2164,7 +2054,7 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {isComponentLike(ConnectHomeScreen) ? (
+      {typeof ConnectHomeScreen === 'function' ? (
         <ModuleErrorBoundary
           label="Setu Desk"
           fallback={
@@ -2199,7 +2089,7 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {copilotOpen && isComponentLike(SetuAiCopilotScreen) ? (
+      {copilotOpen && typeof SetuAiCopilotScreen === 'function' ? (
         <ModuleErrorBoundary
           label="Setu Workspace"
           onError={(err) =>
@@ -2556,7 +2446,7 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {isComponentLike(SideDrawer) ? (
+      {typeof SideDrawer === 'function' ? (
         <ModuleErrorBoundary
           label="Side Drawer"
           onError={(err) => logDiagnostic('error', 'SideDrawer', 'Drawer render error', err)}
@@ -2587,7 +2477,7 @@ function TradeSetuuMainApp() {
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
               setDrawerOpen(false);
-              if (isComponentLike(SetuAiCopilotScreen)) setCopilotOpen(true);
+              if (typeof SetuAiCopilotScreen === 'function') setCopilotOpen(true);
             }}
             onSelectItem={(itemId, item) => {
               if (itemId === 'profile_business') {
