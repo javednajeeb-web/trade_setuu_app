@@ -118,27 +118,16 @@ try {
   const res = extractComponent(m, 'BusinessDashboardScreen');
   BusinessDashboardScreen = res.component;
   _businessDashboardErr = res.error;
-} catch (e1) {
-  try {
-    const mAlt = require('./src/src/features/business-dashboard/screens/BusinessDashboardScreen');
-    const resAlt = extractComponent(mAlt, 'BusinessDashboardScreen');
-    BusinessDashboardScreen = resAlt.component;
-    _businessDashboardErr = resAlt.error || String(e1?.message || e1);
-  } catch (e2) {
-    _businessDashboardErr = String(e1?.message || e2?.message || e1);
-    logDiagnostic('error', 'BusinessDashboardScreen', _businessDashboardErr, e1);
-  }
+} catch (e) {
+  _businessDashboardErr = String(e?.message || e);
+  logDiagnostic('error', 'BusinessDashboardScreen', _businessDashboardErr, e);
 }
 
 let DashboardServiceModule = null;
 try {
   DashboardServiceModule = require('./src/src/features/businessDashboard/services/businessDashboardService');
-} catch (_e1) {
-  try {
-    DashboardServiceModule = require('./src/src/features/business-dashboard/services/businessDashboardService');
-  } catch (e2) {
-    logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e2);
-  }
+} catch (e) {
+  logDiagnostic('warn', 'businessDashboardService', 'businessDashboardService not yet linked', e);
 }
 
 let TradeRadarScreen = null;
