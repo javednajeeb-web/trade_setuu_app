@@ -62,6 +62,7 @@ export default function SideDrawer({
   onOpenProfile,
   onOpenBusinessDashboard,
   onOpenTradeCalendar,
+  onOpenQuickTools,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -170,6 +171,17 @@ export default function SideDrawer({
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
         onOpenTradeCalendar();
+        return;
+      }
+      if (
+        (itemId === 'quick_tools' ||
+          itemId === 'incoterms_guide' ||
+          itemId === 'hs_code_finder' ||
+          itemId === 'country_port_dir' ||
+          itemId === 'trade_terms_dict') &&
+        typeof onOpenQuickTools === 'function'
+      ) {
+        onOpenQuickTools();
         return;
       }
       if (itemId === 'settings' && typeof onOpenSettings === 'function') {
@@ -505,24 +517,38 @@ export default function SideDrawer({
                 <Text style={styles.rowChevron}>›</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => setQuickToolsExpanded((prev) => !prev)}
-                style={styles.menuRow}
-              >
-                <View style={styles.menuIconWrap}>
-                  <Text style={styles.menuIconTxt}>🛠</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.menuTitle} numberOfLines={1}>
-                    Quick Tools
-                  </Text>
-                  <Text style={styles.menuSub} numberOfLines={1}>
-                    Incoterms · HS Code · Ports · Trade Terms
-                  </Text>
-                </View>
-                <Text style={styles.rowChevron}>{quickToolsExpanded ? '⌄' : '›'}</Text>
-              </TouchableOpacity>
+              <View style={styles.menuRow}>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() =>
+                    handleMenuPress('quick_tools', 'Quick Tools', {
+                      modulePath: 'src/src/features/quick-tools',
+                    })
+                  }
+                  style={styles.quickToolsMainTap}
+                >
+                  <View style={styles.menuIconWrap}>
+                    <Text style={styles.menuIconTxt}>🛠</Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.menuTitle} numberOfLines={1}>
+                      Quick Tools
+                    </Text>
+                    <Text style={styles.menuSub} numberOfLines={1}>
+                      Incoterms · HS Code · Ports · Trade Terms
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.75}
+                  onPress={() => setQuickToolsExpanded((prev) => !prev)}
+                  style={styles.expandToggleBtn}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.rowChevron}>{quickToolsExpanded ? '⌄' : '›'}</Text>
+                </TouchableOpacity>
+              </View>
 
               {quickToolsExpanded ? (
                 <View style={styles.quickToolsBox}>
@@ -530,7 +556,11 @@ export default function SideDrawer({
                     <TouchableOpacity
                       key={qt.id}
                       activeOpacity={0.8}
-                      onPress={() => handleMenuPress(qt.id, qt.title)}
+                      onPress={() =>
+                        handleMenuPress(qt.id, qt.title, {
+                          modulePath: 'src/src/features/quick-tools',
+                        })
+                      }
                       style={styles.quickToolItem}
                     >
                       <Text style={styles.quickToolTitle} numberOfLines={1}>
@@ -916,6 +946,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255, 255, 255, 0.02)',
     gap: 9,
+  },
+  quickToolsMainTap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  expandToggleBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   menuRowHighlighted: {
     backgroundColor: 'rgba(19, 64, 78, 0.56)',
