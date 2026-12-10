@@ -61,6 +61,7 @@ export default function SideDrawer({
   onSelectItem,
   onOpenProfile,
   onOpenBusinessDashboard,
+  onOpenTradeCalendar,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -165,6 +166,10 @@ export default function SideDrawer({
       }
       if (itemId === 'business_dashboard' && typeof onOpenBusinessDashboard === 'function') {
         onOpenBusinessDashboard();
+        return;
+      }
+      if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
+        onOpenTradeCalendar();
         return;
       }
       if (itemId === 'settings' && typeof onOpenSettings === 'function') {
@@ -450,7 +455,9 @@ export default function SideDrawer({
                     Smart buyer-seller & inquiry matching
                   </Text>
                 </View>
-                <Text style={styles.rowChevron}>›</Text>
+                <View style={styles.comingSoonBadge}>
+                  <Text style={styles.comingSoonBadgeTxt}>Coming Soon</Text>
+                </View>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -477,7 +484,11 @@ export default function SideDrawer({
             <View style={styles.menuGroup}>
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => handleMenuPress('trade_calendar', 'Trade Calendar')}
+                onPress={() =>
+                  handleMenuPress('trade_calendar', 'Trade Calendar', {
+                    modulePath: 'src/src/features/trade-calendar',
+                  })
+                }
                 style={styles.menuRow}
               >
                 <View style={styles.menuIconWrap}>
@@ -939,6 +950,19 @@ const styles = StyleSheet.create({
     color: '#92ABB8',
     fontSize: 10.5,
     marginTop: 1,
+  },
+  comingSoonBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(230, 182, 92, 0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(230, 182, 92, 0.5)',
+  },
+  comingSoonBadgeTxt: {
+    color: '#E6B65C',
+    fontSize: 9.5,
+    fontWeight: '800',
   },
   subRadarRow: {
     flexDirection: 'row',
