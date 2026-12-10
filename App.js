@@ -32,6 +32,7 @@ import NotificationsScreen from './src/src/features/notifications/screens/Notifi
 import BusinessDashboardScreen from './src/src/features/businessDashboard/screens/BusinessDashboardScreen';
 import TradeRadarScreen from './src/src/features/trade-radar/screens/TradeRadarScreen';
 import TradeCalendarScreen from './src/src/features/trade-calendar/screens/TradeCalendarScreen';
+import QuickToolsScreen from './src/src/features/quick-tools/screens/QuickToolsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -818,6 +819,7 @@ function TradeSetuuMainApp() {
   const [showBusinessDashboard, setShowBusinessDashboard] = useState(false);
   const [showTradeRadarScreen, setShowTradeRadarScreen] = useState(false);
   const [showTradeCalendarScreen, setShowTradeCalendarScreen] = useState(false);
+  const [showQuickToolsScreen, setShowQuickToolsScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -993,6 +995,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const openProfileView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
@@ -1002,6 +1005,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openBusinessDashboardView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setProfileScreenOpen(false);
@@ -1014,6 +1018,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openTradeRadarView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
@@ -1026,6 +1031,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openTradeCalendarView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
@@ -1037,7 +1043,21 @@ function TradeSetuuMainApp() {
     setShowTradeCalendarScreen(true);
   }, []);
 
+  const openQuickToolsView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
+    setShowTradeRadarScreen(false);
+    setShowBusinessDashboard(false);
+    setProfileScreenOpen(false);
+    setShowNotificationsScreen(false);
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowQuickToolsScreen(true);
+  }, []);
+
   const openNotificationsView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
@@ -1047,6 +1067,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSetuDeskView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
@@ -1056,6 +1077,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSettingsView = useCallback(() => {
+    setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
@@ -1068,6 +1090,7 @@ function TradeSetuuMainApp() {
     setShowBusinessDashboard(false);
     setShowTradeRadarScreen(false);
     setShowTradeCalendarScreen(false);
+    setShowQuickToolsScreen(false);
     if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
@@ -1184,7 +1207,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showTradeCalendarScreen) {
+    if (showQuickToolsScreen) {
+      baseCtx = {
+        entityKey: 'module:quick_tools',
+        screenName: 'QuickTools',
+        title: 'Quick Tools',
+        summary: `Trade reference centre for ${userName} (${userCompany})`,
+      };
+    } else if (showTradeCalendarScreen) {
       baseCtx = {
         entityKey: 'module:trade_calendar',
         screenName: 'TradeCalendar',
@@ -1283,6 +1313,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showQuickToolsScreen,
     showTradeCalendarScreen,
     showTradeRadarScreen,
     showBusinessDashboard,
@@ -1369,6 +1400,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showQuickToolsScreen) {
+        setShowQuickToolsScreen(false);
+        return true;
+      }
       if (showTradeCalendarScreen) {
         setShowTradeCalendarScreen(false);
         return true;
@@ -1438,6 +1473,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showQuickToolsScreen,
     showTradeCalendarScreen,
     showTradeRadarScreen,
     showBusinessDashboard,
@@ -1702,6 +1738,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showQuickToolsScreen ||
     showTradeCalendarScreen ||
     showTradeRadarScreen ||
     showBusinessDashboard ||
@@ -1940,6 +1977,36 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
+      {/* Screen 06: Quick Tools Screen */}
+      <Modal
+        visible={showQuickToolsScreen}
+        animationType="slide"
+        onRequestClose={() => setShowQuickToolsScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowQuickToolsScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'क्विक टूल्स' : 'Quick Tools',
+          })}
+          <ModuleErrorBoundary
+            label="Quick Tools"
+            onError={(err) =>
+              logDiagnostic('error', 'QuickToolsScreen', 'Quick Tools failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <QuickToolsScreen
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Business Dashboard Screen */}
       <Modal
         visible={showBusinessDashboard}
@@ -2034,6 +2101,8 @@ function TradeSetuuMainApp() {
                     openTradeRadarView();
                   } else if (target?.module === 'trade_calendar') {
                     openTradeCalendarView();
+                  } else if (target?.module === 'quick_tools') {
+                    openQuickToolsView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
@@ -2556,6 +2625,7 @@ function TradeSetuuMainApp() {
             onOpenProfile={openProfileView}
             onOpenBusinessDashboard={openBusinessDashboardView}
             onOpenTradeCalendar={openTradeCalendarView}
+            onOpenQuickTools={openQuickToolsView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2576,6 +2646,14 @@ function TradeSetuuMainApp() {
                 openTradeRadarView();
               } else if (itemId === 'trade_calendar' || itemId === 'calendar') {
                 openTradeCalendarView();
+              } else if (
+                itemId === 'quick_tools' ||
+                itemId === 'incoterms_guide' ||
+                itemId === 'hs_code_finder' ||
+                itemId === 'country_port_dir' ||
+                itemId === 'trade_terms_dict'
+              ) {
+                openQuickToolsView();
               } else if (itemId === 'notifications') {
                 openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
