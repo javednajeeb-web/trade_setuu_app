@@ -31,6 +31,7 @@ import ProfileViewScreen from './src/src/features/profile/screens/ProfileViewScr
 import NotificationsScreen from './src/src/features/notifications/screens/NotificationsScreen';
 import BusinessDashboardScreen from './src/src/features/businessDashboard/screens/BusinessDashboardScreen';
 import TradeRadarScreen from './src/src/features/trade-radar/screens/TradeRadarScreen';
+import TradeCalendarScreen from './src/src/features/trade-calendar/screens/TradeCalendarScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -816,6 +817,7 @@ function TradeSetuuMainApp() {
 
   const [showBusinessDashboard, setShowBusinessDashboard] = useState(false);
   const [showTradeRadarScreen, setShowTradeRadarScreen] = useState(false);
+  const [showTradeCalendarScreen, setShowTradeCalendarScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -991,6 +993,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const openProfileView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setShowNotificationsScreen(false);
@@ -999,6 +1002,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openBusinessDashboardView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setProfileScreenOpen(false);
     setShowNotificationsScreen(false);
@@ -1010,6 +1014,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openTradeRadarView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
     setShowNotificationsScreen(false);
@@ -1020,7 +1025,20 @@ function TradeSetuuMainApp() {
     setShowTradeRadarScreen(true);
   }, []);
 
+  const openTradeCalendarView = useCallback(() => {
+    setShowTradeRadarScreen(false);
+    setShowBusinessDashboard(false);
+    setProfileScreenOpen(false);
+    setShowNotificationsScreen(false);
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowTradeCalendarScreen(true);
+  }, []);
+
   const openNotificationsView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setProfileScreenOpen(false);
@@ -1029,6 +1047,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSetuDeskView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
@@ -1037,6 +1056,7 @@ function TradeSetuuMainApp() {
   }, []);
 
   const openSettingsView = useCallback(() => {
+    setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setDrawerOpen(false);
@@ -1047,6 +1067,7 @@ function TradeSetuuMainApp() {
   const handleDashboardNavigate = useCallback((moduleKey) => {
     setShowBusinessDashboard(false);
     setShowTradeRadarScreen(false);
+    setShowTradeCalendarScreen(false);
     if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
@@ -1057,6 +1078,19 @@ function TradeSetuuMainApp() {
       setShowConnectScreen(true);
     } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
       setProfileScreenOpen(true);
+    } else if (moduleKey === 'wallet') {
+      setModal('sub');
+    }
+  }, []);
+
+  const handleCalendarSourceNavigate = useCallback((moduleKey) => {
+    setShowTradeCalendarScreen(false);
+    if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
+      setShowDocForgeScreen(true);
+    } else if (moduleKey === 'logistics') {
+      setActiveTab('logistics');
+    } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
+      setShowConnectScreen(true);
     } else if (moduleKey === 'wallet') {
       setModal('sub');
     }
@@ -1150,7 +1184,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showTradeRadarScreen) {
+    if (showTradeCalendarScreen) {
+      baseCtx = {
+        entityKey: 'module:trade_calendar',
+        screenName: 'TradeCalendar',
+        title: 'Trade Calendar',
+        summary: `Trade & business schedule planner for ${userName} (${userCompany})`,
+      };
+    } else if (showTradeRadarScreen) {
       baseCtx = {
         entityKey: 'module:trade_radar',
         screenName: 'TradeRadar',
@@ -1242,6 +1283,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showTradeCalendarScreen,
     showTradeRadarScreen,
     showBusinessDashboard,
     showDocForgeScreen,
@@ -1327,6 +1369,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showTradeCalendarScreen) {
+        setShowTradeCalendarScreen(false);
+        return true;
+      }
       if (showTradeRadarScreen) {
         setShowTradeRadarScreen(false);
         return true;
@@ -1392,6 +1438,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showTradeCalendarScreen,
     showTradeRadarScreen,
     showBusinessDashboard,
     showDocForgeScreen,
@@ -1655,6 +1702,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showTradeCalendarScreen ||
     showTradeRadarScreen ||
     showBusinessDashboard ||
     showDocForgeScreen ||
@@ -1860,6 +1908,38 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
+      {/* Screen 05: Trade Calendar Screen */}
+      <Modal
+        visible={showTradeCalendarScreen}
+        animationType="slide"
+        onRequestClose={() => setShowTradeCalendarScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowTradeCalendarScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'ट्रेड कैलेंडर' : 'Trade Calendar',
+          })}
+          <ModuleErrorBoundary
+            label="Trade Calendar"
+            onError={(err) =>
+              logDiagnostic('error', 'TradeCalendarScreen', 'Trade Calendar failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <TradeCalendarScreen
+                profile={syncedProfile}
+                onOpenSourceModule={handleCalendarSourceNavigate}
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Business Dashboard Screen */}
       <Modal
         visible={showBusinessDashboard}
@@ -1952,6 +2032,8 @@ function TradeSetuuMainApp() {
                   setShowNotificationsScreen(false);
                   if (target?.module === 'trade_radar') {
                     openTradeRadarView();
+                  } else if (target?.module === 'trade_calendar') {
+                    openTradeCalendarView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
@@ -2473,6 +2555,7 @@ function TradeSetuuMainApp() {
             }}
             onOpenProfile={openProfileView}
             onOpenBusinessDashboard={openBusinessDashboardView}
+            onOpenTradeCalendar={openTradeCalendarView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2491,6 +2574,8 @@ function TradeSetuuMainApp() {
                 itemId === 'opportunity_radar_personal'
               ) {
                 openTradeRadarView();
+              } else if (itemId === 'trade_calendar' || itemId === 'calendar') {
+                openTradeCalendarView();
               } else if (itemId === 'notifications') {
                 openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
