@@ -35,6 +35,7 @@ import TradeCalendarScreen from './src/src/features/trade-calendar/screens/Trade
 import QuickToolsScreen from './src/src/features/quick-tools/screens/QuickToolsScreen';
 import WorldClockScreen from './src/src/features/world-clock/screens/WorldClockScreen';
 import AdsCampaignManagerScreen from './src/src/features/ads-campaign-manager/screens/AdsCampaignManagerScreen';
+import WalletScreen from './src/src/features/wallet/screens/WalletScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -824,6 +825,7 @@ function TradeSetuuMainApp() {
   const [showQuickToolsScreen, setShowQuickToolsScreen] = useState(false);
   const [showWorldClockScreen, setShowWorldClockScreen] = useState(false);
   const [showAdsCampaignManagerScreen, setShowAdsCampaignManagerScreen] = useState(false);
+  const [showWalletScreen, setShowWalletScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -999,6 +1001,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const closeAllFeatureModals = useCallback(() => {
+    setShowWalletScreen(false);
     setShowAdsCampaignManagerScreen(false);
     setShowWorldClockScreen(false);
     setShowQuickToolsScreen(false);
@@ -1008,6 +1011,15 @@ function TradeSetuuMainApp() {
     setShowNotificationsScreen(false);
     setProfileScreenOpen(false);
   }, []);
+
+  const openWalletView = useCallback(() => {
+    closeAllFeatureModals();
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowWalletScreen(true);
+  }, [closeAllFeatureModals]);
 
   const openProfileView = useCallback(() => {
     closeAllFeatureModals();
@@ -1102,7 +1114,7 @@ function TradeSetuuMainApp() {
     } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
       setProfileScreenOpen(true);
     } else if (moduleKey === 'wallet') {
-      setModal('sub');
+      setShowWalletScreen(true);
     }
   }, [closeAllFeatureModals]);
 
@@ -1115,7 +1127,7 @@ function TradeSetuuMainApp() {
     } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
       setShowConnectScreen(true);
     } else if (moduleKey === 'wallet') {
-      setModal('sub');
+      setShowWalletScreen(true);
     }
   }, []);
 
@@ -1207,7 +1219,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showAdsCampaignManagerScreen) {
+    if (showWalletScreen) {
+      baseCtx = {
+        entityKey: 'module:wallet',
+        screenName: 'Wallet',
+        title: 'Wallet & Platform Credits',
+        summary: `Promotional credits, rewards, logistics/ads ledger & beta payment lock`,
+      };
+    } else if (showAdsCampaignManagerScreen) {
       baseCtx = {
         entityKey: 'module:ads_campaign_manager',
         screenName: 'AdsCampaignManager',
@@ -1327,6 +1346,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showWalletScreen,
     showAdsCampaignManagerScreen,
     showWorldClockScreen,
     showQuickToolsScreen,
@@ -1416,6 +1436,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showWalletScreen) {
+        setShowWalletScreen(false);
+        return true;
+      }
       if (showAdsCampaignManagerScreen) {
         setShowAdsCampaignManagerScreen(false);
         return true;
@@ -1497,6 +1521,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showWalletScreen,
     showAdsCampaignManagerScreen,
     showWorldClockScreen,
     showQuickToolsScreen,
@@ -1764,6 +1789,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showWalletScreen ||
     showAdsCampaignManagerScreen ||
     showWorldClockScreen ||
     showQuickToolsScreen ||
@@ -1935,6 +1961,49 @@ function TradeSetuuMainApp() {
         </>
       )}
 
+      {/* Wallet Screen (Account & Benefits) */}
+      <Modal
+        visible={showWalletScreen}
+        animationType="slide"
+        onRequestClose={() => setShowWalletScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowWalletScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'वॉलेट' : 'Wallet',
+          })}
+          <ModuleErrorBoundary
+            label="Wallet"
+            onError={(err) =>
+              logDiagnostic('error', 'WalletScreen', 'Wallet failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <WalletScreen
+                profile={syncedProfile}
+                onOpenEscrow={() => {
+                  setShowWalletScreen(false);
+                  setModal('sub');
+                }}
+                onOpenHelp={() =>
+                  Alert.alert(
+                    appLanguage === 'हिन्दी' ? 'वॉलेट सहायता' : 'Wallet & Beta Lock Info',
+                    appLanguage === 'हिन्दी'
+                      ? 'प्रमोशनल क्रेडिट्स नकद नहीं हैं और एस्क्रो फ़ंड अलग रहते हैं। Beta में वास्तविक पेमेंट लॉक है।'
+                      : 'Promotional credits are not cash, escrow stays separate, and real payments are locked in Beta.'
+                  )
+                }
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Screen 03: Trade Radar Screen */}
       <Modal
         visible={showTradeRadarScreen}
@@ -2087,10 +2156,7 @@ function TradeSetuuMainApp() {
               <AdsCampaignManagerScreen
                 profile={syncedProfile}
                 walletBalance={vaultBalance}
-                onOpenWallet={() => {
-                  setShowAdsCampaignManagerScreen(false);
-                  setModal('sub');
-                }}
+                onOpenWallet={openWalletView}
                 onOpenHelp={() =>
                   Alert.alert(
                     appLanguage === 'हिन्दी' ? 'विज्ञापन सहायता' : 'Ads Help & Policy',
@@ -2210,6 +2276,8 @@ function TradeSetuuMainApp() {
                     openWorldClockView();
                   } else if (target?.module === 'ads_campaign_manager') {
                     openAdsCampaignManagerView();
+                  } else if (target?.module === 'wallet') {
+                    openWalletView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
@@ -2735,6 +2803,7 @@ function TradeSetuuMainApp() {
             onOpenQuickTools={openQuickToolsView}
             onOpenWorldClock={openWorldClockView}
             onOpenAdsCampaignManager={openAdsCampaignManagerView}
+            onOpenWallet={openWalletView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2748,6 +2817,8 @@ function TradeSetuuMainApp() {
                 openBusinessDashboardView();
               } else if (itemId === 'ads_campaign_manager' || itemId === 'ppc_campaign_manager') {
                 openAdsCampaignManagerView();
+              } else if (itemId === 'wallet') {
+                openWalletView();
               } else if (
                 itemId === 'trade_radar' ||
                 itemId === 'personal_radar' ||
