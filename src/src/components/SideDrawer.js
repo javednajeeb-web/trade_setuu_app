@@ -63,6 +63,7 @@ export default function SideDrawer({
   onOpenBusinessDashboard,
   onOpenTradeCalendar,
   onOpenQuickTools,
+  onOpenAdsCampaignManager,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -167,6 +168,13 @@ export default function SideDrawer({
       }
       if (itemId === 'business_dashboard' && typeof onOpenBusinessDashboard === 'function') {
         onOpenBusinessDashboard();
+        return;
+      }
+      if (
+        (itemId === 'ads_campaign_manager' || itemId === 'ppc_campaign_manager') &&
+        typeof onOpenAdsCampaignManager === 'function'
+      ) {
+        onOpenAdsCampaignManager();
         return;
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
@@ -396,6 +404,7 @@ export default function SideDrawer({
 
             <Text style={styles.sectionHeading}>My Business</Text>
             <View style={styles.menuGroup}>
+              {/* 1. Business Dashboard */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('business_dashboard', 'Business Dashboard')}
@@ -415,6 +424,7 @@ export default function SideDrawer({
                 <Text style={[styles.rowChevron, { color: '#4DE8D4' }]}>›</Text>
               </TouchableOpacity>
 
+              {/* 2. Trade Opportunity Radar */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('opportunity_radar_personal', 'Personal Radar')}
@@ -451,6 +461,7 @@ export default function SideDrawer({
                 </TouchableOpacity>
               </View>
 
+              {/* 3. AI Auto-Matching - Coming Soon */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('ai_auto_matching', 'AI Auto-Matching')}
@@ -472,9 +483,14 @@ export default function SideDrawer({
                 </View>
               </TouchableOpacity>
 
+              {/* 4. Ads & Campaign Manager */}
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => handleMenuPress('ads_campaign_manager', 'Ads & Campaign Manager')}
+                onPress={() =>
+                  handleMenuPress('ads_campaign_manager', 'Ads & Campaign Manager', {
+                    modulePath: 'src/src/features/ads-campaign-manager',
+                  })
+                }
                 style={styles.menuRow}
               >
                 <View style={styles.menuIconWrap}>
@@ -485,7 +501,7 @@ export default function SideDrawer({
                     Ads & Campaign Manager
                   </Text>
                   <Text style={styles.menuSub} numberOfLines={1}>
-                    PPC campaigns, sponsored listings & promotions
+                    Sponsored listings, feed posts, banners & campaigns
                   </Text>
                 </View>
                 <Text style={styles.rowChevron}>›</Text>
