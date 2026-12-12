@@ -63,6 +63,7 @@ export default function SideDrawer({
   onOpenBusinessDashboard,
   onOpenTradeCalendar,
   onOpenQuickTools,
+  onOpenWorldClock,
   onOpenAdsCampaignManager,
   onOpenSettings,
   onOpenNotifications,
@@ -190,6 +191,10 @@ export default function SideDrawer({
         typeof onOpenQuickTools === 'function'
       ) {
         onOpenQuickTools();
+        return;
+      }
+      if (itemId === 'world_clock' && typeof onOpenWorldClock === 'function') {
+        onOpenWorldClock();
         return;
       }
       if (itemId === 'settings' && typeof onOpenSettings === 'function') {
@@ -592,7 +597,11 @@ export default function SideDrawer({
 
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => handleMenuPress('global_clock', 'Global Clock')}
+                onPress={() =>
+                  handleMenuPress('world_clock', 'World Clock', {
+                    modulePath: 'src/src/features/world-clock',
+                  })
+                }
                 style={styles.menuRow}
               >
                 <View style={styles.menuIconWrap}>
@@ -600,10 +609,10 @@ export default function SideDrawer({
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.menuTitle} numberOfLines={1}>
-                    Global Clock
+                    World Clock
                   </Text>
                   <Text style={styles.menuSub} numberOfLines={1}>
-                    Key buyer markets & port time zones
+                    Key buyer markets, ports, overlap & time converter
                   </Text>
                 </View>
                 <Text style={styles.rowChevron}>›</Text>
