@@ -65,6 +65,7 @@ export default function SideDrawer({
   onOpenQuickTools,
   onOpenWorldClock,
   onOpenAdsCampaignManager,
+  onOpenWallet,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -176,6 +177,10 @@ export default function SideDrawer({
         typeof onOpenAdsCampaignManager === 'function'
       ) {
         onOpenAdsCampaignManager();
+        return;
+      }
+      if (itemId === 'wallet' && typeof onOpenWallet === 'function') {
+        onOpenWallet();
         return;
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
