@@ -33,6 +33,7 @@ import BusinessDashboardScreen from './src/src/features/businessDashboard/screen
 import TradeRadarScreen from './src/src/features/trade-radar/screens/TradeRadarScreen';
 import TradeCalendarScreen from './src/src/features/trade-calendar/screens/TradeCalendarScreen';
 import QuickToolsScreen from './src/src/features/quick-tools/screens/QuickToolsScreen';
+import WorldClockScreen from './src/src/features/world-clock/screens/WorldClockScreen';
 import AdsCampaignManagerScreen from './src/src/features/ads-campaign-manager/screens/AdsCampaignManagerScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
@@ -821,6 +822,7 @@ function TradeSetuuMainApp() {
   const [showTradeRadarScreen, setShowTradeRadarScreen] = useState(false);
   const [showTradeCalendarScreen, setShowTradeCalendarScreen] = useState(false);
   const [showQuickToolsScreen, setShowQuickToolsScreen] = useState(false);
+  const [showWorldClockScreen, setShowWorldClockScreen] = useState(false);
   const [showAdsCampaignManagerScreen, setShowAdsCampaignManagerScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
@@ -996,126 +998,99 @@ function TradeSetuuMainApp() {
     }
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
-  const openProfileView = useCallback(() => {
+  const closeAllFeatureModals = useCallback(() => {
     setShowAdsCampaignManagerScreen(false);
+    setShowWorldClockScreen(false);
     setShowQuickToolsScreen(false);
     setShowTradeCalendarScreen(false);
     setShowTradeRadarScreen(false);
     setShowBusinessDashboard(false);
     setShowNotificationsScreen(false);
-    setDrawerOpen(false);
-    setProfileScreenOpen(true);
+    setProfileScreenOpen(false);
   }, []);
 
+  const openProfileView = useCallback(() => {
+    closeAllFeatureModals();
+    setDrawerOpen(false);
+    setProfileScreenOpen(true);
+  }, [closeAllFeatureModals]);
+
   const openBusinessDashboardView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setProfileScreenOpen(false);
-    setShowNotificationsScreen(false);
+    closeAllFeatureModals();
     setShowSettingsScreen(false);
     setShowCreatePostScreen(false);
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowBusinessDashboard(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openAdsCampaignManagerView = useCallback(() => {
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
-    setProfileScreenOpen(false);
-    setShowNotificationsScreen(false);
+    closeAllFeatureModals();
     setShowSettingsScreen(false);
     setShowCreatePostScreen(false);
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowAdsCampaignManagerScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openTradeRadarView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowBusinessDashboard(false);
-    setProfileScreenOpen(false);
-    setShowNotificationsScreen(false);
+    closeAllFeatureModals();
     setShowSettingsScreen(false);
     setShowCreatePostScreen(false);
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowTradeRadarScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openTradeCalendarView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
-    setProfileScreenOpen(false);
-    setShowNotificationsScreen(false);
+    closeAllFeatureModals();
     setShowSettingsScreen(false);
     setShowCreatePostScreen(false);
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowTradeCalendarScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openQuickToolsView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
-    setProfileScreenOpen(false);
-    setShowNotificationsScreen(false);
+    closeAllFeatureModals();
     setShowSettingsScreen(false);
     setShowCreatePostScreen(false);
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowQuickToolsScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
+
+  const openWorldClockView = useCallback(() => {
+    closeAllFeatureModals();
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowWorldClockScreen(true);
+  }, [closeAllFeatureModals]);
 
   const openNotificationsView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
-    setProfileScreenOpen(false);
+    closeAllFeatureModals();
     setDrawerOpen(false);
     setShowNotificationsScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openSetuDeskView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
+    closeAllFeatureModals();
     setDrawerOpen(false);
     if (typeof ConnectHomeScreen === 'function') setShowConnectScreen(true);
     else setModal('chat');
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const openSettingsView = useCallback(() => {
-    setShowAdsCampaignManagerScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowTradeRadarScreen(false);
-    setShowBusinessDashboard(false);
+    closeAllFeatureModals();
     setDrawerOpen(false);
     setShowCreatePostScreen(false);
     setShowSettingsScreen(true);
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const handleDashboardNavigate = useCallback((moduleKey) => {
-    setShowBusinessDashboard(false);
-    setShowTradeRadarScreen(false);
-    setShowTradeCalendarScreen(false);
-    setShowQuickToolsScreen(false);
-    setShowAdsCampaignManagerScreen(false);
+    closeAllFeatureModals();
     if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
       setShowDocForgeScreen(true);
     } else if (moduleKey === 'logistics') {
@@ -1129,7 +1104,7 @@ function TradeSetuuMainApp() {
     } else if (moduleKey === 'wallet') {
       setModal('sub');
     }
-  }, []);
+  }, [closeAllFeatureModals]);
 
   const handleCalendarSourceNavigate = useCallback((moduleKey) => {
     setShowTradeCalendarScreen(false);
@@ -1239,6 +1214,13 @@ function TradeSetuuMainApp() {
         title: 'Ads & Campaign Manager',
         summary: `B2B self-service advertising & campaigns for ${userName} (${userCompany})`,
       };
+    } else if (showWorldClockScreen) {
+      baseCtx = {
+        entityKey: 'module:world_clock',
+        screenName: 'WorldClock',
+        title: 'World Clock',
+        summary: `Trade hub clocks, time converter & working hours overlap`,
+      };
     } else if (showQuickToolsScreen) {
       baseCtx = {
         entityKey: 'module:quick_tools',
@@ -1346,6 +1328,7 @@ function TradeSetuuMainApp() {
     };
   }, [
     showAdsCampaignManagerScreen,
+    showWorldClockScreen,
     showQuickToolsScreen,
     showTradeCalendarScreen,
     showTradeRadarScreen,
@@ -1437,6 +1420,10 @@ function TradeSetuuMainApp() {
         setShowAdsCampaignManagerScreen(false);
         return true;
       }
+      if (showWorldClockScreen) {
+        setShowWorldClockScreen(false);
+        return true;
+      }
       if (showQuickToolsScreen) {
         setShowQuickToolsScreen(false);
         return true;
@@ -1511,6 +1498,7 @@ function TradeSetuuMainApp() {
     draftPreviewText,
     copilotOpen,
     showAdsCampaignManagerScreen,
+    showWorldClockScreen,
     showQuickToolsScreen,
     showTradeCalendarScreen,
     showTradeRadarScreen,
@@ -1777,6 +1765,7 @@ function TradeSetuuMainApp() {
 
   const isCompactSpaceScreen =
     showAdsCampaignManagerScreen ||
+    showWorldClockScreen ||
     showQuickToolsScreen ||
     showTradeCalendarScreen ||
     showTradeRadarScreen ||
@@ -2046,6 +2035,37 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
+      {/* World Clock Screen (Smart Utilities) */}
+      <Modal
+        visible={showWorldClockScreen}
+        animationType="slide"
+        onRequestClose={() => setShowWorldClockScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowWorldClockScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'वर्ल्ड क्लॉक' : 'World Clock',
+          })}
+          <ModuleErrorBoundary
+            label="World Clock"
+            onError={(err) =>
+              logDiagnostic('error', 'WorldClockScreen', 'World Clock failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <WorldClockScreen
+                onOpenTradeCalendar={openTradeCalendarView}
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Ads & Campaign Manager Screen (My Business) */}
       <Modal
         visible={showAdsCampaignManagerScreen}
@@ -2186,6 +2206,8 @@ function TradeSetuuMainApp() {
                     openTradeCalendarView();
                   } else if (target?.module === 'quick_tools') {
                     openQuickToolsView();
+                  } else if (target?.module === 'world_clock') {
+                    openWorldClockView();
                   } else if (target?.module === 'ads_campaign_manager') {
                     openAdsCampaignManagerView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
@@ -2711,6 +2733,7 @@ function TradeSetuuMainApp() {
             onOpenBusinessDashboard={openBusinessDashboardView}
             onOpenTradeCalendar={openTradeCalendarView}
             onOpenQuickTools={openQuickToolsView}
+            onOpenWorldClock={openWorldClockView}
             onOpenAdsCampaignManager={openAdsCampaignManagerView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
@@ -2742,6 +2765,8 @@ function TradeSetuuMainApp() {
                 itemId === 'trade_terms_dict'
               ) {
                 openQuickToolsView();
+              } else if (itemId === 'world_clock') {
+                openWorldClockView();
               } else if (itemId === 'notifications') {
                 openNotificationsView();
               } else if (itemId === 'freight_logistics' || itemId === 'logistics') {
@@ -2780,7 +2805,7 @@ export default function App() {
           <SafeAreaView style={errStyles.root}>
             <View style={errStyles.card}>
               <Text style={errStyles.title}>Trade SETUU Recovery Mode</Text>
-               <Text style={errStyles.msg}>
+              <Text style={errStyles.msg}>
                 {errorMessage || 'Startup error was caught safely with diagnostic logging enabled.'}
               </Text>
               <TouchableOpacity style={errStyles.btn} onPress={onRetry}>
