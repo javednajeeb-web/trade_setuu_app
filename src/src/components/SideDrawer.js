@@ -66,6 +66,7 @@ export default function SideDrawer({
   onOpenWorldClock,
   onOpenAdsCampaignManager,
   onOpenWallet,
+  onOpenEscrowSettlements,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -181,6 +182,10 @@ export default function SideDrawer({
       }
       if (itemId === 'wallet' && typeof onOpenWallet === 'function') {
         onOpenWallet();
+        return;
+      }
+      if (itemId === 'escrow_settlements' && typeof onOpenEscrowSettlements === 'function') {
+        onOpenEscrowSettlements();
         return;
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
