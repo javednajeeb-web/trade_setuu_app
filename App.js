@@ -36,6 +36,7 @@ import QuickToolsScreen from './src/src/features/quick-tools/screens/QuickToolsS
 import WorldClockScreen from './src/src/features/world-clock/screens/WorldClockScreen';
 import AdsCampaignManagerScreen from './src/src/features/ads-campaign-manager/screens/AdsCampaignManagerScreen';
 import WalletScreen from './src/src/features/wallet/screens/WalletScreen';
+import EscrowSettlementsScreen from './src/src/features/escrow-settlements/EscrowSettlementsScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -826,6 +827,7 @@ function TradeSetuuMainApp() {
   const [showWorldClockScreen, setShowWorldClockScreen] = useState(false);
   const [showAdsCampaignManagerScreen, setShowAdsCampaignManagerScreen] = useState(false);
   const [showWalletScreen, setShowWalletScreen] = useState(false);
+  const [showEscrowScreen, setShowEscrowScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -1001,6 +1003,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const closeAllFeatureModals = useCallback(() => {
+    setShowEscrowScreen(false);
     setShowWalletScreen(false);
     setShowAdsCampaignManagerScreen(false);
     setShowWorldClockScreen(false);
@@ -1011,6 +1014,15 @@ function TradeSetuuMainApp() {
     setShowNotificationsScreen(false);
     setProfileScreenOpen(false);
   }, []);
+
+  const openEscrowView = useCallback(() => {
+    closeAllFeatureModals();
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowEscrowScreen(true);
+  }, [closeAllFeatureModals]);
 
   const openWalletView = useCallback(() => {
     closeAllFeatureModals();
@@ -1115,6 +1127,8 @@ function TradeSetuuMainApp() {
       setProfileScreenOpen(true);
     } else if (moduleKey === 'wallet') {
       setShowWalletScreen(true);
+    } else if (moduleKey === 'escrow_settlements' || moduleKey === 'escrow') {
+      setShowEscrowScreen(true);
     }
   }, [closeAllFeatureModals]);
 
@@ -1128,6 +1142,8 @@ function TradeSetuuMainApp() {
       setShowConnectScreen(true);
     } else if (moduleKey === 'wallet') {
       setShowWalletScreen(true);
+    } else if (moduleKey === 'escrow_settlements' || moduleKey === 'escrow') {
+      setShowEscrowScreen(true);
     }
   }, []);
 
@@ -1219,7 +1235,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showWalletScreen) {
+    if (showEscrowScreen) {
+      baseCtx = {
+        entityKey: 'module:escrow_settlements',
+        screenName: 'EscrowSettlements',
+        title: 'Escrow & Settlements',
+        summary: `Buyer/Seller payment workflow, milestones, disputes & beta lock`,
+      };
+    } else if (showWalletScreen) {
       baseCtx = {
         entityKey: 'module:wallet',
         screenName: 'Wallet',
@@ -1346,6 +1369,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showEscrowScreen,
     showWalletScreen,
     showAdsCampaignManagerScreen,
     showWorldClockScreen,
@@ -1436,6 +1460,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showEscrowScreen) {
+        setShowEscrowScreen(false);
+        return true;
+      }
       if (showWalletScreen) {
         setShowWalletScreen(false);
         return true;
@@ -1521,6 +1549,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showEscrowScreen,
     showWalletScreen,
     showAdsCampaignManagerScreen,
     showWorldClockScreen,
@@ -1789,6 +1818,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showEscrowScreen ||
     showWalletScreen ||
     showAdsCampaignManagerScreen ||
     showWorldClockScreen ||
@@ -1961,6 +1991,50 @@ function TradeSetuuMainApp() {
         </>
       )}
 
+      {/* Escrow & Settlements Screen (Account & Benefits) */}
+      <Modal
+        visible={showEscrowScreen}
+        animationType="slide"
+        onRequestClose={() => setShowEscrowScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowEscrowScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'एस्क्रो और सेटलमेंट्स' : 'Escrow & Settlements',
+          })}
+          <ModuleErrorBoundary
+            label="Escrow & Settlements"
+            onError={(err) =>
+              logDiagnostic('error', 'EscrowSettlementsScreen', 'Escrow failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <EscrowSettlementsScreen
+                profile={syncedProfile}
+                onOpenWallet={openWalletView}
+                onOpenDocForge={() => {
+                  setShowEscrowScreen(false);
+                  if (typeof DocForgeMakerScreen === 'function') setShowDocForgeScreen(true);
+                }}
+                onOpenHelp={() =>
+                  Alert.alert(
+                    appLanguage === 'हिन्दी' ? 'एस्क्रो सहायता' : 'Escrow & Beta Info',
+                    appLanguage === 'हिन्दी'
+                      ? 'Beta में वास्तविक पेमेंट बंद है। Trade SETUU वर्कफ़्लो और डॉक्यूमेंट विज़िबिलिटी देता है, जबकि फ़ंड कस्टडी अधिकृत पार्टनर के पास रहती है।'
+                      : 'Real payments are disabled during Beta. Trade SETUU provides workflow visibility while authorised partners handle regulated funds.'
+                  )
+                }
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Wallet Screen (Account & Benefits) */}
       <Modal
         visible={showWalletScreen}
@@ -1981,10 +2055,7 @@ function TradeSetuuMainApp() {
             <View style={{ flex: 1 }}>
               <WalletScreen
                 profile={syncedProfile}
-                onOpenEscrow={() => {
-                  setShowWalletScreen(false);
-                  setModal('sub');
-                }}
+                onOpenEscrow={openEscrowView}
                 onOpenHelp={() =>
                   Alert.alert(
                     appLanguage === 'हिन्दी' ? 'वॉलेट सहायता' : 'Wallet & Beta Lock Info',
@@ -2278,6 +2349,8 @@ function TradeSetuuMainApp() {
                     openAdsCampaignManagerView();
                   } else if (target?.module === 'wallet') {
                     openWalletView();
+                  } else if (target?.module === 'escrow_settlements' || target?.module === 'escrow') {
+                    openEscrowView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
@@ -2804,6 +2877,7 @@ function TradeSetuuMainApp() {
             onOpenWorldClock={openWorldClockView}
             onOpenAdsCampaignManager={openAdsCampaignManagerView}
             onOpenWallet={openWalletView}
+            onOpenEscrowSettlements={openEscrowView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2819,6 +2893,8 @@ function TradeSetuuMainApp() {
                 openAdsCampaignManagerView();
               } else if (itemId === 'wallet') {
                 openWalletView();
+              } else if (itemId === 'escrow_settlements' || itemId === 'escrow') {
+                openEscrowView();
               } else if (
                 itemId === 'trade_radar' ||
                 itemId === 'personal_radar' ||
