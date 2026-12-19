@@ -37,6 +37,7 @@ import WorldClockScreen from './src/src/features/world-clock/screens/WorldClockS
 import AdsCampaignManagerScreen from './src/src/features/ads-campaign-manager/screens/AdsCampaignManagerScreen';
 import WalletScreen from './src/src/features/wallet/screens/WalletScreen';
 import EscrowSettlementsScreen from './src/src/features/escrow-settlements/EscrowSettlementsScreen';
+import SubscriptionPlansScreen from './src/src/features/subscriptions/SubscriptionPlansScreen';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -279,7 +280,7 @@ const FALLBACK_LANG_CODES = {
   'ગુજરાતી (Gujarati - Gujarat / Dadra & Nagar Haveli and Daman & Diu)': 'gu',
   'தமிழ் (Tamil - Tamil Nadu / Puducherry)': 'ta',
   'తెలుగు (Telugu - Andhra Pradesh / Telangana)': 'te',
-  'कन्नड़ / ಕನ್ನಡ (Kannada - Karnataka)': 'kn',
+  'ಕನ್ನಡ / ಕನ್ನಡ (Kannada - Karnataka)': 'kn',
   'മലയാളം (Malayalam - Kerala / Lakshadweep)': 'ml',
   'ਪੰਜਾਬੀ (Punjabi - Punjab / Chandigarh)': 'pa',
   'ଓଡ଼ିଆ (Odia - Odisha)': 'or',
@@ -813,6 +814,7 @@ function TradeSetuuMainApp() {
       businessType: 'Exporter & Trader',
       city: 'Raipur',
       country: 'India',
+      countryCode: 'IN',
     },
   }));
 
@@ -828,6 +830,7 @@ function TradeSetuuMainApp() {
   const [showAdsCampaignManagerScreen, setShowAdsCampaignManagerScreen] = useState(false);
   const [showWalletScreen, setShowWalletScreen] = useState(false);
   const [showEscrowScreen, setShowEscrowScreen] = useState(false);
+  const [showSubscriptionsScreen, setShowSubscriptionsScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
@@ -878,8 +881,6 @@ function TradeSetuuMainApp() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [modal, setModal] = useState(null);
 
-  const [subRole, setSubRole] = useState('commodity_broker');
-  const [billingCycle, setBillingCycle] = useState('yearly');
   const [adTitle, setAdTitle] = useState('');
   const [adDesc, setAdDesc] = useState('');
   const [adBudget, setAdBudget] = useState(299);
@@ -1003,6 +1004,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const closeAllFeatureModals = useCallback(() => {
+    setShowSubscriptionsScreen(false);
     setShowEscrowScreen(false);
     setShowWalletScreen(false);
     setShowAdsCampaignManagerScreen(false);
@@ -1014,6 +1016,15 @@ function TradeSetuuMainApp() {
     setShowNotificationsScreen(false);
     setProfileScreenOpen(false);
   }, []);
+
+  const openSubscriptionsView = useCallback(() => {
+    closeAllFeatureModals();
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowSubscriptionsScreen(true);
+  }, [closeAllFeatureModals]);
 
   const openEscrowView = useCallback(() => {
     closeAllFeatureModals();
@@ -1113,24 +1124,64 @@ function TradeSetuuMainApp() {
     setShowSettingsScreen(true);
   }, [closeAllFeatureModals]);
 
-  const handleDashboardNavigate = useCallback((moduleKey) => {
-    closeAllFeatureModals();
-    if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
-      setShowDocForgeScreen(true);
-    } else if (moduleKey === 'logistics') {
-      setShowCreatePostScreen(false);
-      setShowSettingsScreen(false);
-      setActiveTab('logistics');
-    } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
-      setShowConnectScreen(true);
-    } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
-      setProfileScreenOpen(true);
-    } else if (moduleKey === 'wallet') {
-      setShowWalletScreen(true);
-    } else if (moduleKey === 'escrow_settlements' || moduleKey === 'escrow') {
-      setShowEscrowScreen(true);
-    }
-  }, [closeAllFeatureModals]);
+  const handleActivateFreePlanBackend = useCallback(
+    async ({ planId, label }) => {
+      setIsPaid(false);
+      setPlanLabel(label || 'Free Plan');
+
+      const orgId = syncedProfile?.business?.organizationId;
+      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+
+      if (!orgId || !supabaseUrl || !anonKey) {
+        logDiagnostic('warn', 'Subscriptions', 'Free plan activated locally (orgId/env pending)');
+        return;
+      }
+
+      try {
+        const res = await fetch(`${supabaseUrl}/functions/v1/activate-free-plan`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+            Authorization: `Bearer ${anonKey}`,
+          },
+          body: JSON.stringify({ organization_id: orgId, plan_id: planId }),
+        });
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          logDiagnostic('warn', 'Subscriptions', `activate-free-plan ${res.status}: ${errText}`);
+        }
+      } catch (e) {
+        logDiagnostic('warn', 'Subscriptions', 'activate-free-plan request failed', e);
+      }
+    },
+    [syncedProfile]
+  );
+
+  const handleDashboardNavigate = useCallback(
+    (moduleKey) => {
+      closeAllFeatureModals();
+      if (moduleKey === 'docforge' && typeof DocForgeMakerScreen === 'function') {
+        setShowDocForgeScreen(true);
+      } else if (moduleKey === 'logistics') {
+        setShowCreatePostScreen(false);
+        setShowSettingsScreen(false);
+        setActiveTab('logistics');
+      } else if (moduleKey === 'setu_desk' && typeof ConnectHomeScreen === 'function') {
+        setShowConnectScreen(true);
+      } else if (moduleKey === 'profile' || moduleKey === 'catalogue') {
+        setProfileScreenOpen(true);
+      } else if (moduleKey === 'wallet') {
+        setShowWalletScreen(true);
+      } else if (moduleKey === 'escrow_settlements' || moduleKey === 'escrow') {
+        setShowEscrowScreen(true);
+      } else if (moduleKey === 'subscription_plans') {
+        setShowSubscriptionsScreen(true);
+      }
+    },
+    [closeAllFeatureModals]
+  );
 
   const handleCalendarSourceNavigate = useCallback((moduleKey) => {
     setShowTradeCalendarScreen(false);
@@ -1154,37 +1205,37 @@ function TradeSetuuMainApp() {
     );
   }, []);
 
-  const handleSendRadarEnquiry = useCallback((opp) => {
-    if (!opp || typeof opp !== 'object') return;
-    const summaryMsg = `Enquiry regarding: ${opp.title || 'Trade Opportunity'}${
-      opp.hsnCode ? ` (HSN ${opp.hsnCode})` : ''
-    }${opp.quantity ? ` • Qty: ${opp.quantity}${opp.unit ? ` ${opp.unit}` : ''}` : ''}`;
+  const handleSendRadarEnquiry = useCallback(
+    (opp) => {
+      if (!opp || typeof opp !== 'object') return;
+      const summaryMsg = `Enquiry regarding: ${opp.title || 'Trade Opportunity'}${
+        opp.hsnCode ? ` (HSN ${opp.hsnCode})` : ''
+      }${opp.quantity ? ` • Qty: ${opp.quantity}${opp.unit ? ` ${opp.unit}` : ''}` : ''}`;
 
-    if (opp.contactPhone) {
-      Linking.openURL(
-        `https://wa.me/${String(opp.contactPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
-          summaryMsg
-        )}`
-      ).catch(() => {
-        if (typeof ConnectHomeScreen === 'function') {
-          setShowTradeRadarScreen(false);
-          setShowConnectScreen(true);
-        }
-      });
-      return;
-    }
+      if (opp.contactPhone) {
+        Linking.openURL(
+          `https://wa.me/${String(opp.contactPhone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+            summaryMsg
+          )}`
+        ).catch(() => {
+          if (typeof ConnectHomeScreen === 'function') {
+            setShowTradeRadarScreen(false);
+            setShowConnectScreen(true);
+          }
+        });
+        return;
+      }
 
-    if (typeof ConnectHomeScreen === 'function') {
-      setShowTradeRadarScreen(false);
-      setShowConnectScreen(true);
-      return;
-    }
+      if (typeof ConnectHomeScreen === 'function') {
+        setShowTradeRadarScreen(false);
+        setShowConnectScreen(true);
+        return;
+      }
 
-    Alert.alert(
-      appLanguage === 'हिन्दी' ? 'इंक्वायरी' : 'Send Enquiry',
-      summaryMsg
-    );
-  }, [appLanguage]);
+      Alert.alert(appLanguage === 'हिन्दी' ? 'इंक्वायरी' : 'Send Enquiry', summaryMsg);
+    },
+    [appLanguage]
+  );
 
   const handleProfileSaved = useCallback((updatedProfile) => {
     if (!updatedProfile || typeof updatedProfile !== 'object') return;
@@ -1235,7 +1286,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showEscrowScreen) {
+    if (showSubscriptionsScreen) {
+      baseCtx = {
+        entityKey: 'module:subscription_plans',
+        screenName: 'SubscriptionPlans',
+        title: 'Subscription & Plans',
+        summary: `Master v2.0 plans, country billing lock & beta checkout lock`,
+      };
+    } else if (showEscrowScreen) {
       baseCtx = {
         entityKey: 'module:escrow_settlements',
         screenName: 'EscrowSettlements',
@@ -1369,6 +1427,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showSubscriptionsScreen,
     showEscrowScreen,
     showWalletScreen,
     showAdsCampaignManagerScreen,
@@ -1460,6 +1519,10 @@ function TradeSetuuMainApp() {
         setCopilotOpen(false);
         return true;
       }
+      if (showSubscriptionsScreen) {
+        setShowSubscriptionsScreen(false);
+        return true;
+      }
       if (showEscrowScreen) {
         setShowEscrowScreen(false);
         return true;
@@ -1549,6 +1612,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showSubscriptionsScreen,
     showEscrowScreen,
     showWalletScreen,
     showAdsCampaignManagerScreen,
@@ -1818,6 +1882,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showSubscriptionsScreen ||
     showEscrowScreen ||
     showWalletScreen ||
     showAdsCampaignManagerScreen ||
@@ -1990,6 +2055,48 @@ function TradeSetuuMainApp() {
           )}
         </>
       )}
+
+      {/* Subscription & Plans Screen (Master v2.0) */}
+      <Modal
+        visible={showSubscriptionsScreen}
+        animationType="slide"
+        onRequestClose={() => setShowSubscriptionsScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowSubscriptionsScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'सब्सक्रिप्शन और प्लान्स' : 'Subscription & Plans',
+          })}
+          <ModuleErrorBoundary
+            label="Subscription & Plans"
+            onError={(err) =>
+              logDiagnostic('error', 'SubscriptionPlansScreen', 'Subscriptions failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <SubscriptionPlansScreen
+                profile={syncedProfile}
+                currentPlanLabel={planLabel}
+                onActivateFreePlan={handleActivateFreePlanBackend}
+                onOpenWallet={openWalletView}
+                onOpenHelp={() =>
+                  Alert.alert(
+                    appLanguage === 'हिन्दी' ? 'सब्सक्रिप्शन सहायता' : 'Subscription & Beta Info',
+                    appLanguage === 'हिन्दी'
+                      ? 'फ़्री प्लान बिना पेमेंट सक्रिय होते हैं। Beta में पेड चेकआउट लॉक है और कंट्री लॉक बैकएंड से लागू होता है।'
+                      : 'Free plans activate without payment. Paid checkout is locked in Beta and billing country is enforced on the backend.'
+                  )
+                }
+                isDark={isDark}
+                themeColors={T}
+                palette={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
 
       {/* Escrow & Settlements Screen (Account & Benefits) */}
       <Modal
@@ -2351,6 +2458,8 @@ function TradeSetuuMainApp() {
                     openWalletView();
                   } else if (target?.module === 'escrow_settlements' || target?.module === 'escrow') {
                     openEscrowView();
+                  } else if (target?.module === 'subscription_plans') {
+                    openSubscriptionsView();
                   } else if (target?.module === 'connect' && typeof ConnectHomeScreen === 'function') {
                     setShowConnectScreen(true);
                   } else if (target?.module === 'market_pulse') {
@@ -2698,93 +2807,7 @@ function TradeSetuuMainApp() {
                 </View>
               )}
 
-              {modal === 'sub' && (
-                <View>
-                  <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>Subscription Plans</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 10 }}>
-                    {[
-                      { id: 'commodity_broker', label: 'Commodity Broker' },
-                      { id: 'shipping_line', label: 'Shipping Line' },
-                      { id: 'transporter', label: 'Transporter' },
-                    ].map((r) => (
-                      <TouchableOpacity
-                        key={r.id}
-                        onPress={() => setSubRole(r.id)}
-                        style={[
-                          styles.chipBtn,
-                          { borderColor: T.border },
-                          subRole === r.id && { backgroundColor: primaryBtnBg, borderColor: primaryBtnBg },
-                        ]}
-                      >
-                        <Text style={{ color: subRole === r.id ? primaryBtnText : T.text, fontSize: fs(11), fontWeight: '800' }}>
-                          {r.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
-                  {subRole === 'commodity_broker' ? (
-                    <View>
-                      <Text style={{ color: T.amber || T.accent, fontSize: fs(11), fontWeight: '800' }}>SINGLE COMPLETE PLAN</Text>
-                      <Text style={{ color: T.text, fontSize: fs(22), fontWeight: '900', marginVertical: 6 }}>
-                        ₹11,499 Only
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
-                        onPress={() => {
-                          setIsPaid(true);
-                          setPlanLabel('Commodity Broker (₹11,499)');
-                          setModal(null);
-                        }}
-                      >
-                        <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Activate Commodity Broker — ₹11,499</Text>
-                      </TouchableOpacity>
-                    </View>
-                  ) : (
-                    <View>
-                      <View style={{ flexDirection: 'row', marginBottom: 8 }}>
-                        {['monthly', 'yearly'].map((c) => (
-                          <TouchableOpacity
-                            key={c}
-                            onPress={() => setBillingCycle(c)}
-                            style={[
-                              styles.chipBtn,
-                              { borderColor: T.border },
-                              billingCycle === c && { backgroundColor: primaryBtnBg, borderColor: primaryBtnBg },
-                            ]}
-                          >
-                            <Text style={{ color: billingCycle === c ? primaryBtnText : T.text, fontSize: fs(11), fontWeight: '800' }}>
-                              {c === 'yearly' ? 'Yearly' : 'Monthly'}
-                            </Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                      <Text style={{ color: T.text, fontSize: fs(20), fontWeight: '900', marginBottom: 8 }}>
-                        {subRole === 'shipping_line'
-                          ? billingCycle === 'yearly'
-                            ? '₹21,999 / Year'
-                            : '₹2,499 / Month'
-                          : billingCycle === 'yearly'
-                            ? '₹12,999 / Year'
-                            : '₹1,499 / Month'}
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.mBtn, { backgroundColor: primaryBtnBg }]}
-                        onPress={() => {
-                          setIsPaid(true);
-                          setPlanLabel('Pro Member');
-                          setModal(null);
-                        }}
-                      >
-                        <Text style={[styles.mBtnTxt, { color: primaryBtnText, fontSize: fs(13) }]}>Activate Plan</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {(modal === 'catalogue' ||
-                modal === 'dashboard' ||
-                modal === 'chat') && (
+              {(modal === 'catalogue' || modal === 'dashboard' || modal === 'chat') && (
                 <View>
                   <Text style={[styles.mHead, { color: T.text, fontSize: fs(16) }]}>{modal.toUpperCase()}</Text>
                   <Text style={{ color: T.sub, fontSize: fs(13), lineHeight: Math.round(fs(13) * 1.55) }}>
@@ -2878,6 +2901,7 @@ function TradeSetuuMainApp() {
             onOpenAdsCampaignManager={openAdsCampaignManagerView}
             onOpenWallet={openWalletView}
             onOpenEscrowSettlements={openEscrowView}
+            onOpenSubscriptionPlans={openSubscriptionsView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2923,8 +2947,7 @@ function TradeSetuuMainApp() {
                 setDrawerOpen(false);
                 switchTab('mandi');
               } else if (itemId === 'subscription_plans') {
-                setDrawerOpen(false);
-                setModal('sub');
+                openSubscriptionsView();
               } else {
                 Alert.alert(
                   item?.title || itemId,
