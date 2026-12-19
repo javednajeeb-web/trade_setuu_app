@@ -67,6 +67,7 @@ export default function SideDrawer({
   onOpenAdsCampaignManager,
   onOpenWallet,
   onOpenEscrowSettlements,
+  onOpenSubscriptionPlans,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -186,6 +187,10 @@ export default function SideDrawer({
       }
       if (itemId === 'escrow_settlements' && typeof onOpenEscrowSettlements === 'function') {
         onOpenEscrowSettlements();
+        return;
+      }
+      if (itemId === 'subscription_plans' && typeof onOpenSubscriptionPlans === 'function') {
+        onOpenSubscriptionPlans();
         return;
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
@@ -634,7 +639,6 @@ export default function SideDrawer({
               {[
                 { id: 'wallet', icon: '💼', title: 'Wallet' },
                 { id: 'escrow_settlements', icon: '🔒', title: 'Escrow & Settlements' },
-                { id: 'document_center', icon: '📄', title: 'Document Center' },
                 { id: 'subscription_plans', icon: '♛', title: 'Subscription & Plans' },
                 { id: 'rewards_earn', icon: '🎁', title: 'Rewards & Earn' },
                 { id: 'value_added_services', icon: '✦', title: 'Value-Added Services' },
