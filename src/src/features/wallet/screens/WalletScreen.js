@@ -1,10 +1,11 @@
 /**
- * Trade SETUU — Wallet, Rewards & Platform Credits Screen (v2.0)
+ * Trade SETUU — Wallet, Rewards & Platform Credits Screen (v2.1)
  * File: src/src/features/wallet/screens/WalletScreen.js
  *
  * Module: Account & Benefits
  * Features:
  * - Reference-aligned dark teal & amber wallet dashboard + Wallet Activity detail view
+ * - Native Digital Membership Card section (reuses existing card container & theme; no duplicate ledger)
  * - Promotional Platform Credits vs. Escrow separation
  * - First Login Surprise Box modal (idempotent claim)
  * - Completed Logistics Order (₹25/MT in IN) simulator & Beta payment gateway lock notice
@@ -23,7 +24,6 @@ import {
 } from 'react-native';
 import {
   DEFAULT_GATEWAY_CONFIG,
-  WALLET_FILTERS,
   resolveRegionConfig,
 } from '../config/walletConfig';
 import {
@@ -65,8 +65,22 @@ const INITIAL_TRANSACTIONS = [
   },
 ];
 
+function buildCardNumber(seedText = 'UA EXIM Overseas') {
+  const src = String(seedText || 'TSU');
+  let h = 2166136261;
+  for (let i = 0; i < src.length; i += 1) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const hex = (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  return `TSU-${hex.slice(0, 4)}-${hex.slice(4, 8)}-2026`;
+}
+
 export default function WalletScreen({
   profile = null,
+  membershipCard = null,
+  goldCoinsBalance = 0,
+  onOpenRewards,
   onOpenEscrow,
   onOpenHelp,
   isDark = true,
@@ -130,6 +144,16 @@ export default function WalletScreen({
   const regionCfg = useMemo(() => resolveRegionConfig(countryCode), [countryCode]);
   const gatewayLock = useMemo(() => checkPaymentGatewayLock(DEFAULT_GATEWAY_CONFIG), []);
 
+  const cardInfo = useMemo(
+    () => ({
+      cardNumber: membershipCard?.cardNumber || buildCardNumber(`${businessName}:${countryCode}`),
+      status: membershipCard?.status || 'ACTIVE',
+      tokenRef: membershipCard?.tokenRef || 'VERIFIED-TOKEN-ACTIVE',
+      coins: Number(membershipCard?.availableCoins ?? goldCoinsBalance ?? 0),
+    }),
+    [membershipCard, businessName, countryCode, goldCoinsBalance]
+  );
+
   const [walletState, setWalletState] = useState(() => ({
     welcomeClaimed: false,
     claimedKeys: [],
@@ -140,6 +164,9 @@ export default function WalletScreen({
   const [viewMode, setViewMode] = useState('dashboard'); // 'dashboard' | 'activity'
   const [activityFilter, setActivityFilter] = useState('all'); // 'all' | 'payments' | 'refunds' | 'credits'
   const [selectedTxId, setSelectedTxId] = useState(INITIAL_TRANSACTIONS[0].id);
+
+  // Membership QR Verify Modal (no PII or wallet balance in QR)
+  const [cardQrOpen, setCardQrOpen] = useState(false);
 
   // Surprise Box Modal
   const [surpriseOpen, setSurpriseOpen] = useState(false);
@@ -271,6 +298,65 @@ export default function WalletScreen({
         ) : null}
       </View>
 
+      {/* Native Digital Membership Card Section (Reuses Wallet container & theme; Rewards owns SP) */}
+      <View style={[styles.membershipSection, { backgroundColor: T.cardAlt, borderColor: T.amberBorder }]}>
+        <View style={styles.rowBetween}>
+          <View>
+            <Text style={{ color: T.amber, fontSize: fs(9.5), fontWeight: '900', letterSpacing: 0.7 }}>
+              GLOBAL TRADE OS • GOLD REWARDS
+            </Text>
+            <Text style={{ color: T.text, fontSize: fs(14), fontWeight: '900', marginTop: 2 }}>
+              {businessName}
+            </Text>
+          </View>
+          <View style={[styles.statusBadge, { backgroundColor: T.tealSoft }]}>
+            <Text style={{ color: T.tealBright, fontSize: fs(10), fontWeight: '800' }}>
+              {cardInfo.status}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.membershipMetaRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.sub, fontSize: fs(9.5), fontWeight: '700' }}>
+              {isHi ? 'कार्ड नंबर' : 'CARD NUMBER'}
+            </Text>
+            <Text style={{ color: T.text, fontSize: fs(12.5), fontWeight: '800', marginTop: 1 }}>
+              {cardInfo.cardNumber}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={{ color: T.sub, fontSize: fs(9.5), fontWeight: '700' }}>
+              {isHi ? 'गोल्ड कॉइन्स (SP)' : 'GOLD COINS (SP)'}
+            </Text>
+            <Text style={{ color: T.amber, fontSize: fs(13), fontWeight: '900', marginTop: 1 }}>
+              {`${cardInfo.coins} SP`}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.membershipActionsRow}>
+          <TouchableOpacity
+            onPress={() => setCardQrOpen(true)}
+            style={[styles.membershipBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+          >
+            <Text style={{ color: T.text, fontSize: fs(11), fontWeight: '800' }}>
+              {isHi ? '▦ सदस्यता QR' : '▦ Membership QR'}
+            </Text>
+          </TouchableOpacity>
+          {typeof onOpenRewards === 'function' ? (
+            <TouchableOpacity
+              onPress={onOpenRewards}
+              style={[styles.membershipBtn, { backgroundColor: T.tealSoft, borderColor: T.teal }]}
+            >
+              <Text style={{ color: T.tealBright, fontSize: fs(11), fontWeight: '800' }}>
+                {isHi ? 'रिवॉर्ड्स देखें ›' : 'Open Rewards ›'}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+
       {viewMode === 'dashboard' ? (
         <>
           {/* 1. Primary Balance Cards (Available Platform Credits + Payment Activity) */}
@@ -310,7 +396,7 @@ export default function WalletScreen({
             </TouchableOpacity>
           </View>
 
-          {/* 2. Quick Action Tiles (Add Funds/Surprise Box, Logistics ₹25/MT, Transaction History) */}
+          {/* 2. Quick Action Tiles (Surprise Box, Logistics ₹25/MT, Transaction History) */}
           <View style={styles.threeColRow}>
             <TouchableOpacity
               onPress={() => {
@@ -470,8 +556,8 @@ export default function WalletScreen({
           <View style={[styles.footerNote, { backgroundColor: T.card, borderColor: T.border }]}>
             <Text style={{ color: T.sub, fontSize: fs(11), fontWeight: '600' }}>
               {isHi
-                ? 'ⓘ एस्क्रो फ़ंड प्लेटफॉर्म क्रेडिट्स का हिस्सा नहीं हैं।'
-                : 'ⓘ Escrow funds are not part of platform credits.'}
+                ? 'ⓘ एस्क्रो फ़ंड प्लेटफॉर्म क्रेडिट्स का हिस्सा नहीं हैं। गोल्ड कॉइन्स रिवॉर्ड्स लेज़र में अलग से दर्ज होते हैं।'
+                : 'ⓘ Escrow funds are not part of platform credits. Gold Coins stay in the Rewards ledger.'}
             </Text>
           </View>
         </>
@@ -486,7 +572,7 @@ export default function WalletScreen({
                 </Text>
               </TouchableOpacity>
               <Text style={{ color: T.amber, fontSize: fs(10.5), fontWeight: '800' }}>
-                {isHi ? 'BETA LOCK' : 'BETA LOCK'}
+                BETA LOCK
               </Text>
             </View>
 
@@ -580,6 +666,44 @@ export default function WalletScreen({
           </View>
         </View>
       )}
+
+      {/* Membership QR Verification Modal (No PII / No Wallet Balance) */}
+      <Modal
+        visible={cardQrOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCardQrOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: T.card, borderColor: T.amberBorder }]}>
+            <Text style={{ color: T.amber, fontSize: fs(10.5), fontWeight: '900' }}>
+              {isHi ? 'सदस्यता सत्यापन QR' : 'MEMBERSHIP VERIFICATION QR'}
+            </Text>
+            <Text style={{ color: T.text, fontSize: fs(16), fontWeight: '900', marginTop: 2 }}>
+              {cardInfo.cardNumber}
+            </Text>
+            <Text style={{ color: T.sub, fontSize: fs(11.5) }}>
+              {`${isHi ? 'स्थिति' : 'Status'}: ${cardInfo.status} • ${cardInfo.tokenRef}`}
+            </Text>
+            <View style={[styles.revealBox, { backgroundColor: T.cardAlt, borderColor: T.border }]}>
+              <Text style={{ color: T.tealBright, fontSize: fs(38), fontWeight: '900' }}>▦</Text>
+              <Text style={{ color: T.sub, fontSize: fs(10.5), marginTop: 4, textAlign: 'center' }}>
+                {isHi
+                  ? 'भुगतान या ट्रांसफ़र अधिकृत नहीं • केवल सदस्यता सत्यापन'
+                  : 'Does not authorise payments or transfers • Verification only'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={() => setCardQrOpen(false)}
+              style={[styles.primaryModalBtn, { backgroundColor: T.teal }]}
+            >
+              <Text style={{ color: T.btnText, fontSize: fs(12), fontWeight: '900' }}>
+                {isHi ? 'बंद करें' : 'Close'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* First Login Surprise Box Modal */}
       <Modal
@@ -719,6 +843,30 @@ const styles = StyleSheet.create({
     padding: 11,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  membershipSection: {
+    borderRadius: 14,
+    borderWidth: 1.2,
+    padding: 12,
+    gap: 9,
+  },
+  membershipMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  membershipActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  membershipBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
   },
   twoColRow: {
     flexDirection: 'row',
