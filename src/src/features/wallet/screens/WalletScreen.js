@@ -5,7 +5,7 @@
  * Module: Account & Benefits
  * Features:
  * - Reference-aligned dark teal & amber wallet dashboard + Wallet Activity detail view
- * - Native Digital Membership Card section (reuses existing card container & theme; no duplicate ledger)
+ * - Native DigitalMembershipCard component (reuses existing theme; no duplicate ledger)
  * - Promotional Platform Credits vs. Escrow separation
  * - First Login Surprise Box modal (idempotent claim)
  * - Completed Logistics Order (₹25/MT in IN) simulator & Beta payment gateway lock notice
@@ -33,6 +33,18 @@ import {
   deriveWalletBalances,
   checkPaymentGatewayLock,
 } from '../services/walletService';
+import DigitalMembershipCard from '../../rewards/components/DigitalMembershipCard';
+
+let tsLogoSource = null;
+try {
+  tsLogoSource = require('../../../../../1795099375380.png');
+} catch (_e1) {
+  try {
+    tsLogoSource = require('../../../../1795099375380.png');
+  } catch (_e2) {
+    tsLogoSource = null;
+  }
+}
 
 const INITIAL_TRANSACTIONS = [
   {
@@ -80,6 +92,7 @@ export default function WalletScreen({
   profile = null,
   membershipCard = null,
   goldCoinsBalance = 0,
+  logoSource = null,
   onOpenRewards,
   onOpenEscrow,
   onOpenHelp,
@@ -146,9 +159,16 @@ export default function WalletScreen({
 
   const cardInfo = useMemo(
     () => ({
-      cardNumber: membershipCard?.cardNumber || buildCardNumber(`${businessName}:${countryCode}`),
+      cardNumber:
+        membershipCard?.cardNumber ||
+        membershipCard?.card_number ||
+        buildCardNumber(`${businessName}:${countryCode}`),
       status: membershipCard?.status || 'ACTIVE',
-      tokenRef: membershipCard?.tokenRef || 'VERIFIED-TOKEN-ACTIVE',
+      tokenRef:
+        membershipCard?.tokenRef ||
+        (membershipCard?.qr_token_hash
+          ? `${String(membershipCard.qr_token_hash).slice(0, 12).toUpperCase()}`
+          : 'VERIFIED-TOKEN-ACTIVE'),
       coins: Number(membershipCard?.availableCoins ?? goldCoinsBalance ?? 0),
     }),
     [membershipCard, businessName, countryCode, goldCoinsBalance]
@@ -298,63 +318,27 @@ export default function WalletScreen({
         ) : null}
       </View>
 
-      {/* Native Digital Membership Card Section (Reuses Wallet container & theme; Rewards owns SP) */}
-      <View style={[styles.membershipSection, { backgroundColor: T.cardAlt, borderColor: T.amberBorder }]}>
-        <View style={styles.rowBetween}>
-          <View>
-            <Text style={{ color: T.amber, fontSize: fs(9.5), fontWeight: '900', letterSpacing: 0.7 }}>
-              GLOBAL TRADE OS • GOLD REWARDS
-            </Text>
-            <Text style={{ color: T.text, fontSize: fs(14), fontWeight: '900', marginTop: 2 }}>
-              {businessName}
-            </Text>
-          </View>
-          <View style={[styles.statusBadge, { backgroundColor: T.tealSoft }]}>
-            <Text style={{ color: T.tealBright, fontSize: fs(10), fontWeight: '800' }}>
-              {cardInfo.status}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.membershipMetaRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: T.sub, fontSize: fs(9.5), fontWeight: '700' }}>
-              {isHi ? 'कार्ड नंबर' : 'CARD NUMBER'}
-            </Text>
-            <Text style={{ color: T.text, fontSize: fs(12.5), fontWeight: '800', marginTop: 1 }}>
-              {cardInfo.cardNumber}
-            </Text>
-          </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Text style={{ color: T.sub, fontSize: fs(9.5), fontWeight: '700' }}>
-              {isHi ? 'गोल्ड कॉइन्स (SP)' : 'GOLD COINS (SP)'}
-            </Text>
-            <Text style={{ color: T.amber, fontSize: fs(13), fontWeight: '900', marginTop: 1 }}>
-              {`${cardInfo.coins} SP`}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.membershipActionsRow}>
+      {/* Native Digital Membership Card (Rewards owns SP; no duplicate ledger) */}
+      <View style={{ gap: 8 }}>
+        <DigitalMembershipCard
+          logoSource={logoSource || tsLogoSource}
+          businessName={businessName}
+          cardNumber={cardInfo.cardNumber}
+          status={cardInfo.status}
+          goldCoins={cardInfo.coins}
+          onPressQr={() => setCardQrOpen(true)}
+          isDark={isDark}
+        />
+        {typeof onOpenRewards === 'function' ? (
           <TouchableOpacity
-            onPress={() => setCardQrOpen(true)}
-            style={[styles.membershipBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+            onPress={onOpenRewards}
+            style={[styles.openRewardsStrip, { backgroundColor: T.cardAlt, borderColor: T.border }]}
           >
-            <Text style={{ color: T.text, fontSize: fs(11), fontWeight: '800' }}>
-              {isHi ? '▦ सदस्यता QR' : '▦ Membership QR'}
+            <Text style={{ color: T.tealBright, fontSize: fs(11.5), fontWeight: '800' }}>
+              {isHi ? 'रिवॉर्ड्स, ऑफ़र्स और SP हिस्ट्री खोलें ›' : 'Open Rewards, Offers & SP History ›'}
             </Text>
           </TouchableOpacity>
-          {typeof onOpenRewards === 'function' ? (
-            <TouchableOpacity
-              onPress={onOpenRewards}
-              style={[styles.membershipBtn, { backgroundColor: T.tealSoft, borderColor: T.teal }]}
-            >
-              <Text style={{ color: T.tealBright, fontSize: fs(11), fontWeight: '800' }}>
-                {isHi ? 'रिवॉर्ड्स देखें ›' : 'Open Rewards ›'}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
-        </View>
+        ) : null}
       </View>
 
       {viewMode === 'dashboard' ? (
@@ -844,28 +828,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  membershipSection: {
-    borderRadius: 14,
-    borderWidth: 1.2,
-    padding: 12,
-    gap: 9,
-  },
-  membershipMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  membershipActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  membershipBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 10,
+  openRewardsStrip: {
+    borderRadius: 11,
     borderWidth: 1,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
     alignItems: 'center',
   },
   twoColRow: {
