@@ -68,6 +68,7 @@ export default function SideDrawer({
   onOpenWallet,
   onOpenEscrowSettlements,
   onOpenSubscriptionPlans,
+  onOpenRewards,
   onOpenSettings,
   onOpenNotifications,
   onOpenAiCopilot,
@@ -191,6 +192,10 @@ export default function SideDrawer({
       }
       if (itemId === 'subscription_plans' && typeof onOpenSubscriptionPlans === 'function') {
         onOpenSubscriptionPlans();
+        return;
+      }
+      if (itemId === 'rewards_earn' && typeof onOpenRewards === 'function') {
+        onOpenRewards();
         return;
       }
       if (itemId === 'trade_calendar' && typeof onOpenTradeCalendar === 'function') {
@@ -424,7 +429,6 @@ export default function SideDrawer({
 
             <Text style={styles.sectionHeading}>My Business</Text>
             <View style={styles.menuGroup}>
-              {/* 1. Business Dashboard */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('business_dashboard', 'Business Dashboard')}
@@ -444,7 +448,6 @@ export default function SideDrawer({
                 <Text style={[styles.rowChevron, { color: '#4DE8D4' }]}>›</Text>
               </TouchableOpacity>
 
-              {/* 2. Trade Opportunity Radar */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('opportunity_radar_personal', 'Personal Radar')}
@@ -481,7 +484,6 @@ export default function SideDrawer({
                 </TouchableOpacity>
               </View>
 
-              {/* 3. AI Auto-Matching - Coming Soon */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() => handleMenuPress('ai_auto_matching', 'AI Auto-Matching')}
@@ -503,7 +505,6 @@ export default function SideDrawer({
                 </View>
               </TouchableOpacity>
 
-              {/* 4. Ads & Campaign Manager */}
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={() =>
