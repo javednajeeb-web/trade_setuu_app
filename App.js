@@ -38,6 +38,12 @@ import AdsCampaignManagerScreen from './src/src/features/ads-campaign-manager/sc
 import WalletScreen from './src/src/features/wallet/screens/WalletScreen';
 import EscrowSettlementsScreen from './src/src/features/escrow-settlements/EscrowSettlementsScreen';
 import SubscriptionPlansScreen from './src/src/features/subscriptions/SubscriptionPlansScreen';
+import RewardsHomeScreen from './src/src/features/rewards/screens/RewardsHomeScreen';
+import {
+  fetchRewardsSummary,
+  ensureMembershipCard,
+  claimActivityReward,
+} from './src/src/features/rewards/services/rewardsService';
 import { fetchEximNews } from './src/services/eximNewsService';
 import { translateText } from './src/services/translationService';
 
@@ -831,9 +837,17 @@ function TradeSetuuMainApp() {
   const [showWalletScreen, setShowWalletScreen] = useState(false);
   const [showEscrowScreen, setShowEscrowScreen] = useState(false);
   const [showSubscriptionsScreen, setShowSubscriptionsScreen] = useState(false);
+  const [showRewardsScreen, setShowRewardsScreen] = useState(false);
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
+
+  const [rewardsSummary, setRewardsSummary] = useState({
+    card: null,
+    balance: { available: 0, earned: 0, redeemed: 0, pending: 0 },
+    offers: [],
+    ledgerHistory: [],
+  });
 
   const [radarPreferences, setRadarPreferences] = useState(null);
   const [radarOpportunities, setRadarOpportunities] = useState([]);
@@ -960,6 +974,68 @@ function TradeSetuuMainApp() {
     [profileRecord, userName, userRole, userCompany, isPaid]
   );
 
+  const refreshRewards = useCallback(async () => {
+    const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    const userId = syncedProfile?.userId || syncedProfile?.id || '';
+    if (!supabaseUrl || !anonKey || !userId) return;
+
+    const summary = await fetchRewardsSummary({
+      supabaseUrl,
+      anonKey,
+      accessToken: anonKey,
+      userId,
+    });
+    if (summary?.ok) {
+      setRewardsSummary({
+        card: summary.card,
+        balance: summary.balance,
+        offers: summary.offers,
+        ledgerHistory: summary.ledgerHistory,
+      });
+    }
+  }, [syncedProfile]);
+
+  const handleClaimRewardActivity = useCallback(
+    async ({ source_event_id, source_module, points, meta }) => {
+      const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+      const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+      const accessToken = syncedProfile?.accessToken || '';
+
+      if (!supabaseUrl || !anonKey || !accessToken) {
+        Alert.alert(
+          appLanguage === 'हिन्दी' ? 'Beta मोड' : 'Beta Mode',
+          appLanguage === 'हिन्दी'
+            ? 'Supabase लॉगिन सेशन जुड़ने पर SP लेज़र में क्लेम दर्ज होगा।'
+            : 'Activity claims post to the SP ledger once an authenticated Supabase session is active.'
+        );
+        return;
+      }
+
+      const res = await claimActivityReward({
+        supabaseUrl,
+        anonKey,
+        accessToken,
+        organizationId: syncedProfile?.business?.organizationId || null,
+        sourceEventId: source_event_id,
+        sourceModule: source_module,
+        points,
+        meta,
+      });
+
+      if (!res.ok) {
+        Alert.alert(appLanguage === 'हिन्दी' ? 'त्रुटि' : 'Error', res.error);
+        return;
+      }
+      await refreshRewards();
+      Alert.alert(
+        appLanguage === 'हिन्दी' ? 'रिवॉर्ड दर्ज' : 'Claim Recorded',
+        `+${points} SP`
+      );
+    },
+    [syncedProfile, appLanguage, refreshRewards]
+  );
+
   const dashboardSummary = useMemo(() => {
     if (typeof DashboardServiceModule?.buildDashboardSummary === 'function') {
       return DashboardServiceModule.buildDashboardSummary(
@@ -1004,6 +1080,7 @@ function TradeSetuuMainApp() {
   }, [radarOpportunities, radarPreferences, seenRadarAlertIds]);
 
   const closeAllFeatureModals = useCallback(() => {
+    setShowRewardsScreen(false);
     setShowSubscriptionsScreen(false);
     setShowEscrowScreen(false);
     setShowWalletScreen(false);
@@ -1016,6 +1093,31 @@ function TradeSetuuMainApp() {
     setShowNotificationsScreen(false);
     setProfileScreenOpen(false);
   }, []);
+
+  const openRewardsView = useCallback(() => {
+    closeAllFeatureModals();
+    setShowSettingsScreen(false);
+    setShowCreatePostScreen(false);
+    setShowDocForgeScreen(false);
+    setDrawerOpen(false);
+    setShowRewardsScreen(true);
+
+    const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+    const accessToken = syncedProfile?.accessToken || '';
+    if (supabaseUrl && anonKey && accessToken) {
+      ensureMembershipCard({
+        supabaseUrl,
+        anonKey,
+        accessToken,
+        organizationId: syncedProfile?.business?.organizationId || null,
+      })
+        .then(() => refreshRewards())
+        .catch(() => {});
+    } else {
+      refreshRewards().catch(() => {});
+    }
+  }, [closeAllFeatureModals, syncedProfile, refreshRewards]);
 
   const openSubscriptionsView = useCallback(() => {
     closeAllFeatureModals();
@@ -1042,7 +1144,8 @@ function TradeSetuuMainApp() {
     setShowDocForgeScreen(false);
     setDrawerOpen(false);
     setShowWalletScreen(true);
-  }, [closeAllFeatureModals]);
+    refreshRewards().catch(() => {});
+  }, [closeAllFeatureModals, refreshRewards]);
 
   const openProfileView = useCallback(() => {
     closeAllFeatureModals();
@@ -1174,6 +1277,8 @@ function TradeSetuuMainApp() {
         setProfileScreenOpen(true);
       } else if (moduleKey === 'wallet') {
         setShowWalletScreen(true);
+      } else if (moduleKey === 'rewards_earn') {
+        setShowRewardsScreen(true);
       } else if (moduleKey === 'escrow_settlements' || moduleKey === 'escrow') {
         setShowEscrowScreen(true);
       } else if (moduleKey === 'subscription_plans') {
@@ -1286,7 +1391,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showSubscriptionsScreen) {
+    if (showRewardsScreen) {
+      baseCtx = {
+        entityKey: 'module:rewards_earn',
+        screenName: 'RewardsHome',
+        title: 'Rewards & Partner Benefits',
+        summary: `Gold Coins balance, membership card & partner offers`,
+      };
+    } else if (showSubscriptionsScreen) {
       baseCtx = {
         entityKey: 'module:subscription_plans',
         screenName: 'SubscriptionPlans',
@@ -1427,6 +1539,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    showRewardsScreen,
     showSubscriptionsScreen,
     showEscrowScreen,
     showWalletScreen,
@@ -1517,6 +1630,10 @@ function TradeSetuuMainApp() {
       }
       if (copilotOpen) {
         setCopilotOpen(false);
+        return true;
+      }
+      if (showRewardsScreen) {
+        setShowRewardsScreen(false);
         return true;
       }
       if (showSubscriptionsScreen) {
@@ -1612,6 +1729,7 @@ function TradeSetuuMainApp() {
   }, [
     draftPreviewText,
     copilotOpen,
+    showRewardsScreen,
     showSubscriptionsScreen,
     showEscrowScreen,
     showWalletScreen,
@@ -1882,6 +2000,7 @@ function TradeSetuuMainApp() {
   }
 
   const isCompactSpaceScreen =
+    showRewardsScreen ||
     showSubscriptionsScreen ||
     showEscrowScreen ||
     showWalletScreen ||
@@ -2056,6 +2175,44 @@ function TradeSetuuMainApp() {
         </>
       )}
 
+      {/* Rewards & Partner Benefits Screen (v3.0) */}
+      <Modal
+        visible={showRewardsScreen}
+        animationType="slide"
+        onRequestClose={() => setShowRewardsScreen(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: T.bg }}>
+          {renderBrandHeader({
+            onBack: () => setShowRewardsScreen(false),
+            title: appLanguage === 'हिन्दी' ? 'रिवॉर्ड्स व पार्टनर बेनिफिट्स' : 'Rewards & Partner Benefits',
+          })}
+          <ModuleErrorBoundary
+            label="Rewards & Partner Benefits"
+            onError={(err) =>
+              logDiagnostic('error', 'RewardsHomeScreen', 'Rewards screen failure', err)
+            }
+          >
+            <View style={{ flex: 1 }}>
+              <RewardsHomeScreen
+                profile={syncedProfile}
+                logoSource={TS_LOGO}
+                card={rewardsSummary.card}
+                balance={rewardsSummary.balance}
+                offers={rewardsSummary.offers}
+                ledgerHistory={rewardsSummary.ledgerHistory}
+                onClaimActivity={handleClaimRewardActivity}
+                onOpenWallet={openWalletView}
+                isDark={isDark}
+                palette={T}
+                themeColors={T}
+                appLanguage={appLanguage}
+                fontScale={fontScale}
+              />
+            </View>
+          </ModuleErrorBoundary>
+        </View>
+      </Modal>
+
       {/* Subscription & Plans Screen (Master v2.0) */}
       <Modal
         visible={showSubscriptionsScreen}
@@ -2162,6 +2319,9 @@ function TradeSetuuMainApp() {
             <View style={{ flex: 1 }}>
               <WalletScreen
                 profile={syncedProfile}
+                membershipCard={rewardsSummary.card}
+                goldCoinsBalance={rewardsSummary.balance.available}
+                onOpenRewards={openRewardsView}
                 onOpenEscrow={openEscrowView}
                 onOpenHelp={() =>
                   Alert.alert(
@@ -2456,6 +2616,8 @@ function TradeSetuuMainApp() {
                     openAdsCampaignManagerView();
                   } else if (target?.module === 'wallet') {
                     openWalletView();
+                  } else if (target?.module === 'rewards_earn') {
+                    openRewardsView();
                   } else if (target?.module === 'escrow_settlements' || target?.module === 'escrow') {
                     openEscrowView();
                   } else if (target?.module === 'subscription_plans') {
@@ -2902,6 +3064,7 @@ function TradeSetuuMainApp() {
             onOpenWallet={openWalletView}
             onOpenEscrowSettlements={openEscrowView}
             onOpenSubscriptionPlans={openSubscriptionsView}
+            onOpenRewards={openRewardsView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
             onOpenAiCopilot={() => {
@@ -2917,6 +3080,8 @@ function TradeSetuuMainApp() {
                 openAdsCampaignManagerView();
               } else if (itemId === 'wallet') {
                 openWalletView();
+              } else if (itemId === 'rewards_earn') {
+                openRewardsView();
               } else if (itemId === 'escrow_settlements' || itemId === 'escrow') {
                 openEscrowView();
               } else if (
