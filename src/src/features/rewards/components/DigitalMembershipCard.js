@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
-const GOLD_CARD_IMAGE = require('../../../../IMG_20261221_171327.png');
+const GOLD_CARD_IMAGE = require('../../../../../IMG_20261221_171327.png');
 
 export default function DigitalMembershipCard({
   logoSource,
@@ -30,7 +30,6 @@ export default function DigitalMembershipCard({
         imageStyle={styles.bgImage}
         style={styles.card}
       >
-        {/* Subtle dark edge scrim so live props stay crisp over the card art */}
         <View pointerEvents="none" style={styles.topScrim} />
         <View pointerEvents="none" style={styles.bottomScrim} />
 
