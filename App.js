@@ -97,6 +97,15 @@ try {
   logDiagnostic('warn', 'SideDrawer', 'SideDrawer not available', e);
 }
 
+let SuggestFeatureModal = null;
+try {
+  SuggestFeatureModal = toComponent(
+    require('./src/src/features/feedback/SuggestFeatureModal')
+  );
+} catch (e) {
+  logDiagnostic('warn', 'SuggestFeatureModal', 'SuggestFeatureModal not available', e);
+}
+
 let DashboardServiceModule = null;
 try {
   DashboardServiceModule = require('./src/src/features/businessDashboard/services/businessDashboardService');
@@ -841,6 +850,7 @@ function TradeSetuuMainApp() {
   const [showDocForgeScreen, setShowDocForgeScreen] = useState(false);
   const [showCreatePostScreen, setShowCreatePostScreen] = useState(false);
   const [showSettingsScreen, setShowSettingsScreen] = useState(false);
+  const [suggestFeatureModalVisible, setSuggestFeatureModalVisible] = useState(false);
 
   const [rewardsSummary, setRewardsSummary] = useState({
     card: null,
@@ -1227,6 +1237,18 @@ function TradeSetuuMainApp() {
     setShowSettingsScreen(true);
   }, [closeAllFeatureModals]);
 
+  const openSuggestFeatureView = useCallback(() => {
+    setDrawerOpen(false);
+    if (typeof SuggestFeatureModal === 'function') {
+      setSuggestFeatureModalVisible(true);
+    } else {
+      Alert.alert(
+        'Suggest a Feature',
+        'यह फ़ीचर अभी उपलब्ध नहीं है। कृपया बाद में प्रयास करें।'
+      );
+    }
+  }, []);
+
   const handleActivateFreePlanBackend = useCallback(
     async ({ planId, label }) => {
       setIsPaid(false);
@@ -1391,7 +1413,14 @@ function TradeSetuuMainApp() {
 
   const currentAiContext = useMemo(() => {
     let baseCtx;
-    if (showRewardsScreen) {
+    if (suggestFeatureModalVisible) {
+      baseCtx = {
+        entityKey: 'module:suggest_feature',
+        screenName: 'SuggestFeature',
+        title: 'Suggest a Feature',
+        summary: 'Submitting beta feedback or feature request',
+      };
+    } else if (showRewardsScreen) {
       baseCtx = {
         entityKey: 'module:rewards_earn',
         screenName: 'RewardsHome',
@@ -1539,6 +1568,7 @@ function TradeSetuuMainApp() {
       memorySnapshot: scoped,
     };
   }, [
+    suggestFeatureModalVisible,
     showRewardsScreen,
     showSubscriptionsScreen,
     showEscrowScreen,
@@ -1624,6 +1654,10 @@ function TradeSetuuMainApp() {
 
   useEffect(() => {
     const handler = () => {
+      if (suggestFeatureModalVisible) {
+        setSuggestFeatureModalVisible(false);
+        return true;
+      }
       if (draftPreviewText) {
         setDraftPreviewText('');
         return true;
@@ -1727,6 +1761,7 @@ function TradeSetuuMainApp() {
     const sub = BackHandler.addEventListener('hardwareBackPress', handler);
     return () => sub?.remove?.();
   }, [
+    suggestFeatureModalVisible,
     draftPreviewText,
     copilotOpen,
     showRewardsScreen,
@@ -2015,7 +2050,8 @@ function TradeSetuuMainApp() {
     showNotificationsScreen ||
     showCreatePostScreen ||
     showSettingsScreen ||
-    profileScreenOpen;
+    profileScreenOpen ||
+    suggestFeatureModalVisible;
   const triggerMode = isCompactSpaceScreen ? 'mini' : 'square';
 
   return (
@@ -2174,6 +2210,24 @@ function TradeSetuuMainApp() {
           )}
         </>
       )}
+
+      {/* Suggest a Feature Modal (SideDrawer -> MORE) */}
+      {typeof SuggestFeatureModal === 'function' ? (
+        <ModuleErrorBoundary
+          label="Suggest a Feature"
+          onError={(err) =>
+            logDiagnostic('error', 'SuggestFeatureModal', 'Suggest feature failure', err)
+          }
+        >
+          <SuggestFeatureModal
+            visible={suggestFeatureModalVisible}
+            onClose={() => setSuggestFeatureModalVisible(false)}
+            themeColors={T}
+            isDark={isDark}
+            appVersion={syncedProfile?.version || '1.0.0-beta'}
+          />
+        </ModuleErrorBoundary>
+      ) : null}
 
       {/* Rewards & Partner Benefits Screen (v3.0) */}
       <Modal
@@ -3067,6 +3121,7 @@ function TradeSetuuMainApp() {
             onOpenRewards={openRewardsView}
             onOpenNotifications={openNotificationsView}
             onOpenSettings={openSettingsView}
+            onOpenSuggestFeature={openSuggestFeatureView}
             onOpenAiCopilot={() => {
               setDrawerOpen(false);
               if (typeof SetuAiCopilotScreen === 'function') setCopilotOpen(true);
@@ -3084,6 +3139,11 @@ function TradeSetuuMainApp() {
                 openRewardsView();
               } else if (itemId === 'escrow_settlements' || itemId === 'escrow') {
                 openEscrowView();
+              } else if (itemId === 'suggest_feature') {
+                openSuggestFeatureView();
+              } else if (itemId === 'value_added_services') {
+                setDrawerOpen(false);
+                switchTab('services');
               } else if (
                 itemId === 'trade_radar' ||
                 itemId === 'personal_radar' ||
