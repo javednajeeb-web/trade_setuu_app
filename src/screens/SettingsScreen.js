@@ -101,6 +101,7 @@ const resetSettingsSafe =
     ? StorageMod.resetSettingsSafe
     : async () => ({ values: buildDefaultSettingsMap() });
 
+// Minimal emergency fallbacks only; primary palette comes from tradeSetuuTheme
 const FALLBACK_DARK = {
   bg: '#0C141D',
   surface: '#101923',
@@ -116,16 +117,16 @@ const FALLBACK_DARK = {
 };
 
 const FALLBACK_LIGHT = {
-  bg: '#E4E8EC',
-  surface: '#ECEFF2',
-  card: '#F2F4F7',
-  pillBg: '#D9DFE5',
-  border: '#C3CCD5',
-  divider: '#D2D9E0',
-  text: '#1F2933',
-  subtext: '#52606D',
-  accent: '#0F8A80',
-  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  bg: '#F4F6F8',
+  surface: '#FFFFFF',
+  card: '#FFFFFF',
+  pillBg: '#E6ECEF',
+  border: '#D5DEE4',
+  divider: '#E2E8EE',
+  text: '#111827',
+  subtext: '#4B5563',
+  accent: '#0F766E',
+  accentSoft: 'rgba(15, 118, 110, 0.12)',
   danger: '#DC2626',
 };
 
@@ -136,6 +137,8 @@ const BASE_UI_STRINGS = {
   overviewTitle: 'Identity, Trade, Documents & Financial Controls',
   resetTitle: 'Preferences Reset',
   resetMsg: 'All preferences have been restored to defaults.',
+  saveErrorTitle: 'Save Failed',
+  saveErrorMsg: 'Could not persist setting. Reverted to previous value.',
   searchPlaceholder: 'Search settings (e.g. Escrow, HSN, Document, 2FA, AI, Theme)...',
   clear: 'Clear',
   searchMatchesPrefix: 'SEARCH MATCHES',
@@ -156,6 +159,8 @@ const LOCALIZED_UI_OVERRIDES = {
     overviewTitle: 'पहचान, ट्रेड, दस्तावेज़ और फ़ाइनेंशियल कंट्रोल्स',
     resetTitle: 'रीसेट पूरा हुआ',
     resetMsg: 'सभी प्राथमिकताएँ डिफ़ॉल्ट पर रीसेट कर दी गई हैं।',
+    saveErrorTitle: 'सेव नहीं हो सका',
+    saveErrorMsg: 'सेटिंग सेव नहीं हो पाई, पुरानी वैल्यू वापस कर दी गई है।',
     searchPlaceholder: 'सेटिंग्स खोजें (जैसे Escrow, HSN, Document, 2FA, AI, Theme)...',
     clear: 'साफ़ करें',
     searchMatchesPrefix: 'खोज परिणाम',
@@ -174,6 +179,8 @@ const LOCALIZED_UI_OVERRIDES = {
     overviewTitle: 'পরিচয়, ট্রেড, ডকুমেন্ট ও ফাইন্যান্সিয়াল কন্ট্রোল',
     resetTitle: 'রিসেট সম্পন্ন',
     resetMsg: 'সমস্ত পছন্দ ডিফল্টে ফিরিয়ে আনা হয়েছে।',
+    saveErrorTitle: 'সেভ ব্যর্থ',
+    saveErrorMsg: 'সেটিং সেভ করা যায়নি। আগের মান ফিরিয়ে আনা হয়েছে।',
     searchPlaceholder: 'সেটিংস খুঁজুন (Escrow, HSN, Document, 2FA, AI, Theme)...',
     clear: 'মুছুন',
     searchMatchesPrefix: 'অনুসন্ধানের ফলাফল',
@@ -192,6 +199,8 @@ const LOCALIZED_UI_OVERRIDES = {
     overviewTitle: 'Identité, commerce, documents et contrôles financiers',
     resetTitle: 'Préférences réinitialisées',
     resetMsg: 'Toutes les préférences ont été rétablies par défaut.',
+    saveErrorTitle: 'Échec de l’enregistrement',
+    saveErrorMsg: 'Impossible d’enregistrer le paramètre.',
     searchPlaceholder: 'Rechercher (Escrow, HSN, Document, 2FA, AI, Theme)...',
     clear: 'Effacer',
     searchMatchesPrefix: 'RÉSULTATS',
@@ -210,6 +219,8 @@ const LOCALIZED_UI_OVERRIDES = {
     overviewTitle: 'الهوية والتجارة والمستندات والضوابط المالية',
     resetTitle: 'تمت إعادة الضبط',
     resetMsg: 'تمت استعادة جميع التفضيلات إلى الوضع الافتراضي.',
+    saveErrorTitle: 'فشل الحفظ',
+    saveErrorMsg: 'تعذر حفظ الإعداد.',
     searchPlaceholder: 'ابحث في الإعدادات (Escrow, HSN, Document, 2FA, AI)...',
     clear: 'مسح',
     searchMatchesPrefix: 'نتائج البحث',
@@ -230,9 +241,12 @@ function getUiStrings(appLanguage) {
 
 function resolveColors(effectiveIsDark) {
   const base = effectiveIsDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-  const raw = effectiveIsDark
-    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
-    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+  const raw =
+    typeof ThemeMod?.getThemeColors === 'function'
+      ? ThemeMod.getThemeColors(effectiveIsDark)
+      : effectiveIsDark
+      ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+      : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
 
   if (!raw || typeof raw !== 'object') return base;
   return {
@@ -249,6 +263,16 @@ function resolveColors(effectiveIsDark) {
     accentSoft: raw.accentSoft || base.accentSoft,
     danger: raw.danger || base.danger,
   };
+}
+
+function formatSearchValue(item, values) {
+  if (item.type === SETTING_CONTROL_TYPE.SWITCH) {
+    return Boolean(values[item.id]) ? 'ON' : 'OFF';
+  }
+  const raw = values[item.id] ?? item.defaultValue;
+  if (raw == null) return '';
+  if (typeof raw === 'object') return JSON.stringify(raw);
+  return String(raw);
 }
 
 export default function SettingsScreen({
@@ -274,6 +298,14 @@ export default function SettingsScreen({
   const valuesRef = useRef(values);
   valuesRef.current = values;
 
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const onChangeThemeModeRef = useRef(onChangeThemeMode);
   onChangeThemeModeRef.current = onChangeThemeMode;
 
@@ -284,10 +316,9 @@ export default function SettingsScreen({
   const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
 
   useEffect(() => {
-    let mounted = true;
     Promise.resolve(loadSettingsSafe())
       .then((res) => {
-        if (!mounted || !res?.values) return;
+        if (!mountedRef.current || !res?.values) return;
         const defaults = buildDefaultSettingsMap();
         const merged = {
           ...defaults,
@@ -302,10 +333,7 @@ export default function SettingsScreen({
         }
       })
       .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, []);
+  }, [themeMode]);
 
   useEffect(() => {
     const onBackPress = () => {
@@ -324,27 +352,48 @@ export default function SettingsScreen({
     return () => sub.remove();
   }, [activeCategoryId, onClose]);
 
-  const handleChangeValue = useCallback((settingId, nextVal) => {
+  const handleChangeValue = useCallback(async (settingId, nextVal) => {
     if (!settingId) return;
+    const prev = valuesRef.current;
     const next = {
-      ...valuesRef.current,
+      ...prev,
       [settingId]: nextVal,
     };
     valuesRef.current = next;
     setValues(next);
-
-    Promise.resolve(saveSettingsSafe(next)).catch(() => {});
     onSettingsUpdatedRef.current?.(next);
 
     if (settingId === 'themeMode' && typeof onChangeThemeModeRef.current === 'function') {
       onChangeThemeModeRef.current(nextVal);
     }
+
+    try {
+      const res = await Promise.resolve(saveSettingsSafe(next));
+      if (!mountedRef.current) return;
+      if (res?.values && typeof res.values === 'object') {
+        const clean = { ...next, ...res.values };
+        valuesRef.current = clean;
+        setValues(clean);
+        onSettingsUpdatedRef.current?.(clean);
+      }
+    } catch (_err) {
+      if (!mountedRef.current) return;
+      valuesRef.current = prev;
+      setValues(prev);
+      onSettingsUpdatedRef.current?.(prev);
+      if (settingId === 'themeMode' && typeof onChangeThemeModeRef.current === 'function') {
+        onChangeThemeModeRef.current(prev.themeMode || 'System');
+      }
+      const strings = getUiStrings(prev.appLanguage);
+      Alert.alert(strings.saveErrorTitle, strings.saveErrorMsg);
+    }
   }, []);
 
   const handleSaveCategory = useCallback(async (_categoryId, latestSectionValues) => {
+    const prev = valuesRef.current;
     const merged = {
       ...buildDefaultSettingsMap(),
-      ...valuesRef.current,
+      ...prev,
       ...(latestSectionValues && typeof latestSectionValues === 'object'
         ? latestSectionValues
         : {}),
@@ -359,18 +408,24 @@ export default function SettingsScreen({
 
     try {
       const res = await Promise.resolve(saveSettingsSafe(merged));
+      if (!mountedRef.current) return;
       if (res?.values && typeof res.values === 'object') {
         const clean = { ...merged, ...res.values };
         valuesRef.current = clean;
         setValues(clean);
         onSettingsUpdatedRef.current?.(clean);
       }
-    } catch (_err) {}
+    } catch (_err) {
+      if (!mountedRef.current) return;
+      const strings = getUiStrings(prev.appLanguage);
+      Alert.alert(strings.saveErrorTitle, strings.saveErrorMsg);
+    }
   }, []);
 
   const handleResetAll = useCallback(() => {
     Promise.resolve(resetSettingsSafe())
       .then((res) => {
+        if (!mountedRef.current) return;
         const clean = {
           ...buildDefaultSettingsMap(),
           ...(res?.values || {}),
@@ -573,12 +628,7 @@ export default function SettingsScreen({
                 </View>
               ) : (
                 searchResults.map((item, idx) => {
-                  const val =
-                    item.type === SETTING_CONTROL_TYPE.SWITCH
-                      ? Boolean(values[item.id])
-                        ? 'ON'
-                        : 'OFF'
-                      : values[item.id] ?? item.defaultValue;
+                  const val = formatSearchValue(item, values);
 
                   return (
                     <TouchableOpacity
@@ -610,7 +660,7 @@ export default function SettingsScreen({
                         ) : null}
                       </View>
                       <Text style={[styles.resultVal, { color: C.accent, fontSize: fs(12) }]}>
-                        {String(val)} ›
+                        {val} ›
                       </Text>
                     </TouchableOpacity>
                   );
