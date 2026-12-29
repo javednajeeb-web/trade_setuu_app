@@ -31,6 +31,7 @@ const EDITABLE_STRING_ACTION_IDS = new Set([
 
 let memoryCache = null;
 let writeQueue = Promise.resolve();
+let cachedAllowedById = null;
 
 function enqueueFileOp(op) {
   const next = writeQueue.then(op, op);
@@ -53,17 +54,23 @@ function isOptionControl(type) {
   );
 }
 
+function getAllowedSettingsMap() {
+  if (cachedAllowedById) return cachedAllowedById;
+  const map = new Map();
+  for (const item of getAllSettingsFlat()) {
+    if (item?.id) map.set(item.id, item);
+  }
+  cachedAllowedById = map;
+  return map;
+}
+
 /**
  * Strips any accidental sensitive keys if ever passed in, and keeps only
  * known schema-defined non-sensitive preference keys (plus editable trade strings).
  */
 export function sanitizeSettingsMap(rawMap = {}) {
   const defaults = buildDefaultSettingsMap();
-  const allowedById = new Map();
-
-  for (const item of getAllSettingsFlat()) {
-    allowedById.set(item.id, item);
-  }
+  const allowedById = getAllowedSettingsMap();
 
   const clean = { ...defaults };
   if (!rawMap || typeof rawMap !== 'object') return clean;
@@ -132,6 +139,8 @@ export async function loadSettingsSafe() {
 
   if (!uri || typeof FS?.getInfoAsync !== 'function') {
     return {
+      ok: true,
+      memoryOnly: true,
       version: SCHEMA_VERSION,
       values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
     };
@@ -141,21 +150,24 @@ export async function loadSettingsSafe() {
     const info = await FS.getInfoAsync(uri);
     if (!info?.exists) {
       return {
+        ok: true,
         version: SCHEMA_VERSION,
         values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
       };
     }
-    const content = await FS.readAsStringAsync(uri);
+    const content = await FS.readAsStringAsync(uri, { encoding: 'utf8' });
     if (!content) {
       return {
+        ok: true,
         version: SCHEMA_VERSION,
         values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
       };
     }
     const parsed = JSON.parse(content);
-    return migrateSettingsPayload(parsed);
+    return { ok: true, ...migrateSettingsPayload(parsed) };
   } catch (_err) {
     return {
+      ok: false,
       version: SCHEMA_VERSION,
       values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
     };
@@ -182,10 +194,17 @@ export async function saveSettingsSafe(valuesMap) {
 
   return enqueueFileOp(async () => {
     try {
-      await FS.writeAsStringAsync(uri, JSON.stringify(envelope));
+      await FS.writeAsStringAsync(uri, JSON.stringify(envelope), {
+        encoding: 'utf8',
+      });
       return { ok: true, values: cleanValues };
-    } catch (_err) {
-      return { ok: true, values: cleanValues, memoryOnly: true };
+    } catch (err) {
+      return {
+        ok: false,
+        values: cleanValues,
+        memoryOnly: true,
+        error: err?.message || 'Failed to write settings file',
+      };
     }
   });
 }
@@ -220,13 +239,20 @@ export async function resetSettingsSafe(options = {}) {
             version: SCHEMA_VERSION,
             updatedAt: Date.now(),
             values: nextDefaults,
-          })
+          }),
+          { encoding: 'utf8' }
         );
-      } catch (_err) {
-        // Keep memoryCache updated
+        return { ok: true, values: nextDefaults };
+      } catch (err) {
+        return {
+          ok: false,
+          values: nextDefaults,
+          memoryOnly: true,
+          error: err?.message || 'Failed to reset settings file',
+        };
       }
     }
 
-    return { ok: true, values: nextDefaults };
+    return { ok: true, values: nextDefaults, memoryOnly: true };
   });
 }
