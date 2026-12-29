@@ -70,6 +70,7 @@ export default function SideDrawer({
   onOpenSubscriptionPlans,
   onOpenRewards,
   onOpenSettings,
+  onOpenSuggestFeature,
   onOpenNotifications,
   onOpenAiCopilot,
   onLogout,
@@ -219,6 +220,10 @@ export default function SideDrawer({
       }
       if (itemId === 'settings' && typeof onOpenSettings === 'function') {
         onOpenSettings();
+        return;
+      }
+      if (itemId === 'suggest_feature' && typeof onOpenSuggestFeature === 'function') {
+        onOpenSuggestFeature();
         return;
       }
       if (itemId === 'smart_alerts' && typeof onOpenNotifications === 'function') {
@@ -642,7 +647,6 @@ export default function SideDrawer({
                 { id: 'escrow_settlements', icon: '🔒', title: 'Escrow & Settlements' },
                 { id: 'subscription_plans', icon: '♛', title: 'Subscription & Plans' },
                 { id: 'rewards_earn', icon: '🎁', title: 'Rewards & Earn' },
-                { id: 'value_added_services', icon: '✦', title: 'Value-Added Services' },
               ].map((item) => (
                 <TouchableOpacity
                   key={item.id}
@@ -664,10 +668,15 @@ export default function SideDrawer({
             <Text style={styles.sectionHeading}>More</Text>
             <View style={styles.secondaryGroup}>
               {[
-                { id: 'settings', icon: '⚙', title: 'Settings' },
-                { id: 'suggest_feature', icon: '💡', title: 'Suggest a Feature' },
-                { id: 'help_support', icon: '🎧', title: 'Help & Support' },
-                { id: 'about_trade_setuu', icon: 'ⓘ', title: 'About Trade SETUU' },
+                { id: 'settings', icon: '⚙', title: 'Settings', subtitle: null },
+                {
+                  id: 'suggest_feature',
+                  icon: '💡',
+                  title: 'Suggest a Feature',
+                  subtitle: 'Share ideas and improve Trade SETUU.',
+                },
+                { id: 'help_support', icon: '🎧', title: 'Help & Support', subtitle: null },
+                { id: 'about_trade_setuu', icon: 'ⓘ', title: 'About Trade SETUU', subtitle: null },
               ].map((item) => (
                 <TouchableOpacity
                   key={item.id}
@@ -676,9 +685,16 @@ export default function SideDrawer({
                   style={styles.secondaryRow}
                 >
                   <Text style={styles.secondaryIcon}>{item.icon}</Text>
-                  <Text style={styles.secondaryTitle} numberOfLines={1}>
-                    {item.title}
-                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.secondaryTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    {item.subtitle ? (
+                      <Text style={styles.secondarySub} numberOfLines={1}>
+                        {item.subtitle}
+                      </Text>
+                    ) : null}
+                  </View>
                   <Text style={styles.rowChevron}>›</Text>
                 </TouchableOpacity>
               ))}
@@ -1116,10 +1132,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   secondaryTitle: {
-    flex: 1,
     color: '#E7F1F6',
     fontSize: 12.5,
     fontWeight: '700',
+  },
+  secondarySub: {
+    color: '#8EAAB8',
+    fontSize: 10,
+    marginTop: 1,
   },
   logoutRow: {
     flexDirection: 'row',
