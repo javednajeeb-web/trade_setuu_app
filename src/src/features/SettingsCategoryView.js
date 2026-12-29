@@ -1,7 +1,7 @@
 // src/features/settings/SettingsCategoryView.js
 // Level 2 Detailed Category Screen for Trade SETUU Account Control Center
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -15,6 +15,14 @@ import {
   ControlSettingRow,
   OptionPickerModal,
 } from './SettingsComponents';
+
+let AnimatedToggle = null;
+try {
+  const m = require('./AnimatedToggle');
+  AnimatedToggle = m?.AnimatedToggle || m?.default || null;
+} catch (_e) {
+  AnimatedToggle = null;
+}
 
 const DEFAULT_AMBER_DARK = '#F59E0B';
 const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.14)';
@@ -94,6 +102,7 @@ export default function SettingsCategoryView({
 
   const [highlightedId, setHighlightedId] = useState(focusSettingId);
   const [savingSection, setSavingSection] = useState(false);
+  const [togglingId, setTogglingId] = useState(null);
 
   useEffect(() => {
     setHighlightedId(focusSettingId);
@@ -135,26 +144,32 @@ export default function SettingsCategoryView({
     setPickerState((prev) => ({ ...prev, visible: false }));
   };
 
+  const handleToggleSwitch = useCallback(
+    async (settingId, nextVal) => {
+      if (!settingId || typeof onChangeValue !== 'function') return;
+      setTogglingId(settingId);
+      try {
+        await Promise.resolve(onChangeValue(settingId, nextVal));
+      } finally {
+        setTogglingId((curr) => (curr === settingId ? null : curr));
+      }
+    },
+    [onChangeValue]
+  );
+
   const handleSaveSection = async () => {
+    if (savingSection) return;
     setSavingSection(true);
     try {
       if (typeof onSaveCategory === 'function') {
-        try {
-          await Promise.resolve(onSaveCategory(category.id, values));
-        } catch (_saveErr) {
-          // Fallback to per-setting sync if bulk callback throws
-        }
-      }
-
-      if (typeof onChangeValue === 'function') {
+        await Promise.resolve(onSaveCategory(category.id, values));
+      } else if (typeof onChangeValue === 'function') {
         const allSettings = (category?.groups || []).flatMap(
           (g) => g.settings || []
         );
         for (const s of allSettings) {
           if (s?.id && Object.prototype.hasOwnProperty.call(values, s.id)) {
-            try {
-              await Promise.resolve(onChangeValue(s.id, values[s.id]));
-            } catch (_itemErr) {}
+            await Promise.resolve(onChangeValue(s.id, values[s.id]));
           }
         }
       }
@@ -369,11 +384,13 @@ export default function SettingsCategoryView({
                   key={item.id}
                   item={item}
                   value={values[item.id]}
+                  isSaving={togglingId === item.id}
+                  AnimatedToggleComponent={AnimatedToggle}
                   themeColors={themeColors}
                   isDark={isDark}
                   isLast={idx === group.settings.length - 1}
                   isHighlighted={highlightedId === item.id}
-                  onToggleSwitch={(id, nextVal) => onChangeValue?.(id, nextVal)}
+                  onToggleSwitch={handleToggleSwitch}
                   onOpenOptions={openOptionsForSetting}
                   onTriggerAction={handleActionItem}
                 />
@@ -390,6 +407,7 @@ export default function SettingsCategoryView({
             styles.saveSectionBtn,
             {
               backgroundColor: themeColors.accent,
+              opacity: savingSection ? 0.7 : 1,
             },
           ]}
         >
@@ -409,7 +427,7 @@ export default function SettingsCategoryView({
         isDark={isDark}
         onSelectOption={(chosen) => {
           if (pickerState.settingId) {
-            onChangeValue?.(pickerState.settingId, chosen);
+            handleToggleSwitch(pickerState.settingId, chosen);
           }
         }}
         onClose={closePicker}
