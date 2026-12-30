@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   ScrollView,
   SafeAreaView,
-  Switch,
+  Modal,
   Image,
   Alert,
   BackHandler,
@@ -60,6 +60,22 @@ try {
   }
 }
 
+let AnimatedToggle = null;
+try {
+  const m = require('../src/features/settings/AnimatedToggle');
+  AnimatedToggle = m?.AnimatedToggle || m?.default || null;
+} catch (_e1) {
+  try {
+    const mAlt = require('../../src/src/features/settings/AnimatedToggle');
+    AnimatedToggle = mAlt?.AnimatedToggle || mAlt?.default || null;
+  } catch (_e2) {
+    AnimatedToggle = null;
+  }
+}
+
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
+
 const POST_TYPE_OPTIONS = [
   { key: 'Sell Offer', labels: { English: 'Sell Offer', हिन्दी: 'बिक्री ऑफ़र' } },
   {
@@ -91,7 +107,14 @@ const VOICE_LANGUAGES = [
   { label: 'Hindi / Hinglish', code: 'hi-IN' },
   { label: 'English (IN)', code: 'en-IN' },
   { label: 'English (US)', code: 'en-US' },
+  { label: 'Bengali', code: 'bn-IN' },
   { label: 'Arabic', code: 'ar-SA' },
+];
+
+const TRANSLATE_TARGETS = [
+  { key: 'en', label: 'EN' },
+  { key: 'hi', label: 'HI' },
+  { key: 'ar', label: 'AR' },
 ];
 
 const BASE_CREATE_STRINGS = {
@@ -102,6 +125,7 @@ const BASE_CREATE_STRINGS = {
   previewBtn: 'Preview',
   formBtn: 'Form',
   publishBtn: 'Publish',
+  uploadingBtn: 'Uploading...',
   confirmPublish: 'Confirm & Publish',
   backToEdit: 'Back to Edit',
   addImage: '+ Image',
@@ -116,6 +140,7 @@ const BASE_CREATE_STRINGS = {
   speak: '🎙 Speak',
   speakDetails: '🎙 Speak Details',
   listening: '🎙 Listening...',
+  translating: '🌐 Translating...',
   specTitle: 'Specification',
   specSub: 'Key quick figures for trade or logistics',
   qtyPlaceholder: 'Quantity / Load (e.g., 1,000 MT or 22-Wheeler Fleet)',
@@ -143,6 +168,7 @@ const CREATE_LANG_OVERRIDES = {
     previewBtn: 'प्रीव्यू',
     formBtn: 'फ़ॉर्म',
     publishBtn: 'पब्लिश',
+    uploadingBtn: 'अपलोड हो रहा है...',
     confirmPublish: 'पक्का करें और पब्लिश करें',
     backToEdit: 'एडिट पर जाएँ',
     addImage: '+ फ़ोटो',
@@ -157,6 +183,7 @@ const CREATE_LANG_OVERRIDES = {
     speak: '🎙 बोलें',
     speakDetails: '🎙 विवरण बोलें',
     listening: '🎙 सुन रहा है...',
+    translating: '🌐 अनुवाद हो रहा है...',
     specTitle: 'स्पेसिफिकेशन',
     specSub: 'ट्रेड या लॉजिस्टिक्स के मुख्य आँकड़े',
     qtyPlaceholder: 'मात्रा / लोड (जैसे 1,000 MT या 22-व्हीलर फ्लीट)',
@@ -174,57 +201,6 @@ const CREATE_LANG_OVERRIDES = {
     defaultPort: 'एक्सिम / घरेलू रूट',
     defaultRate: 'बातचीत से तय / बेस्ट कोट',
   },
-  'বাংলা (Bengali - West Bengal / Tripura)': {
-    back: '← পিছনে',
-    edit: '← এডিট',
-    createTitle: 'পোস্ট তৈরি করুন',
-    previewTitle: 'পোস্ট প্রিভিউ',
-    previewBtn: 'প্রিভিউ',
-    formBtn: 'ফর্ম',
-    publishBtn: 'পাবলিশ',
-    confirmPublish: 'নিশ্চিত করুন ও পাবলিশ করুন',
-    backToEdit: 'এডিটে ফিরুন',
-    headline: 'শিরোনাম',
-    postDetails: 'পোস্টের বিবরণ',
-    specTitle: 'স্পেসিফিকেশন',
-    stampTitle: 'পোস্ট স্ট্যাম্প',
-    attachedFiles: 'সংযুক্ত ফাইল',
-    remove: 'সরান',
-  },
-  'Français (French)': {
-    back: '← Retour',
-    edit: '← Modifier',
-    createTitle: 'Créer une publication',
-    previewTitle: 'Aperçu',
-    previewBtn: 'Aperçu',
-    formBtn: 'Formulaire',
-    publishBtn: 'Publier',
-    confirmPublish: 'Confirmer et publier',
-    backToEdit: 'Modifier',
-    headline: 'Titre',
-    postDetails: 'Détails',
-    specTitle: 'Spécifications',
-    stampTitle: 'Tampon',
-    attachedFiles: 'Fichiers joints',
-    remove: 'Supprimer',
-  },
-  'العربية (Arabic)': {
-    back: '← رجوع',
-    edit: '← تعديل',
-    createTitle: 'إنشاء منشور',
-    previewTitle: 'معاينة المنشور',
-    previewBtn: 'معاينة',
-    formBtn: 'نموذج',
-    publishBtn: 'نشر',
-    confirmPublish: 'تأكيد ونشر',
-    backToEdit: 'عودة للتعديل',
-    headline: 'العنوان',
-    postDetails: 'تفاصيل المنشور',
-    specTitle: 'المواصفات',
-    stampTitle: 'الختم',
-    attachedFiles: 'الملفات المرفقة',
-    remove: 'إزالة',
-  },
 };
 
 function getCreateStrings(appLanguage) {
@@ -233,38 +209,43 @@ function getCreateStrings(appLanguage) {
 }
 
 const FALLBACK_DARK = {
-  bg: '#0C141D',
-  surface: '#101923',
-  card: '#151F29',
-  pill: '#1A2736',
-  border: '#243547',
-  text: '#E7EDF2',
-  subtext: '#9AA8B6',
-  muted: '#6D7D8D',
-  accent: '#1AB3A6',
-  accentSoft: 'rgba(26, 179, 166, 0.16)',
+  bg: '#09111E',
+  surface: '#111C2D',
+  card: '#111C2D',
+  pill: '#19283E',
+  border: '#263852',
+  text: '#F1F5F9',
+  subtext: '#A3B3C6',
+  muted: '#72859C',
+  accent: '#17A99B',
+  accentSoft: 'rgba(23, 169, 155, 0.16)',
+  amber: '#E6B65C',
   danger: '#F87171',
 };
 
 const FALLBACK_LIGHT = {
-  bg: '#E4E8EC',
-  surface: '#ECEFF2',
-  card: '#F2F4F7',
-  pill: '#D9DFE5',
-  border: '#C3CCD5',
-  text: '#1F2933',
-  subtext: '#52606D',
-  muted: '#64748B',
-  accent: '#0F8A80',
-  accentSoft: 'rgba(15, 138, 128, 0.14)',
+  bg: '#F6F3EB',
+  surface: '#EFEAE0',
+  card: '#FFFDF8',
+  pill: '#EFEAE0',
+  border: '#DDD4C2',
+  text: '#122628',
+  subtext: '#566A6C',
+  muted: '#738587',
+  accent: '#0F766E',
+  accentSoft: 'rgba(15, 118, 110, 0.12)',
+  amber: '#C98A1A',
   danger: '#DC2626',
 };
 
 function resolveTheme(isDark) {
   const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
-  const raw = isDark
-    ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
-    : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
+  const raw =
+    typeof ThemeMod?.getTradeSetuuTheme === 'function'
+      ? ThemeMod.getTradeSetuuTheme(isDark ? 'Dark' : 'Light', isDark ? 'dark' : 'light')
+      : isDark
+      ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
+      : ThemeMod?.LIGHT_THEME || ThemeMod?.lightTheme;
 
   if (!raw || typeof raw !== 'object') return base;
   return {
@@ -280,6 +261,7 @@ function resolveTheme(isDark) {
     muted: raw.muted || raw.subtext || base.muted,
     accent: raw.accent || base.accent,
     accentSoft: raw.accentSoft || base.accentSoft,
+    amber: raw.amber || base.amber,
     danger: raw.danger || base.danger,
   };
 }
@@ -296,6 +278,32 @@ function mergeSpokenText(existing, spoken) {
   if (!cleanSpoken) return existing;
   const base = String(existing || '').trim();
   return base ? `${base} ${cleanSpoken}` : cleanSpoken;
+}
+
+async function translateSpokenText(text, sourceLangCode, targetLang) {
+  const clean = String(text || '').trim();
+  if (!clean) return '';
+  const sourceLang = String(sourceLangCode || 'auto').split('-')[0];
+  if (!targetLang || sourceLang === targetLang) return clean;
+
+  if (!SUPABASE_URL) return clean;
+
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/translate-text`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(SUPABASE_ANON_KEY ? { apikey: SUPABASE_ANON_KEY } : {}),
+    },
+    body: JSON.stringify({
+      text: clean,
+      sourceLang,
+      targetLang,
+    }),
+  });
+
+  if (!res.ok) return clean;
+  const data = await res.json();
+  return data?.translatedText ? String(data.translatedText).trim() : clean;
 }
 
 export default function CreatePostScreen({
@@ -329,26 +337,97 @@ export default function CreatePostScreen({
   const [previewMode, setPreviewMode] = useState(false);
 
   const [voiceLang, setVoiceLang] = useState(VOICE_LANGUAGES[0].code);
+  const [translateMicOutput, setTranslateMicOutput] = useState(true);
+  const [targetTranslateLang, setTargetTranslateLang] = useState('en');
+  const [translatingMic, setTranslatingMic] = useState(false);
   const [listeningField, setListeningField] = useState(null);
+
+  const [voiceModal, setVoiceModal] = useState({
+    visible: false,
+    field: null,
+    draftText: '',
+    translatedPreview: '',
+  });
+
   const activeVoiceFieldRef = useRef(null);
   const lastAppliedTranscriptRef = useRef('');
+  const uploadTimersRef = useRef({});
+  const webRecognitionRef = useRef(null);
 
   const activeStampObj =
     STAMP_CONFIG.find((s) => s.key === selectedStampKey) || STAMP_CONFIG[0];
 
-  const applyTranscriptToField = (field, transcript) => {
-    const text = Array.isArray(transcript) ? transcript[0] : transcript;
-    const clean = String(text || '').trim();
-    if (!clean || !field) return;
-    if (lastAppliedTranscriptRef.current === clean) return;
-    lastAppliedTranscriptRef.current = clean;
+  const hasUploadingMedia = useMemo(
+    () => attachedMedia.some((m) => m.uploadStatus === 'uploading'),
+    [attachedMedia]
+  );
 
-    if (field === 'headline') {
-      setHeadline((prev) => mergeSpokenText(prev, clean));
-    } else if (field === 'details') {
-      setDetails((prev) => mergeSpokenText(prev, clean));
+  const startLiquidUploadSimulation = useCallback((mediaId) => {
+    if (uploadTimersRef.current[mediaId]) {
+      clearInterval(uploadTimersRef.current[mediaId]);
     }
-  };
+    let current = 0.08;
+    uploadTimersRef.current[mediaId] = setInterval(() => {
+      current = Math.min(1, current + 0.14);
+      const finished = current >= 1;
+      setAttachedMedia((prev) =>
+        prev.map((item) =>
+          item.id === mediaId
+            ? {
+                ...item,
+                uploadProgress: current,
+                uploadStatus: finished ? 'done' : 'uploading',
+              }
+            : item
+        )
+      );
+      if (finished) {
+        clearInterval(uploadTimersRef.current[mediaId]);
+        delete uploadTimersRef.current[mediaId];
+      }
+    }, 180);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      Object.values(uploadTimersRef.current).forEach((timerId) => clearInterval(timerId));
+      uploadTimersRef.current = {};
+      if (webRecognitionRef.current && typeof webRecognitionRef.current.stop === 'function') {
+        try {
+          webRecognitionRef.current.stop();
+        } catch (_e) {}
+      }
+    };
+  }, []);
+
+  const applyTranscriptToField = useCallback(
+    async (field, transcript) => {
+      const text = Array.isArray(transcript) ? transcript[0] : transcript;
+      const clean = String(text || '').trim();
+      if (!clean || !field) return;
+      if (lastAppliedTranscriptRef.current === clean) return;
+      lastAppliedTranscriptRef.current = clean;
+
+      let finalText = clean;
+      if (translateMicOutput) {
+        setTranslatingMic(true);
+        try {
+          finalText = await translateSpokenText(clean, voiceLang, targetTranslateLang);
+        } catch (_e) {
+          finalText = clean;
+        } finally {
+          setTranslatingMic(false);
+        }
+      }
+
+      if (field === 'headline') {
+        setHeadline((prev) => mergeSpokenText(prev, finalText));
+      } else if (field === 'details') {
+        setDetails((prev) => mergeSpokenText(prev, finalText));
+      }
+    },
+    [translateMicOutput, voiceLang, targetTranslateLang]
+  );
 
   useEffect(() => {
     const srMod =
@@ -411,10 +490,14 @@ export default function CreatePostScreen({
         VoiceModule.destroy().catch(() => {});
       }
     };
-  }, []);
+  }, [applyTranscriptToField]);
 
   useEffect(() => {
     const onBack = () => {
+      if (voiceModal.visible) {
+        setVoiceModal({ visible: false, field: null, draftText: '', translatedPreview: '' });
+        return true;
+      }
       if (previewMode) {
         setPreviewMode(false);
         return true;
@@ -427,7 +510,7 @@ export default function CreatePostScreen({
     };
     const sub = BackHandler.addEventListener('hardwareBackPress', onBack);
     return () => sub.remove();
-  }, [onClose, previewMode]);
+  }, [onClose, previewMode, voiceModal.visible]);
 
   const stopVoiceInput = async () => {
     try {
@@ -439,6 +522,9 @@ export default function CreatePostScreen({
       }
       if (VoiceModule && typeof VoiceModule.stop === 'function') {
         await VoiceModule.stop();
+      }
+      if (webRecognitionRef.current && typeof webRecognitionRef.current.stop === 'function') {
+        webRecognitionRef.current.stop();
       }
     } catch (_e) {
     } finally {
@@ -494,15 +580,86 @@ export default function CreatePostScreen({
         return;
       }
 
-      Alert.alert(
-        'Native Speech Module Required',
-        'Naye APK/native build ke baad yeh mic live speech capture karega. Abhi keyboard ke mic se bhi bolkar type kar sakte hain.'
-      );
-    } catch (err) {
+      const SpeechRecognitionWeb =
+        typeof window !== 'undefined'
+          ? window.SpeechRecognition || window.webkitSpeechRecognition
+          : null;
+
+      if (SpeechRecognitionWeb) {
+        const rec = new SpeechRecognitionWeb();
+        rec.lang = voiceLang;
+        rec.interimResults = false;
+        webRecognitionRef.current = rec;
+        activeVoiceFieldRef.current = field;
+        setListeningField(field);
+        rec.onresult = (ev) => {
+          const t = ev?.results?.[0]?.transcript;
+          if (t) applyTranscriptToField(field, t);
+        };
+        rec.onerror = () => {
+          setListeningField(null);
+          activeVoiceFieldRef.current = null;
+        };
+        rec.onend = () => {
+          setListeningField(null);
+          activeVoiceFieldRef.current = null;
+        };
+        rec.start();
+        return;
+      }
+
+      // Clean fallback modal so the mic button always works even if native speech isn't in the build
+      setVoiceModal({
+        visible: true,
+        field,
+        draftText: '',
+        translatedPreview: '',
+      });
+    } catch (_err) {
       setListeningField(null);
       activeVoiceFieldRef.current = null;
-      Alert.alert('Mic Error', err?.message || 'Could not start voice input.');
+      setVoiceModal({
+        visible: true,
+        field,
+        draftText: '',
+        translatedPreview: '',
+      });
     }
+  };
+
+  const handleModalTranslatePreview = async () => {
+    const clean = String(voiceModal.draftText || '').trim();
+    if (!clean) return;
+    setTranslatingMic(true);
+    try {
+      const translated = await translateSpokenText(clean, voiceLang, targetTranslateLang);
+      setVoiceModal((prev) => ({ ...prev, translatedPreview: translated }));
+    } finally {
+      setTranslatingMic(false);
+    }
+  };
+
+  const handleModalInsert = async () => {
+    const clean = String(voiceModal.draftText || '').trim();
+    if (!clean || !voiceModal.field) return;
+
+    let finalText = voiceModal.translatedPreview || clean;
+    if (translateMicOutput && !voiceModal.translatedPreview) {
+      setTranslatingMic(true);
+      try {
+        finalText = await translateSpokenText(clean, voiceLang, targetTranslateLang);
+      } finally {
+        setTranslatingMic(false);
+      }
+    }
+
+    if (voiceModal.field === 'headline') {
+      setHeadline((prev) => mergeSpokenText(prev, finalText));
+    } else if (voiceModal.field === 'details') {
+      setDetails((prev) => mergeSpokenText(prev, finalText));
+    }
+
+    setVoiceModal({ visible: false, field: null, draftText: '', translatedPreview: '' });
   };
 
   const handleAttach = async (kind) => {
@@ -536,25 +693,30 @@ export default function CreatePostScreen({
           asset.uri.split('/').pop() ||
           (kind === 'image' ? 'trade_image.jpg' : 'trade_video.mp4');
         const sizeLabel = formatBytes(asset.fileSize);
+        const id = `${kind}-${Date.now()}`;
 
         const nextItem =
           kind === 'image'
             ? {
-                id: `image-${Date.now()}`,
+                id,
                 type: 'image',
                 uri: asset.uri,
                 url: asset.uri,
                 fileName,
                 fileSize: sizeLabel,
+                uploadProgress: 0.08,
+                uploadStatus: 'uploading',
                 label: `Image: ${fileName}${sizeLabel ? ` (${sizeLabel})` : ''}`,
               }
             : {
-                id: `video-${Date.now()}`,
+                id,
                 type: 'video',
                 uri: asset.uri,
                 thumbnail: asset.uri,
                 fileName,
                 fileSize: sizeLabel,
+                uploadProgress: 0.08,
+                uploadStatus: 'uploading',
                 duration: asset.duration
                   ? `${Math.max(1, Math.round(asset.duration / 1000))}s`
                   : 'Clip',
@@ -563,6 +725,7 @@ export default function CreatePostScreen({
 
         setAttachedMedia((prev) => [...prev.filter((m) => m.type !== kind), nextItem]);
         setShowMediaPicker(false);
+        startLiquidUploadSimulation(id);
         return;
       }
 
@@ -584,18 +747,22 @@ export default function CreatePostScreen({
 
         const fileName = doc.name || doc.uri.split('/').pop() || 'Trade_Document.pdf';
         const sizeLabel = formatBytes(doc.size) || 'PDF';
+        const id = `pdf-${Date.now()}`;
 
         const nextPdf = {
-          id: `pdf-${Date.now()}`,
+          id,
           type: 'pdf',
           uri: doc.uri,
           fileName,
           fileSize: sizeLabel,
+          uploadProgress: 0.08,
+          uploadStatus: 'uploading',
           label: `PDF: ${fileName} (${sizeLabel})`,
         };
 
         setAttachedMedia((prev) => [...prev.filter((m) => m.type !== 'pdf'), nextPdf]);
         setShowMediaPicker(false);
+        startLiquidUploadSimulation(id);
       }
     } catch (err) {
       Alert.alert('Upload Failed', err?.message || 'Unable to select file.');
@@ -615,6 +782,11 @@ export default function CreatePostScreen({
   };
 
   const handlePublish = () => {
+    if (hasUploadingMedia) {
+      Alert.alert('Upload in Progress', 'Please wait for attached files to finish uploading.');
+      return;
+    }
+
     const cleanTitle = headline.trim();
     const cleanDetails = details.trim();
 
@@ -638,6 +810,8 @@ export default function CreatePostScreen({
       stamp: stampLabel,
       stampKey: enableStamp ? activeStampObj.key : '',
       media: attachedMedia[0] || null,
+      source_lang: voiceLang.split('-')[0],
+      translated_to: translateMicOutput ? targetTranslateLang : null,
     };
 
     if (typeof onPublishPost === 'function') {
@@ -648,8 +822,19 @@ export default function CreatePostScreen({
     }
   };
 
+  const removeMediaItem = (mediaId) => {
+    if (uploadTimersRef.current[mediaId]) {
+      clearInterval(uploadTimersRef.current[mediaId]);
+      delete uploadTimersRef.current[mediaId];
+    }
+    setAttachedMedia((prev) => prev.filter((item) => item.id !== mediaId));
+  };
+
   const renderMediaItem = (m) => {
     const isImage = m.type === 'image' && Boolean(m.uri || m.url);
+    const status = m.uploadStatus || 'done';
+    const progress = typeof m.uploadProgress === 'number' ? m.uploadProgress : 1;
+
     return (
       <View
         key={m.id}
@@ -673,13 +858,32 @@ export default function CreatePostScreen({
             {m.label}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => setAttachedMedia((prev) => prev.filter((item) => item.id !== m.id))}
-        >
-          <Text style={{ color: T.danger, fontSize: fs(12), fontWeight: '800' }}>
-            {strings.remove}
-          </Text>
-        </TouchableOpacity>
+
+        <View style={styles.mediaActionGroup}>
+          {AnimatedToggle ? (
+            <AnimatedToggle
+              variant="liquid"
+              isDark={isDark}
+              accentColor={T.accent}
+              progress={progress}
+              status={status}
+              idleLabel="Upload"
+              doneLabel="Ready"
+              errorLabel="Retry"
+              onPressUpload={() => startLiquidUploadSimulation(m.id)}
+            />
+          ) : (
+            <Text style={{ color: T.accent, fontSize: fs(11.5), fontWeight: '800' }}>
+              {status === 'done' ? 'Ready' : `${Math.round(progress * 100)}%`}
+            </Text>
+          )}
+
+          <TouchableOpacity onPress={() => removeMediaItem(m.id)}>
+            <Text style={{ color: T.danger, fontSize: fs(12), fontWeight: '800' }}>
+              {strings.remove}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
     );
   };
@@ -759,11 +963,15 @@ export default function CreatePostScreen({
 
           <TouchableOpacity
             activeOpacity={0.85}
+            disabled={hasUploadingMedia}
             onPress={handlePublish}
-            style={[styles.publishBtn, { backgroundColor: T.accent }]}
+            style={[
+              styles.publishBtn,
+              { backgroundColor: T.accent, opacity: hasUploadingMedia ? 0.55 : 1 },
+            ]}
           >
             <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
-              {strings.publishBtn}
+              {hasUploadingMedia ? strings.uploadingBtn : strings.publishBtn}
             </Text>
           </TouchableOpacity>
         </View>
@@ -895,11 +1103,15 @@ export default function CreatePostScreen({
 
               <TouchableOpacity
                 activeOpacity={0.85}
+                disabled={hasUploadingMedia}
                 onPress={handlePublish}
-                style={[styles.primaryActionBtn, { backgroundColor: T.accent }]}
+                style={[
+                  styles.primaryActionBtn,
+                  { backgroundColor: T.accent, opacity: hasUploadingMedia ? 0.55 : 1 },
+                ]}
               >
                 <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
-                  {strings.confirmPublish}
+                  {hasUploadingMedia ? strings.uploadingBtn : strings.confirmPublish}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -965,6 +1177,60 @@ export default function CreatePostScreen({
                   </TouchableOpacity>
                 );
               })}
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setTranslateMicOutput((v) => !v)}
+                style={[
+                  styles.langChip,
+                  {
+                    backgroundColor: translateMicOutput ? T.accentSoft : T.card,
+                    borderColor: translateMicOutput ? T.accent : T.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.langChipTxt,
+                    { color: translateMicOutput ? T.accent : T.subtext, fontSize: fs(11.5) },
+                  ]}
+                >
+                  {translatingMic
+                    ? strings.translating
+                    : translateMicOutput
+                      ? `🌐 Auto → ${targetTranslateLang.toUpperCase()}`
+                      : '🌐 Raw Voice'}
+                </Text>
+              </TouchableOpacity>
+
+              {translateMicOutput
+                ? TRANSLATE_TARGETS.map((tgt) => {
+                    const active = targetTranslateLang === tgt.key;
+                    return (
+                      <TouchableOpacity
+                        key={tgt.key}
+                        activeOpacity={0.85}
+                        onPress={() => setTargetTranslateLang(tgt.key)}
+                        style={[
+                          styles.langChip,
+                          {
+                            backgroundColor: active ? T.accentSoft : T.card,
+                            borderColor: active ? T.amber : T.border,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.langChipTxt,
+                            { color: active ? T.amber : T.subtext, fontSize: fs(11.5) },
+                          ]}
+                        >
+                          {tgt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })
+                : null}
             </ScrollView>
 
             <View style={[styles.card, { backgroundColor: T.card, borderColor: T.border }]}>
@@ -1109,12 +1375,15 @@ export default function CreatePostScreen({
                     {strings.stampSub}
                   </Text>
                 </View>
-                <Switch
-                  value={enableStamp}
-                  onValueChange={setEnableStamp}
-                  trackColor={{ false: T.pill, true: T.accent }}
-                  thumbColor={isDark ? '#E7EDF2' : '#F2F4F7'}
-                />
+                {AnimatedToggle ? (
+                  <AnimatedToggle
+                    value={enableStamp}
+                    isDark={isDark}
+                    accentColor={T.accent}
+                    trackOffColor={T.border}
+                    onValueChange={setEnableStamp}
+                  />
+                ) : null}
               </View>
 
               {enableStamp ? (
@@ -1159,6 +1428,65 @@ export default function CreatePostScreen({
           </>
         )}
       </ScrollView>
+
+      <Modal
+        visible={voiceModal.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={() =>
+          setVoiceModal({ visible: false, field: null, draftText: '', translatedPreview: '' })
+        }
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { backgroundColor: T.card, borderColor: T.amber }]}>
+            <Text style={[styles.modalTitle, { color: T.text, fontSize: fs(15) }]}>
+              🎙 Voice & Translate ({voiceLang} → {targetTranslateLang.toUpperCase()})
+            </Text>
+            <Text style={[styles.modalSub, { color: T.subtext, fontSize: fs(12) }]}>
+              Keyboard mic se bolkar likhein ya paste karein; preview translate karke insert karein.
+            </Text>
+
+            <TextInput
+              value={voiceModal.draftText}
+              onChangeText={(txt) =>
+                setVoiceModal((prev) => ({ ...prev, draftText: txt, translatedPreview: '' }))
+              }
+              placeholder="Yahan bolein ya likhein..."
+              placeholderTextColor={T.muted}
+              multiline
+              style={[
+                styles.modalInput,
+                { backgroundColor: T.surface, borderColor: T.border, color: T.text, fontSize: fs(13) },
+              ]}
+            />
+
+            {voiceModal.translatedPreview ? (
+              <View style={[styles.transBox, { backgroundColor: T.accentSoft, borderColor: T.accent }]}>
+                <Text style={[styles.transTxt, { color: T.text, fontSize: fs(12.5) }]}>
+                  {voiceModal.translatedPreview}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                onPress={handleModalTranslatePreview}
+                style={[styles.secondaryActionBtn, { backgroundColor: T.pill, borderColor: T.border }]}
+              >
+                <Text style={[styles.secondaryActionTxt, { color: T.amber, fontSize: fs(12) }]}>
+                  {translatingMic ? strings.translating : '🌐 Translate'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={handleModalInsert}
+                style={[styles.primaryActionBtn, { backgroundColor: T.accent }]}
+              >
+                <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>Insert</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -1204,7 +1532,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 8,
   },
-  publishBtnTxt: { color: '#F2F4F7', fontWeight: '900' },
+  publishBtnTxt: { color: '#FFFFFF', fontWeight: '900' },
   topPickerBar: {
     flexDirection: 'row',
     paddingHorizontal: 12,
@@ -1297,13 +1625,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 9,
     borderWidth: 1,
+    gap: 8,
   },
   mediaLeftRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     flex: 1,
-    marginRight: 8,
+  },
+  mediaActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   inlineThumb: {
     width: 36,
@@ -1374,5 +1707,37 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 10,
     alignItems: 'center',
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(6, 11, 20, 0.75)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
+    borderRadius: 16,
+    borderWidth: 1.2,
+    padding: 16,
+    gap: 10,
+  },
+  modalTitle: { fontWeight: '900' },
+  modalSub: { lineHeight: 17 },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+    minHeight: 90,
+    textAlignVertical: 'top',
+  },
+  transBox: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+  },
+  transTxt: { fontWeight: '700' },
+  modalActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 4,
   },
 });
