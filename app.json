@@ -9,20 +9,26 @@
     "splash": {
       "image": "./1795099393138.png",
       "resizeMode": "cover",
-      "backgroundColor": "#0B0D12"
+      "backgroundColor": "#09111E"
     },
     "android": {
       "package": "com.apexsync.tradesetuu",
       "adaptiveIcon": {
         "foregroundImage": "./1795099375380.png",
-        "backgroundColor": "#0B0D12"
+        "backgroundColor": "#09111E"
       },
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
-      "expo-speech-recognition"
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Trade SETUU to access the microphone for voice posts.",
+          "speechRecognitionPermission": "Allow Trade SETUU to recognize speech for trade posts."
+        }
+      ]
     ]
   }
 }
