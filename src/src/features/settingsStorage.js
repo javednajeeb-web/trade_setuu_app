@@ -22,6 +22,7 @@ const FS =
     : LegacyFileSystem || FileSystem;
 
 const STORAGE_FILE_NAME = 'tradesetuu_control_center_v1.json';
+const MAX_STRING_LEN = 240;
 
 const EDITABLE_STRING_ACTION_IDS = new Set([
   'focusCorridors',
@@ -32,6 +33,7 @@ const EDITABLE_STRING_ACTION_IDS = new Set([
 let memoryCache = null;
 let writeQueue = Promise.resolve();
 let cachedAllowedById = null;
+let cachedSchemaVersion = null;
 
 function enqueueFileOp(op) {
   const next = writeQueue.then(op, op);
@@ -55,13 +57,25 @@ function isOptionControl(type) {
 }
 
 function getAllowedSettingsMap() {
-  if (cachedAllowedById) return cachedAllowedById;
+  if (cachedAllowedById && cachedSchemaVersion === SCHEMA_VERSION) {
+    return cachedAllowedById;
+  }
   const map = new Map();
   for (const item of getAllSettingsFlat()) {
     if (item?.id) map.set(item.id, item);
   }
   cachedAllowedById = map;
+  cachedSchemaVersion = SCHEMA_VERSION;
   return map;
+}
+
+function normalizeThemeMode(val) {
+  if (typeof val !== 'string') return null;
+  const lower = val.trim().toLowerCase();
+  if (lower === 'dark') return 'Dark';
+  if (lower === 'light') return 'Light';
+  if (lower === 'system') return 'System';
+  return val.trim().slice(0, 32);
 }
 
 /**
@@ -84,17 +98,25 @@ export function sanitizeSettingsMap(rawMap = {}) {
         clean[key] = val;
       }
     } else if (isOptionControl(item.type)) {
-      if (Array.isArray(item.options) && item.options.includes(val)) {
+      if (key === 'themeMode') {
+        const normalized = normalizeThemeMode(val);
+        if (normalized) {
+          clean[key] =
+            Array.isArray(item.options) && item.options.includes(normalized)
+              ? normalized
+              : val;
+        }
+      } else if (Array.isArray(item.options) && item.options.includes(val)) {
         clean[key] = val;
       } else if (typeof val === 'string' && val.trim().length > 0) {
-        clean[key] = val.trim();
+        clean[key] = val.trim().slice(0, MAX_STRING_LEN);
       }
     } else if (
       (item.type === SETTING_CONTROL_TYPE.ACTION || item.type === 'action') &&
       EDITABLE_STRING_ACTION_IDS.has(key)
     ) {
       if (typeof val === 'string') {
-        const trimmed = val.trim();
+        const trimmed = val.trim().slice(0, MAX_STRING_LEN);
         clean[key] = trimmed.length > 0 ? trimmed : item.defaultValue;
       }
     }
