@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Platform,
 } from 'react-native';
+import { supabase } from '../lib/supabase';
 
 let ImagePicker = null;
 try {
@@ -47,30 +48,17 @@ try {
 
 let ThemeMod = null;
 try {
-  ThemeMod = require('../src/theme/tradeSetuuTheme');
+  ThemeMod = require('../theme/tradeSetuuTheme');
 } catch (_e1) {
-  try {
-    ThemeMod = require('../../src/src/theme/tradeSetuuTheme');
-  } catch (_e2) {
-    try {
-      ThemeMod = require('../theme/tradeSetuuTheme');
-    } catch (_e3) {
-      ThemeMod = null;
-    }
-  }
+  ThemeMod = null;
 }
 
 let AnimatedToggle = null;
 try {
-  const m = require('../src/features/settings/AnimatedToggle');
+  const m = require('../features/settings/AnimatedToggle');
   AnimatedToggle = m?.AnimatedToggle || m?.default || null;
 } catch (_e1) {
-  try {
-    const mAlt = require('../../src/src/features/settings/AnimatedToggle');
-    AnimatedToggle = mAlt?.AnimatedToggle || mAlt?.default || null;
-  } catch (_e2) {
-    AnimatedToggle = null;
-  }
+  AnimatedToggle = null;
 }
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
@@ -125,6 +113,7 @@ const BASE_CREATE_STRINGS = {
   previewBtn: 'Preview',
   formBtn: 'Form',
   publishBtn: 'Publish',
+  publishingBtn: 'Publishing...',
   uploadingBtn: 'Uploading...',
   confirmPublish: 'Confirm & Publish',
   backToEdit: 'Back to Edit',
@@ -168,6 +157,7 @@ const CREATE_LANG_OVERRIDES = {
     previewBtn: 'प्रीव्यू',
     formBtn: 'फ़ॉर्म',
     publishBtn: 'पब्लिश',
+    publishingBtn: 'पब्लिश हो रहा है...',
     uploadingBtn: 'अपलोड हो रहा है...',
     confirmPublish: 'पक्का करें और पब्लिश करें',
     backToEdit: 'एडिट पर जाएँ',
@@ -286,24 +276,38 @@ async function translateSpokenText(text, sourceLangCode, targetLang) {
   const sourceLang = String(sourceLangCode || 'auto').split('-')[0];
   if (!targetLang || sourceLang === targetLang) return clean;
 
+  if (supabase?.functions?.invoke) {
+    try {
+      const { data, error } = await supabase.functions.invoke('translate-text', {
+        body: { text: clean, sourceLang, targetLang },
+      });
+      if (!error && data?.translatedText) {
+        return String(data.translatedText).trim();
+      }
+    } catch (_e) {}
+  }
+
   if (!SUPABASE_URL) return clean;
 
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/translate-text`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(SUPABASE_ANON_KEY ? { apikey: SUPABASE_ANON_KEY } : {}),
-    },
-    body: JSON.stringify({
-      text: clean,
-      sourceLang,
-      targetLang,
-    }),
-  });
-
-  if (!res.ok) return clean;
-  const data = await res.json();
-  return data?.translatedText ? String(data.translatedText).trim() : clean;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/translate-text`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(SUPABASE_ANON_KEY ? { apikey: SUPABASE_ANON_KEY } : {}),
+      },
+      body: JSON.stringify({
+        text: clean,
+        sourceLang,
+        targetLang,
+      }),
+    });
+    if (!res.ok) return clean;
+    const data = await res.json();
+    return data?.translatedText ? String(data.translatedText).trim() : clean;
+  } catch (_e) {
+    return clean;
+  }
 }
 
 export default function CreatePostScreen({
@@ -335,6 +339,7 @@ export default function CreatePostScreen({
   const [showMediaPicker, setShowMediaPicker] = useState(false);
   const [pickingMedia, setPickingMedia] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   const [voiceLang, setVoiceLang] = useState(VOICE_LANGUAGES[0].code);
   const [translateMicOutput, setTranslateMicOutput] = useState(true);
@@ -608,7 +613,6 @@ export default function CreatePostScreen({
         return;
       }
 
-      // Clean fallback modal so the mic button always works even if native speech isn't in the build
       setVoiceModal({
         visible: true,
         field,
@@ -781,7 +785,9 @@ export default function CreatePostScreen({
     setPreviewMode(true);
   };
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
+    if (publishing) return;
+
     if (hasUploadingMedia) {
       Alert.alert('Upload in Progress', 'Please wait for attached files to finish uploading.');
       return;
@@ -795,30 +801,86 @@ export default function CreatePostScreen({
       return;
     }
 
-    const stampLabel = enableStamp ? activeStampObj.label : '';
-    const stampTag = enableStamp ? `\n\n[Stamp: ${stampLabel}]` : '';
-    const finalDesc = `${cleanDetails}${stampTag}`.trim();
+    setPublishing(true);
+    try {
+      const stampLabel = enableStamp ? activeStampObj.label : '';
+      const stampTag = enableStamp ? `\n\n[Stamp: ${stampLabel}]` : '';
+      const finalDesc = `${cleanDetails}${stampTag}`.trim();
+      const media = attachedMedia[0] || null;
+      const sourceLang = voiceLang.split('-')[0];
+      const translatedTo = translateMicOutput ? targetTranslateLang : null;
 
-    const newPost = {
-      id: `p-${Date.now()}`,
-      post_type: postType,
-      title: cleanTitle || `${postType} Update`,
-      desc: finalDesc,
-      qty: specQty.trim() || strings.defaultQty,
-      port: specRouteOrPort.trim() || strings.defaultPort,
-      price: specRateOrTerms.trim() || strings.defaultRate,
-      stamp: stampLabel,
-      stampKey: enableStamp ? activeStampObj.key : '',
-      media: attachedMedia[0] || null,
-      source_lang: voiceLang.split('-')[0],
-      translated_to: translateMicOutput ? targetTranslateLang : null,
-    };
+      let userId = null;
+      if (supabase?.auth?.getUser) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          userId = data?.user?.id ?? null;
+        } catch (_e) {
+          userId = null;
+        }
+      }
 
-    if (typeof onPublishPost === 'function') {
-      onPublishPost(newPost);
-    }
-    if (typeof onClose === 'function') {
-      onClose();
+      const dbPayload = {
+        user_id: userId,
+        post_type: postType,
+        title: cleanTitle || `${postType} Update`,
+        description: finalDesc,
+        qty: specQty.trim() || strings.defaultQty,
+        port: specRouteOrPort.trim() || strings.defaultPort,
+        price: specRateOrTerms.trim() || strings.defaultRate,
+        stamp: stampLabel || null,
+        stamp_key: enableStamp ? activeStampObj.key : null,
+        media_url: media?.url || media?.uri || null,
+        media_type: media?.type || null,
+        source_lang: sourceLang,
+        translated_to: translatedTo,
+      };
+
+      let savedRow = null;
+      if (supabase?.from) {
+        const { data, error } = await supabase
+          .from('posts')
+          .insert(dbPayload)
+          .select()
+          .single();
+
+        if (error) {
+          Alert.alert(
+            'Publish Failed',
+            error.code === '42501'
+              ? 'Please sign in first (RLS requires authenticated user).'
+              : error.message || 'Could not save post to Supabase.'
+          );
+          return;
+        }
+        savedRow = data;
+      }
+
+      const newPost = {
+        id: savedRow?.id ?? undefined,
+        user_id: savedRow?.user_id ?? userId,
+        post_type: postType,
+        title: cleanTitle || `${postType} Update`,
+        desc: finalDesc,
+        qty: dbPayload.qty,
+        port: dbPayload.port,
+        price: dbPayload.price,
+        stamp: stampLabel,
+        stampKey: enableStamp ? activeStampObj.key : '',
+        media,
+        source_lang: sourceLang,
+        translated_to: translatedTo,
+        created_at: savedRow?.created_at || new Date().toISOString(),
+      };
+
+      if (typeof onPublishPost === 'function') {
+        onPublishPost(newPost);
+      }
+      if (typeof onClose === 'function') {
+        onClose();
+      }
+    } finally {
+      setPublishing(false);
     }
   };
 
@@ -890,6 +952,7 @@ export default function CreatePostScreen({
 
   const headlineListening = listeningField === 'headline';
   const detailsListening = listeningField === 'details';
+  const publishDisabled = hasUploadingMedia || publishing;
 
   return (
     <SafeAreaView
@@ -963,15 +1026,19 @@ export default function CreatePostScreen({
 
           <TouchableOpacity
             activeOpacity={0.85}
-            disabled={hasUploadingMedia}
+            disabled={publishDisabled}
             onPress={handlePublish}
             style={[
               styles.publishBtn,
-              { backgroundColor: T.accent, opacity: hasUploadingMedia ? 0.55 : 1 },
+              { backgroundColor: T.accent, opacity: publishDisabled ? 0.55 : 1 },
             ]}
           >
             <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
-              {hasUploadingMedia ? strings.uploadingBtn : strings.publishBtn}
+              {hasUploadingMedia
+                ? strings.uploadingBtn
+                : publishing
+                  ? strings.publishingBtn
+                  : strings.publishBtn}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1103,15 +1170,19 @@ export default function CreatePostScreen({
 
               <TouchableOpacity
                 activeOpacity={0.85}
-                disabled={hasUploadingMedia}
+                disabled={publishDisabled}
                 onPress={handlePublish}
                 style={[
                   styles.primaryActionBtn,
-                  { backgroundColor: T.accent, opacity: hasUploadingMedia ? 0.55 : 1 },
+                  { backgroundColor: T.accent, opacity: publishDisabled ? 0.55 : 1 },
                 ]}
               >
                 <Text style={[styles.publishBtnTxt, { fontSize: fs(12) }]}>
-                  {hasUploadingMedia ? strings.uploadingBtn : strings.confirmPublish}
+                  {hasUploadingMedia
+                    ? strings.uploadingBtn
+                    : publishing
+                      ? strings.publishingBtn
+                      : strings.confirmPublish}
                 </Text>
               </TouchableOpacity>
             </View>
