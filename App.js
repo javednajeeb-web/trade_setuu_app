@@ -18,6 +18,7 @@ import {
   useColorScheme,
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { supabase } from './src/lib/supabase';
 import * as ThemeModule from './src/src/theme/tradeSetuuTheme';
 import TradeSetuuHeader from './src/src/components/TradeSetuuHeader';
 import TradeBottomNav from './src/src/components/TradeBottomNav';
@@ -763,6 +764,41 @@ const INITIAL_FEED = [
   },
 ];
 
+function mapDbPostToFeedItem(row) {
+  if (!row || typeof row !== 'object') return null;
+  const media =
+    row.media_url
+      ? {
+          id: `media-${row.id}`,
+          type: row.media_type || 'image',
+          url: row.media_url,
+          uri: row.media_url,
+        }
+      : null;
+
+  return {
+    id: row.id,
+    user_id: row.user_id || null,
+    post_type: row.post_type || 'Sell Offer',
+    initials: 'TS',
+    trader_name: 'Trade SETUU Member',
+    trader_role: 'Verified Trade Post',
+    title: row.title || 'Trade Update',
+    desc: row.description || '',
+    qty: row.qty || 'Bulk / Lot',
+    port: row.port || 'EXIM / Domestic',
+    price: row.price || 'Best Quote',
+    stamp: row.stamp || '',
+    stampKey: row.stamp_key || '',
+    media,
+    source_lang: row.source_lang || 'auto',
+    translated_to: row.translated_to || null,
+    created_at: row.created_at,
+    phone: '+919826100000',
+    comments: [],
+  };
+}
+
 const MEMORY_FILE_URI =
   FileSystemModule?.documentDirectory
     ? `${FileSystemModule.documentDirectory}tradesetuu_ai_memory_v1.json`
@@ -937,6 +973,35 @@ function TradeSetuuMainApp() {
       mounted = false;
     };
   }, [applySettingsValues]);
+
+  useEffect(() => {
+    if (!supabase?.from) return;
+    let mounted = true;
+    supabase
+      .from('posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(30)
+      .then(({ data, error }) => {
+        if (!mounted) return;
+        if (error) {
+          logDiagnostic('warn', 'PostsSync', 'Failed loading public.posts', error);
+          return;
+        }
+        if (Array.isArray(data) && data.length > 0) {
+          const mapped = data.map(mapDbPostToFeedItem).filter(Boolean);
+          setPosts((prev) => {
+            const seen = new Set(mapped.map((m) => String(m.id)));
+            const extras = prev.filter((p) => !seen.has(String(p.id)));
+            return [...mapped, ...extras];
+          });
+        }
+      })
+      .catch((err) => logDiagnostic('warn', 'PostsSync', 'Posts fetch exception', err));
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const fontScale = useMemo(() => resolveFontScale(fontPref), [fontPref]);
   const fs = useCallback((baseSize) => Math.round(baseSize * fontScale), [fontScale]);
@@ -1425,28 +1490,28 @@ function TradeSetuuMainApp() {
         entityKey: 'module:rewards_earn',
         screenName: 'RewardsHome',
         title: 'Rewards & Partner Benefits',
-        summary: `Gold Coins balance, membership card & partner offers`,
+        summary: 'Gold Coins balance, membership card & partner offers',
       };
     } else if (showSubscriptionsScreen) {
       baseCtx = {
         entityKey: 'module:subscription_plans',
         screenName: 'SubscriptionPlans',
         title: 'Subscription & Plans',
-        summary: `Master v2.0 plans, country billing lock & beta checkout lock`,
+        summary: 'Master v2.0 plans, country billing lock & beta checkout lock',
       };
     } else if (showEscrowScreen) {
       baseCtx = {
         entityKey: 'module:escrow_settlements',
         screenName: 'EscrowSettlements',
         title: 'Escrow & Settlements',
-        summary: `Buyer/Seller payment workflow, milestones, disputes & beta lock`,
+        summary: 'Buyer/Seller payment workflow, milestones, disputes & beta lock',
       };
     } else if (showWalletScreen) {
       baseCtx = {
         entityKey: 'module:wallet',
         screenName: 'Wallet',
         title: 'Wallet & Platform Credits',
-        summary: `Promotional credits, rewards, logistics/ads ledger & beta payment lock`,
+        summary: 'Promotional credits, rewards, logistics/ads ledger & beta payment lock',
       };
     } else if (showAdsCampaignManagerScreen) {
       baseCtx = {
@@ -1460,7 +1525,7 @@ function TradeSetuuMainApp() {
         entityKey: 'module:world_clock',
         screenName: 'WorldClock',
         title: 'World Clock',
-        summary: `Trade hub clocks, time converter & working hours overlap`,
+        summary: 'Trade hub clocks, time converter & working hours overlap',
       };
     } else if (showQuickToolsScreen) {
       baseCtx = {
@@ -2091,24 +2156,26 @@ function TradeSetuuMainApp() {
             fontScale={fontScale}
             onClose={() => setShowCreatePostScreen(false)}
             onPublishPost={(newPost) => {
+              const feedItem = {
+                ...newPost,
+                id: newPost?.id ?? `local-${Date.now()}`,
+                initials: (userName || 'TS')
+                  .split(' ')
+                  .map((w) => w[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase(),
+                trader_name: userName,
+                trader_role: `${userCompany} • Just now`,
+                qty: newPost.qty || 'Bulk / Lot',
+                port: newPost.port || 'EXIM / Domestic',
+                price: newPost.price || 'Best Quote',
+                phone: '+919826100000',
+                comments: [],
+              };
               setPosts((prev) => [
-                {
-                  ...newPost,
-                  initials: (userName || 'TS')
-                    .split(' ')
-                    .map((w) => w[0])
-                    .join('')
-                    .slice(0, 2)
-                    .toUpperCase(),
-                  trader_name: userName,
-                  trader_role: `${userCompany} • Just now`,
-                  qty: newPost.qty || 'Bulk / Lot',
-                  port: newPost.port || 'EXIM / Domestic',
-                  price: newPost.price || 'Best Quote',
-                  phone: '+919826100000',
-                  comments: [],
-                },
-                ...prev,
+                feedItem,
+                ...prev.filter((p) => String(p.id) !== String(feedItem.id)),
               ]);
               setShowCreatePostScreen(false);
               setActiveTab('feed');
@@ -2211,7 +2278,6 @@ function TradeSetuuMainApp() {
         </>
       )}
 
-      {/* Suggest a Feature Modal (SideDrawer -> MORE) */}
       {typeof SuggestFeatureModal === 'function' ? (
         <ModuleErrorBoundary
           label="Suggest a Feature"
@@ -2229,7 +2295,6 @@ function TradeSetuuMainApp() {
         </ModuleErrorBoundary>
       ) : null}
 
-      {/* Rewards & Partner Benefits Screen (v3.0) */}
       <Modal
         visible={showRewardsScreen}
         animationType="slide"
@@ -2267,7 +2332,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Subscription & Plans Screen (Master v2.0) */}
       <Modal
         visible={showSubscriptionsScreen}
         animationType="slide"
@@ -2309,7 +2373,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Escrow & Settlements Screen (Account & Benefits) */}
       <Modal
         visible={showEscrowScreen}
         animationType="slide"
@@ -2353,7 +2416,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Wallet Screen (Account & Benefits) */}
       <Modal
         visible={showWalletScreen}
         animationType="slide"
@@ -2396,7 +2458,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Screen 03: Trade Radar Screen */}
       <Modal
         visible={showTradeRadarScreen}
         animationType="slide"
@@ -2434,7 +2495,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Screen 05: Trade Calendar Screen */}
       <Modal
         visible={showTradeCalendarScreen}
         animationType="slide"
@@ -2466,7 +2526,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Screen 06: Quick Tools Screen */}
       <Modal
         visible={showQuickToolsScreen}
         animationType="slide"
@@ -2496,7 +2555,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* World Clock Screen (Smart Utilities) */}
       <Modal
         visible={showWorldClockScreen}
         animationType="slide"
@@ -2527,7 +2585,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Ads & Campaign Manager Screen (My Business) */}
       <Modal
         visible={showAdsCampaignManagerScreen}
         animationType="slide"
@@ -2568,7 +2625,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Business Dashboard Screen */}
       <Modal
         visible={showBusinessDashboard}
         animationType="slide"
@@ -2602,7 +2658,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* DocForge Screen */}
       {typeof DocForgeMakerScreen === 'function' ? (
         <Modal
           visible={showDocForgeScreen}
@@ -2628,7 +2683,6 @@ function TradeSetuuMainApp() {
         </Modal>
       ) : null}
 
-      {/* Notifications Screen — Unified Brand Header + Notifications */}
       <Modal
         visible={showNotificationsScreen}
         animationType="slide"
@@ -2703,7 +2757,6 @@ function TradeSetuuMainApp() {
         </View>
       </Modal>
 
-      {/* Profile & Business Screen — Unified Brand Header + ProfileViewScreen */}
       <Modal
         visible={profileScreenOpen}
         animationType="slide"
