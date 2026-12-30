@@ -18,10 +18,10 @@ import {
   STATUS_META,
 } from './settingsSchema';
 
-const DEFAULT_AMBER_DARK = '#F59E0B';
-const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.15)';
-const DEFAULT_AMBER_LIGHT = '#D97706';
-const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(217, 119, 6, 0.14)';
+const DEFAULT_AMBER_DARK = '#E6B65C';
+const DEFAULT_AMBER_DARK_SOFT = 'rgba(230, 182, 92, 0.16)';
+const DEFAULT_AMBER_LIGHT = '#C98A1A';
+const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(201, 138, 26, 0.14)';
 
 function resolveAmberPalette(themeColors, isDark) {
   const amber =
@@ -63,15 +63,18 @@ export function ControlSectionHeader({
   );
 }
 
-export function StatusBadge({ status }) {
+export function StatusBadge({ status, themeColors, isDark = true }) {
   const meta = STATUS_META[status] || STATUS_META[SETTING_STATUS.UI_ONLY];
+  const badgeBg =
+    themeColors?.pillBg ||
+    (isDark ? 'rgba(25, 40, 62, 0.65)' : 'rgba(239, 234, 224, 0.9)');
   return (
     <View
       style={[
         styles.statusBadge,
         {
           borderColor: meta.badgeColor,
-          backgroundColor: 'rgba(15, 23, 42, 0.35)',
+          backgroundColor: badgeBg,
         },
       ]}
     >
@@ -85,6 +88,8 @@ export function StatusBadge({ status }) {
 export function ControlSettingRow({
   item,
   value,
+  isSaving = false,
+  AnimatedToggleComponent = null,
   themeColors,
   isDark = true,
   isLast = false,
@@ -94,7 +99,8 @@ export function ControlSettingRow({
   onTriggerAction,
 }) {
   const { amber, amberSoft } = resolveAmberPalette(themeColors, isDark);
-  const thumbTint = isDark ? '#E7EDF2' : '#F2F4F7';
+  const thumbTint = isDark ? '#F1F5F9' : '#FFFFFF';
+  const trackOff = themeColors?.border || (isDark ? '#263852' : '#DDD4C2');
   const isSwitch = item.type === SETTING_CONTROL_TYPE.SWITCH;
   const isOptions = item.type === SETTING_CONTROL_TYPE.OPTIONS;
   const isAction = item.type === SETTING_CONTROL_TYPE.ACTION;
@@ -135,7 +141,11 @@ export function ControlSettingRow({
           >
             {item.title}
           </Text>
-          <StatusBadge status={item.status} />
+          <StatusBadge
+            status={item.status}
+            themeColors={themeColors}
+            isDark={isDark}
+          />
         </View>
 
         {item.subtitle ? (
@@ -147,12 +157,25 @@ export function ControlSettingRow({
 
       <View style={styles.rowRightCol}>
         {isSwitch ? (
-          <Switch
-            value={Boolean(displayValue)}
-            onValueChange={(nextVal) => onToggleSwitch?.(item.id, nextVal)}
-            trackColor={{ false: themeColors.border, true: themeColors.accent }}
-            thumbColor={thumbTint}
-          />
+          AnimatedToggleComponent ? (
+            <AnimatedToggleComponent
+              value={Boolean(displayValue)}
+              disabled={isSaving}
+              isDark={isDark}
+              accentColor={themeColors.accent}
+              trackOffColor={trackOff}
+              thumbColor={thumbTint}
+              onValueChange={(nextVal) => onToggleSwitch?.(item.id, nextVal)}
+            />
+          ) : (
+            <Switch
+              value={Boolean(displayValue)}
+              disabled={isSaving}
+              onValueChange={(nextVal) => onToggleSwitch?.(item.id, nextVal)}
+              trackColor={{ false: trackOff, true: themeColors.accent }}
+              thumbColor={thumbTint}
+            />
+          )
         ) : (
           <>
             {displayValue ? (
@@ -418,7 +441,7 @@ const styles = StyleSheet.create({
 
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(3, 8, 14, 0.72)',
+    backgroundColor: 'rgba(6, 11, 20, 0.72)',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
