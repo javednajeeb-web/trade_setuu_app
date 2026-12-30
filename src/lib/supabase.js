@@ -1,5 +1,6 @@
 // src/lib/supabase.js
 import Constants from 'expo-constants';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 let supabase = null;
 
@@ -24,6 +25,7 @@ try {
   if (supabaseUrl && supabaseAnonKey && typeof createClient === 'function') {
     supabase = createClient(supabaseUrl, supabaseAnonKey, {
       auth: {
+        storage: AsyncStorage,
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
