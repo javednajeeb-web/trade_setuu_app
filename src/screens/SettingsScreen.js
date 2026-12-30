@@ -101,32 +101,36 @@ const resetSettingsSafe =
     ? StorageMod.resetSettingsSafe
     : async () => ({ values: buildDefaultSettingsMap() });
 
-// Minimal emergency fallbacks only; primary palette comes from tradeSetuuTheme
+// Minimal emergency fallbacks aligned with Midnight Navy & Warm Ivory/Beige
 const FALLBACK_DARK = {
-  bg: '#0C141D',
-  surface: '#101923',
-  card: '#151F29',
-  pillBg: '#1C2936',
-  border: '#243444',
-  divider: '#1F2D3B',
-  text: '#E7EDF2',
-  subtext: '#93A3B3',
-  accent: '#20BFAE',
-  accentSoft: 'rgba(32, 191, 174, 0.16)',
+  bg: '#09111E',
+  surface: '#111C2D',
+  card: '#111C2D',
+  pillBg: '#19283E',
+  border: '#263852',
+  divider: '#1B2A40',
+  text: '#F1F5F9',
+  subtext: '#A3B3C6',
+  accent: '#17A99B',
+  accentSoft: 'rgba(23, 169, 155, 0.16)',
+  amber: '#E6B65C',
+  amberSoft: 'rgba(230, 182, 92, 0.16)',
   danger: '#F87171',
 };
 
 const FALLBACK_LIGHT = {
-  bg: '#F4F6F8',
-  surface: '#FFFFFF',
-  card: '#FFFFFF',
-  pillBg: '#E6ECEF',
-  border: '#D5DEE4',
-  divider: '#E2E8EE',
-  text: '#111827',
-  subtext: '#4B5563',
+  bg: '#F6F3EB',
+  surface: '#EFEAE0',
+  card: '#FFFDF8',
+  pillBg: '#EFEAE0',
+  border: '#DDD4C2',
+  divider: '#E5DEC9',
+  text: '#122628',
+  subtext: '#566A6C',
   accent: '#0F766E',
   accentSoft: 'rgba(15, 118, 110, 0.12)',
+  amber: '#C98A1A',
+  amberSoft: 'rgba(201, 138, 26, 0.14)',
   danger: '#DC2626',
 };
 
@@ -239,10 +243,13 @@ function getUiStrings(appLanguage) {
   return override ? { ...BASE_UI_STRINGS, ...override } : BASE_UI_STRINGS;
 }
 
-function resolveColors(effectiveIsDark) {
+function resolveColors(effectiveIsDark, activeMode = 'System') {
   const base = effectiveIsDark ? FALLBACK_DARK : FALLBACK_LIGHT;
+  const scheme = effectiveIsDark ? 'dark' : 'light';
   const raw =
-    typeof ThemeMod?.getThemeColors === 'function'
+    typeof ThemeMod?.getTradeSetuuTheme === 'function'
+      ? ThemeMod.getTradeSetuuTheme(activeMode, scheme)
+      : typeof ThemeMod?.getThemeColors === 'function'
       ? ThemeMod.getThemeColors(effectiveIsDark)
       : effectiveIsDark
       ? ThemeMod?.DARK_THEME || ThemeMod?.darkTheme
@@ -261,6 +268,8 @@ function resolveColors(effectiveIsDark) {
     subtext: raw.subtext || raw.sub || base.subtext,
     accent: raw.accent || base.accent,
     accentSoft: raw.accentSoft || base.accentSoft,
+    amber: raw.amber || base.amber,
+    amberSoft: raw.amberSoft || base.amberSoft,
     danger: raw.danger || base.danger,
   };
 }
@@ -445,7 +454,7 @@ export default function SettingsScreen({
   const activeMode = values.themeMode || themeMode || 'System';
   const effectiveIsDark =
     activeMode === 'Dark' ? true : activeMode === 'Light' ? false : isDark;
-  const C = resolveColors(effectiveIsDark);
+  const C = resolveColors(effectiveIsDark, activeMode);
   const currentLang = values.appLanguage || 'English';
   const strings = useMemo(() => getUiStrings(currentLang), [currentLang]);
 
@@ -517,7 +526,7 @@ export default function SettingsScreen({
       <View
         style={[
           styles.header,
-          { backgroundColor: C.bg, borderBottomColor: C.divider },
+          { backgroundColor: C.bg, borderBottomColor: C.header?.border || C.divider },
         ]}
       >
         <TouchableOpacity
