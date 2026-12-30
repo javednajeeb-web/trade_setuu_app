@@ -24,10 +24,10 @@ try {
   AnimatedToggle = null;
 }
 
-const DEFAULT_AMBER_DARK = '#F59E0B';
-const DEFAULT_AMBER_DARK_SOFT = 'rgba(245, 158, 11, 0.14)';
-const DEFAULT_AMBER_LIGHT = '#D97706';
-const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(217, 119, 6, 0.12)';
+const DEFAULT_AMBER_DARK = '#E6B65C';
+const DEFAULT_AMBER_DARK_SOFT = 'rgba(230, 182, 92, 0.16)';
+const DEFAULT_AMBER_LIGHT = '#C98A1A';
+const DEFAULT_AMBER_LIGHT_SOFT = 'rgba(201, 138, 26, 0.14)';
 
 const CATEGORY_UI_STRINGS = {
   English: {
@@ -128,6 +128,8 @@ export default function SettingsCategoryView({
   const amberSoft =
     themeColors?.amberSoft ||
     (isDark ? DEFAULT_AMBER_DARK_SOFT : DEFAULT_AMBER_LIGHT_SOFT);
+  const textOnAccent =
+    themeColors?.textOnAccent || (isDark ? '#071716' : '#FFFFFF');
 
   const openOptionsForSetting = (item, currentVal) => {
     setPickerState({
@@ -351,7 +353,11 @@ export default function SettingsCategoryView({
           <Text
             style={[
               styles.bannerText,
-              { color: themeColors.text, fontSize: fs(12), lineHeight: Math.round(fs(12) * 1.42) },
+              {
+                color: themeColors.text,
+                fontSize: fs(12),
+                lineHeight: Math.round(fs(12) * 1.42),
+              },
             ]}
           >
             {category.subtitle}
@@ -411,7 +417,12 @@ export default function SettingsCategoryView({
             },
           ]}
         >
-          <Text style={[styles.saveSectionBtnTxt, { fontSize: fs(14) }]}>
+          <Text
+            style={[
+              styles.saveSectionBtnTxt,
+              { color: textOnAccent, fontSize: fs(14) },
+            ]}
+          >
             {savingSection ? strings.savingBtn : strings.saveBtn(category.title)}
           </Text>
         </TouchableOpacity>
@@ -474,7 +485,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveSectionBtnTxt: {
-    color: '#061318',
     fontSize: 14,
     fontWeight: '900',
   },
