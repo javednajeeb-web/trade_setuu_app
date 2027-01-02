@@ -101,7 +101,6 @@ const resetSettingsSafe =
     ? StorageMod.resetSettingsSafe
     : async () => ({ values: buildDefaultSettingsMap() });
 
-// Minimal emergency fallbacks aligned with Midnight Navy & Warm Ivory/Beige
 const FALLBACK_DARK = {
   bg: '#09111E',
   surface: '#111C2D',
@@ -142,7 +141,7 @@ const BASE_UI_STRINGS = {
   resetTitle: 'Preferences Reset',
   resetMsg: 'All preferences have been restored to defaults.',
   saveErrorTitle: 'Save Failed',
-  saveErrorMsg: 'Could not persist setting. Reverted to previous value.',
+  saveErrorMsg: 'Could not persist setting. Applied in current session.',
   searchPlaceholder: 'Search settings (e.g. Escrow, HSN, Document, 2FA, AI, Theme)...',
   clear: 'Clear',
   searchMatchesPrefix: 'SEARCH MATCHES',
@@ -164,7 +163,7 @@ const LOCALIZED_UI_OVERRIDES = {
     resetTitle: 'रीसेट पूरा हुआ',
     resetMsg: 'सभी प्राथमिकताएँ डिफ़ॉल्ट पर रीसेट कर दी गई हैं।',
     saveErrorTitle: 'सेव नहीं हो सका',
-    saveErrorMsg: 'सेटिंग सेव नहीं हो पाई, पुरानी वैल्यू वापस कर दी गई है।',
+    saveErrorMsg: 'स्टोरेज में सेव नहीं हो पाया, मौजूदा सेशन में लागू कर दिया है।',
     searchPlaceholder: 'सेटिंग्स खोजें (जैसे Escrow, HSN, Document, 2FA, AI, Theme)...',
     clear: 'साफ़ करें',
     searchMatchesPrefix: 'खोज परिणाम',
@@ -175,66 +174,6 @@ const LOCALIZED_UI_OVERRIDES = {
     cancel: 'रद्द करें',
     metaLine: ({ theme, lang, currency }) =>
       `थीम: ${theme} · भाषा: ${lang} · मुद्रा: ${currency}`,
-  },
-  'বাংলা (Bengali - West Bengal / Tripura)': {
-    settingsTitle: 'সেটিংস',
-    settingsSub: 'Trade SETUU · অ্যাকাউন্ট কন্ট্রোল সেন্টার',
-    centerTag: 'ট্রেড কন্ট্রোল সেন্টার · বিটা',
-    overviewTitle: 'পরিচয়, ট্রেড, ডকুমেন্ট ও ফাইন্যান্সিয়াল কন্ট্রোল',
-    resetTitle: 'রিসেট সম্পন্ন',
-    resetMsg: 'সমস্ত পছন্দ ডিফল্টে ফিরিয়ে আনা হয়েছে।',
-    saveErrorTitle: 'সেভ ব্যর্থ',
-    saveErrorMsg: 'সেটিং সেভ করা যায়নি। আগের মান ফিরিয়ে আনা হয়েছে।',
-    searchPlaceholder: 'সেটিংস খুঁজুন (Escrow, HSN, Document, 2FA, AI, Theme)...',
-    clear: 'মুছুন',
-    searchMatchesPrefix: 'অনুসন্ধানের ফলাফল',
-    noMatchPrefix: 'এর জন্য কোনো সেটিং পাওয়া যায়নি:',
-    sectionsHeading: 'কন্ট্রোল সেন্টার সেকশন (01 – 09)',
-    signOut: 'সাইন আউট',
-    signOutConfirm: 'আপনি কি Trade SETUU থেকে সাইন আউট করতে চান?',
-    cancel: 'বাতিল',
-    metaLine: ({ theme, lang, currency }) =>
-      `থিম: ${theme} · ভাষা: ${lang} · মুদ্রা: ${currency}`,
-  },
-  'Français (French)': {
-    settingsTitle: 'Paramètres',
-    settingsSub: 'Trade SETUU · Centre de contrôle du compte',
-    centerTag: 'CENTRE DE CONTRÔLE TRADE · BÊTA',
-    overviewTitle: 'Identité, commerce, documents et contrôles financiers',
-    resetTitle: 'Préférences réinitialisées',
-    resetMsg: 'Toutes les préférences ont été rétablies par défaut.',
-    saveErrorTitle: 'Échec de l’enregistrement',
-    saveErrorMsg: 'Impossible d’enregistrer le paramètre.',
-    searchPlaceholder: 'Rechercher (Escrow, HSN, Document, 2FA, AI, Theme)...',
-    clear: 'Effacer',
-    searchMatchesPrefix: 'RÉSULTATS',
-    noMatchPrefix: 'Aucun paramètre trouvé pour',
-    sectionsHeading: 'SECTIONS DU CENTRE DE CONTRÔLE (01 – 09)',
-    signOut: 'Déconnexion',
-    signOutConfirm: 'Voulez-vous vous déconnecter de Trade SETUU ?',
-    cancel: 'Annuler',
-    metaLine: ({ theme, lang, currency }) =>
-      `Thème : ${theme} · Langue : ${lang} · Devise : ${currency}`,
-  },
-  'العربية (Arabic)': {
-    settingsTitle: 'الإعدادات',
-    settingsSub: 'Trade SETUU · مركز التحكم بالحساب',
-    centerTag: 'مركز التحكم التجاري · تجريبي',
-    overviewTitle: 'الهوية والتجارة والمستندات والضوابط المالية',
-    resetTitle: 'تمت إعادة الضبط',
-    resetMsg: 'تمت استعادة جميع التفضيلات إلى الوضع الافتراضي.',
-    saveErrorTitle: 'فشل الحفظ',
-    saveErrorMsg: 'تعذر حفظ الإعداد.',
-    searchPlaceholder: 'ابحث في الإعدادات (Escrow, HSN, Document, 2FA, AI)...',
-    clear: 'مسح',
-    searchMatchesPrefix: 'نتائج البحث',
-    noMatchPrefix: 'لا توجد إعدادات مطابقة لـ',
-    sectionsHeading: 'أقسام مركز التحكم (01 – 09)',
-    signOut: 'تسجيل الخروج',
-    signOutConfirm: 'هل تريد تسجيل الخروج من Trade SETUU؟',
-    cancel: 'إلغاء',
-    metaLine: ({ theme, lang, currency }) =>
-      `السمة: ${theme} · اللغة: ${lang} · العملة: ${currency}`,
   },
 };
 
@@ -325,14 +264,15 @@ export default function SettingsScreen({
   const fs = useCallback((sz) => Math.round(sz * scale), [scale]);
 
   useEffect(() => {
+    let active = true;
     Promise.resolve(loadSettingsSafe())
       .then((res) => {
-        if (!mountedRef.current || !res?.values) return;
+        if (!active || !mountedRef.current || !res?.values) return;
         const defaults = buildDefaultSettingsMap();
         const merged = {
           ...defaults,
           ...res.values,
-          themeMode: res.values.themeMode || themeMode || 'System',
+          themeMode: res.values.themeMode || valuesRef.current.themeMode || 'System',
         };
         valuesRef.current = merged;
         setValues(merged);
@@ -342,7 +282,10 @@ export default function SettingsScreen({
         }
       })
       .catch(() => {});
-  }, [themeMode]);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onBackPress = () => {
@@ -387,14 +330,7 @@ export default function SettingsScreen({
       }
     } catch (_err) {
       if (!mountedRef.current) return;
-      valuesRef.current = prev;
-      setValues(prev);
-      onSettingsUpdatedRef.current?.(prev);
-      if (settingId === 'themeMode' && typeof onChangeThemeModeRef.current === 'function') {
-        onChangeThemeModeRef.current(prev.themeMode || 'System');
-      }
-      const strings = getUiStrings(prev.appLanguage);
-      Alert.alert(strings.saveErrorTitle, strings.saveErrorMsg);
+      console.warn('[SettingsScreen] Storage write failed, keeping session state:', _err);
     }
   }, []);
 
@@ -426,8 +362,7 @@ export default function SettingsScreen({
       }
     } catch (_err) {
       if (!mountedRef.current) return;
-      const strings = getUiStrings(prev.appLanguage);
-      Alert.alert(strings.saveErrorTitle, strings.saveErrorMsg);
+      console.warn('[SettingsScreen] Category storage write failed:', _err);
     }
   }, []);
 
