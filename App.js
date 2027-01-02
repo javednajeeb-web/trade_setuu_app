@@ -313,56 +313,62 @@ function getPreferredTranslateCode(contentLanguage, appLanguage) {
 }
 
 const FALLBACK_DARK = ThemeModule?.DARK_THEME || {
-  bg: '#181C20',
-  surface: '#20262C',
-  card: '#20262C',
-  pill: '#283038',
-  border: '#35404A',
-  text: '#F1F4F7',
-  sub: '#A6B2BE',
-  subtext: '#A6B2BE',
+  bg: '#09111E',
+  innerScreenBg: '#060B14',
+  surface: '#111C2D',
+  card: '#111C2D',
+  pill: '#19283E',
+  pillBg: '#19283E',
+  border: '#263852',
+  divider: '#1B2A40',
+  text: '#F1F5F9',
+  sub: '#A3B3C6',
+  subtext: '#A3B3C6',
   accent: '#17A99B',
   accentSoft: 'rgba(23, 169, 155, 0.16)',
   amber: '#E6B65C',
   amberSoft: 'rgba(230, 182, 92, 0.16)',
   gold: '#E6B65C',
-  dockBg: '#14181C',
+  dockBg: '#060B14',
   button: {
     primaryBg: '#17A99B',
     primaryText: '#071716',
-    secondaryBg: '#283038',
-    secondaryText: '#F1F4F7',
+    secondaryBg: '#19283E',
+    secondaryText: '#F1F5F9',
   },
   cards: {
-    default: { bg: '#20262C', border: '#35404A' },
-    inner: { bg: '#20262C', border: 'rgba(230, 182, 92, 0.34)' },
+    default: { bg: '#111C2D', border: '#263852' },
+    inner: { bg: '#111C2D', border: 'rgba(230, 182, 92, 0.34)' },
   },
 };
 
 const FALLBACK_LIGHT = ThemeModule?.LIGHT_THEME || {
-  bg: '#E5E8EC',
-  surface: '#EEF1F4',
-  card: '#F7F9FA',
-  pill: '#EEF1F4',
-  border: '#CFD6DE',
-  text: '#1B2229',
-  sub: '#52606E',
-  subtext: '#52606E',
-  accent: '#0E8A7E',
-  accentSoft: 'rgba(14, 138, 126, 0.12)',
-  amber: '#C48B24',
-  amberSoft: 'rgba(196, 139, 36, 0.13)',
-  gold: '#C48B24',
-  dockBg: '#EEF1F4',
+  bg: '#F6F3EB',
+  innerScreenBg: '#EFEAE0',
+  surface: '#EFEAE0',
+  card: '#FFFDF8',
+  pill: '#EFEAE0',
+  pillBg: '#EFEAE0',
+  border: '#DDD4C2',
+  divider: '#E5DEC9',
+  text: '#122628',
+  sub: '#566A6C',
+  subtext: '#566A6C',
+  accent: '#0F766E',
+  accentSoft: 'rgba(15, 118, 110, 0.12)',
+  amber: '#C98A1A',
+  amberSoft: 'rgba(201, 138, 26, 0.14)',
+  gold: '#C98A1A',
+  dockBg: '#EFEAE0',
   button: {
-    primaryBg: '#0E8A7E',
+    primaryBg: '#0F766E',
     primaryText: '#FFFFFF',
-    secondaryBg: '#EEF1F4',
-    secondaryText: '#1B2229',
+    secondaryBg: '#EFEAE0',
+    secondaryText: '#122628',
   },
   cards: {
-    default: { bg: '#F7F9FA', border: '#CFD6DE' },
-    inner: { bg: '#F7F9FA', border: 'rgba(196, 139, 36, 0.36)' },
+    default: { bg: '#FFFDF8', border: '#DDD4C2' },
+    inner: { bg: '#FFFDF8', border: 'rgba(201, 138, 26, 0.38)' },
   },
 };
 
@@ -470,11 +476,14 @@ function resolveThemeTokens(themeMode, systemScheme) {
 
     if (palette && typeof palette === 'object') {
       const isDark = Boolean(palette.isDark);
+      const base = isDark ? FALLBACK_DARK : FALLBACK_LIGHT;
       return {
+        ...base,
         ...palette,
         isDark,
         themeString: isDark ? 'dark' : 'light',
-        sub: palette.sub || palette.subtext,
+        sub: palette.sub || palette.subtext || base.sub,
+        pillBg: palette.pillBg || palette.pill || base.pillBg,
       };
     }
 
@@ -686,84 +695,6 @@ function isRelevantEximArticle(item) {
   );
 }
 
-const FALLBACK_NEWS = [
-  {
-    id: 'n1',
-    title: 'DGFT Streamlines Non-Basmati Parboiled Rice Export Clearance at JNPT & Vizag',
-    source: 'Exim Trade Desk',
-    date: '2026',
-    summary:
-      'Exporters shipping parboiled rice via JNPT, Vizag, and Kakinada ports can now complete customs EDI verification faster with digital LUT and APEDA sync. Port turnaround and container slot availability remain key focus areas for exporters.',
-    url: '',
-  },
-  {
-    id: 'n2',
-    title: 'India & Gulf Trade Corridors: Customs Duty & Port Logistics Updates',
-    source: 'Global Trade Desk',
-    date: '2026',
-    summary:
-      'Bilateral trade negotiations, tariff adjustments, and shipping lane updates are shaping agricultural, food processing, and industrial export competitiveness.',
-    url: '',
-  },
-  {
-    id: 'n3',
-    title: 'Global Container Freight, Port Congestion & Commodity Export Demand',
-    source: 'Maritime & EXIM Desk',
-    date: '2026',
-    summary:
-      'Shippers tracking FOB/CIF pricing, phytosanitary and quality inspection norms, and vessel schedules across Asian and Middle Eastern ports.',
-    url: '',
-  },
-];
-
-const INITIAL_FEED = [
-  {
-    id: 'p1',
-    post_type: 'Sell Offer',
-    initials: 'UE',
-    trader_name: 'UA EXIM Overseas',
-    trader_role: 'Verified Exporter • Raipur, CG • 2h',
-    title: 'Indian Non-Basmati Parboiled Rice (5% Broken, Sortex Clean)',
-    desc:
-      'Ready mill stock packed in 50 Kg PP bags. SGS / APEDA inspection ready for immediate container stuffing. Full phytosanitary and origin documentation available for prompt dispatch.\n\n#RiceExport #ParboiledRice #FOBIndia #JNPT',
-    qty: '2,500 MT',
-    port: 'FOB JNPT / Vizag',
-    price: 'USD 465 / MT',
-    phone: '+919826100101',
-    comments: ['Gulf Foodstuff: Please share latest lab report on WhatsApp.'],
-  },
-  {
-    id: 'p2',
-    post_type: 'Buy Requirement',
-    initials: 'AG',
-    trader_name: 'Apex Global Commodities',
-    trader_role: 'Commodity Broker • Dubai / Singapore • 4h',
-    title: 'Urgent Buyer Requirement: Yellow Maize (Moisture <14%, Aflatoxin <20ppb)',
-    desc:
-      'Looking for direct millers or FOB exporters for regular monthly shipments to Port Klang & Vietnam. LC or confirmed advance terms based on inspection.\n\n#YellowMaize #GrainImport #CIFPortKlang',
-    qty: '1,000 MT',
-    port: 'CIF Port Klang',
-    price: 'USD 272 / MT',
-    phone: '+919826100202',
-    comments: [],
-  },
-  {
-    id: 'p3',
-    post_type: 'Logistics',
-    initials: 'MB',
-    trader_name: 'Mahamaya Bulk Logistics & Trade',
-    trader_role: 'Logistics Partner • Raipur -> Vizag • 6h',
-    title: 'Direct Mill-to-Port Rake & 22-Wheeler Fleet Available for Rice & Maize',
-    desc:
-      'GPS-enabled tarpaulin covered trucks with transit insurance and instant E-Way bill support for bulk agricultural and industrial cargo movement.\n\n#Freight #Logistics #VizagPort #BulkCargo',
-    qty: '35–42 MT / Truck',
-    port: 'Raipur -> Vizag',
-    price: '₹2,150 / MT',
-    phone: '+919826100303',
-    comments: [],
-  },
-];
-
 function mapDbPostToFeedItem(row) {
   if (!row || typeof row !== 'object') return null;
   const media =
@@ -930,10 +861,10 @@ function TradeSetuuMainApp() {
   const [planLabel, setPlanLabel] = useState('Free Member');
 
   const [, setUsdInr] = useState(92.65);
-  const [newsList, setNewsList] = useState(FALLBACK_NEWS);
+  const [newsList, setNewsList] = useState([]);
   const [selectedNews, setSelectedNews] = useState(null);
 
-  const [posts, setPosts] = useState(INITIAL_FEED);
+  const [posts, setPosts] = useState([]);
   const [likedIds, setLikedIds] = useState([]);
   const [savedIds, setSavedIds] = useState([]);
   const [commentPost, setCommentPost] = useState(null);
@@ -1995,11 +1926,11 @@ function TradeSetuuMainApp() {
 
     if (media.type === 'video') {
       return (
-        <View style={styles.videoBox}>
+        <View style={[styles.videoBox, { backgroundColor: T.dockBg || T.innerScreenBg }]}>
           {media.thumbnail ? (
             <Image source={{ uri: media.thumbnail }} style={styles.videoThumb} resizeMode="cover" />
           ) : null}
-          <Text style={[styles.videoBadge, { fontSize: fs(12.5) }]}>
+          <Text style={[styles.videoBadge, { color: T.text, fontSize: fs(12.5) }]}>
             ▶ Video · {media.duration || 'Clip'}
           </Text>
         </View>
@@ -2048,6 +1979,7 @@ function TradeSetuuMainApp() {
         isDark={isDark}
         theme={themeString}
         palette={T}
+        themeColors={T}
         fontScale={fontScale}
       />
     );
@@ -2135,6 +2067,7 @@ function TradeSetuuMainApp() {
             isDark={isDark}
             themeMode={themeMode}
             palette={T}
+            themeColors={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             onChangeThemeMode={(nextMode) => setThemeMode(nextMode)}
@@ -2152,6 +2085,7 @@ function TradeSetuuMainApp() {
             theme={themeString}
             isDark={isDark}
             palette={T}
+            themeColors={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             onClose={() => setShowCreatePostScreen(false)}
@@ -2189,6 +2123,7 @@ function TradeSetuuMainApp() {
               theme={themeString}
               isDark={isDark}
               palette={T}
+              themeColors={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
               posts={posts}
@@ -2228,6 +2163,7 @@ function TradeSetuuMainApp() {
                 theme={themeString}
                 isDark={isDark}
                 palette={T}
+                themeColors={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onBackToApp={() => switchTab('feed')}
@@ -2241,6 +2177,7 @@ function TradeSetuuMainApp() {
                 theme={themeString}
                 isDark={isDark}
                 palette={T}
+                themeColors={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 onExitHub={() => switchTab('feed')}
@@ -2254,6 +2191,7 @@ function TradeSetuuMainApp() {
                 theme={themeString}
                 isDark={isDark}
                 palette={T}
+                themeColors={T}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
                 isPaid={isPaid}
@@ -2270,6 +2208,7 @@ function TradeSetuuMainApp() {
               activeTab={activeTab}
               isDark={isDark}
               palette={T}
+              themeColors={T}
               appLanguage={appLanguage}
               fontScale={fontScale}
               onSelectTab={switchTab}
@@ -2289,6 +2228,7 @@ function TradeSetuuMainApp() {
             visible={suggestFeatureModalVisible}
             onClose={() => setSuggestFeatureModalVisible(false)}
             themeColors={T}
+            palette={T}
             isDark={isDark}
             appVersion={syncedProfile?.version || '1.0.0-beta'}
           />
@@ -2672,6 +2612,7 @@ function TradeSetuuMainApp() {
             <ModuleErrorBoundary label="DocForge">
               <DocForgeMakerScreen
                 theme={T}
+                themeColors={T}
                 palette={T}
                 isDark={isDark}
                 appLanguage={appLanguage}
@@ -2704,6 +2645,7 @@ function TradeSetuuMainApp() {
                 visible={showNotificationsScreen}
                 theme={themeString}
                 palette={T}
+                themeColors={T}
                 isDark={isDark}
                 appLanguage={appLanguage}
                 fontScale={fontScale}
@@ -2823,6 +2765,7 @@ function TradeSetuuMainApp() {
           <SetuAiFloatingTrigger
             isDark={isDark}
             palette={T}
+            themeColors={T}
             mode={triggerMode}
             initialPosition={triggerPositionRef.current}
             onPositionChange={handleTriggerPositionChange}
@@ -2858,6 +2801,7 @@ function TradeSetuuMainApp() {
           <ConnectHomeScreen
             visible={showConnectScreen}
             palette={T}
+            themeColors={T}
             isDark={isDark}
             appLanguage={appLanguage}
             fontScale={fontScale}
@@ -2905,6 +2849,7 @@ function TradeSetuuMainApp() {
           <SetuAiCopilotScreen
             isDark={isDark}
             palette={T}
+            themeColors={T}
             appLanguage={appLanguage}
             fontScale={fontScale}
             floatingWindow={copilotFloating}
@@ -3147,6 +3092,7 @@ function TradeSetuuMainApp() {
             appLanguage={appLanguage}
             fontScale={fontScale}
             palette={T}
+            themeColors={T}
             isDark={isDark}
             onClose={() => setDrawerOpen(false)}
             profile={{
@@ -3229,7 +3175,7 @@ function TradeSetuuMainApp() {
               } else {
                 Alert.alert(
                   item?.title || itemId,
-                  'डमी सेक्शन — इसकी अलग फ़ाइल आगे जोड़ेंगे।'
+                  'यह सेक्शन अभी लाइव डेटा से कनेक्ट होना बाकी है।'
                 );
               }
             }}
@@ -3272,12 +3218,12 @@ export default function App() {
 const errStyles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#181C20',
+    backgroundColor: '#09111E',
     justifyContent: 'center',
     padding: 20,
   },
   card: {
-    backgroundColor: '#20262C',
+    backgroundColor: '#111C2D',
     borderColor: '#17A99B',
     borderWidth: 1,
     borderRadius: 16,
@@ -3287,7 +3233,7 @@ const errStyles = StyleSheet.create({
     margin: 12,
     padding: 12,
     borderRadius: 12,
-    backgroundColor: '#20262C',
+    backgroundColor: '#111C2D',
     borderWidth: 1,
     borderColor: '#E6B65C',
   },
@@ -3297,7 +3243,7 @@ const errStyles = StyleSheet.create({
     bottom: 92,
     zIndex: 95,
     elevation: 18,
-    backgroundColor: '#20262C',
+    backgroundColor: '#111C2D',
     borderColor: '#E6B65C',
     borderWidth: 1,
     paddingHorizontal: 10,
@@ -3305,18 +3251,18 @@ const errStyles = StyleSheet.create({
     borderRadius: 10,
   },
   diagChipTxt: {
-    color: '#F1F4F7',
+    color: '#F1F5F9',
     fontSize: 11,
     fontWeight: '800',
   },
   title: {
-    color: '#F1F4F7',
+    color: '#F1F5F9',
     fontSize: 15,
     fontWeight: '900',
     marginBottom: 6,
   },
   msg: {
-    color: '#A6B2BE',
+    color: '#A3B3C6',
     fontSize: 12.5,
     lineHeight: 18,
   },
@@ -3352,17 +3298,17 @@ const styles = StyleSheet.create({
     height: 225,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#14181C',
+    backgroundColor: '#060B14',
     alignItems: 'center',
     justifyContent: 'center',
   },
   videoThumb: { width: '100%', height: '100%', opacity: 0.75 },
   videoBadge: {
     position: 'absolute',
-    color: '#F1F4F7',
+    color: '#F1F5F9',
     fontSize: 12.5,
     fontWeight: '800',
-    backgroundColor: 'rgba(20, 24, 28, 0.78)',
+    backgroundColor: 'rgba(6, 11, 20, 0.78)',
     paddingHorizontal: 11,
     paddingVertical: 5,
     borderRadius: 8,
@@ -3424,7 +3370,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
 
-  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#283038', alignItems: 'center', justifyContent: 'center' },
+  closeBtn: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#19283E', alignItems: 'center', justifyContent: 'center' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'center', padding: 16 },
   modalBox: { borderRadius: 16, padding: 16, borderWidth: 1 },
   mHead: { fontSize: 16, fontWeight: '900', marginBottom: 10 },
