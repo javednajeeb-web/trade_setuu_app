@@ -1,6 +1,8 @@
 // src/features/settings/settingsStorage.js
 // Safe local persistence for non-sensitive Trade SETUU preferences & configuration
+// Uses AsyncStorage (primary) with expo-file-system fallback
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system';
 import {
   SCHEMA_VERSION,
@@ -9,18 +11,7 @@ import {
   getAllSettingsFlat,
 } from './settingsSchema';
 
-let LegacyFileSystem = null;
-try {
-  LegacyFileSystem = require('expo-file-system/legacy');
-} catch (_e) {
-  LegacyFileSystem = null;
-}
-
-const FS =
-  typeof FileSystem?.writeAsStringAsync === 'function'
-    ? FileSystem
-    : LegacyFileSystem || FileSystem;
-
+const STORAGE_KEY = '@tradesetuu_control_center_v1';
 const STORAGE_FILE_NAME = 'tradesetuu_control_center_v1.json';
 const MAX_STRING_LEN = 240;
 
@@ -35,14 +26,14 @@ let writeQueue = Promise.resolve();
 let cachedAllowedById = null;
 let cachedSchemaVersion = null;
 
-function enqueueFileOp(op) {
+function enqueueOp(op) {
   const next = writeQueue.then(op, op);
   writeQueue = next.catch(() => {});
   return next;
 }
 
 function getStorageUri() {
-  const docDir = FS?.documentDirectory || FileSystem?.documentDirectory;
+  const docDir = FileSystem?.documentDirectory;
   if (!docDir) return null;
   return `${docDir}${STORAGE_FILE_NAME}`;
 }
@@ -78,10 +69,6 @@ function normalizeThemeMode(val) {
   return val.trim().slice(0, 32);
 }
 
-/**
- * Strips any accidental sensitive keys if ever passed in, and keeps only
- * known schema-defined non-sensitive preference keys (plus editable trade strings).
- */
 export function sanitizeSettingsMap(rawMap = {}) {
   const defaults = buildDefaultSettingsMap();
   const allowedById = getAllowedSettingsMap();
@@ -125,9 +112,6 @@ export function sanitizeSettingsMap(rawMap = {}) {
   return clean;
 }
 
-/**
- * Migrates older or partial payloads cleanly to current SCHEMA_VERSION.
- */
 export function migrateSettingsPayload(payload) {
   const defaults = buildDefaultSettingsMap();
 
@@ -152,88 +136,80 @@ export function migrateSettingsPayload(payload) {
   };
 }
 
-/**
- * Loads saved settings safely. Returns cached/default values if file is missing or unreadable.
- */
 export async function loadSettingsSafe() {
   const defaults = buildDefaultSettingsMap();
-  const uri = getStorageUri();
 
-  if (!uri || typeof FS?.getInfoAsync !== 'function') {
-    return {
-      ok: true,
-      memoryOnly: true,
-      version: SCHEMA_VERSION,
-      values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
-    };
-  }
-
+  // 1. Try AsyncStorage first
   try {
-    const info = await FS.getInfoAsync(uri);
-    if (!info?.exists) {
-      return {
-        ok: true,
-        version: SCHEMA_VERSION,
-        values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
-      };
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ok: true, ...migrateSettingsPayload(parsed) };
     }
-    const content = await FS.readAsStringAsync(uri, { encoding: 'utf8' });
-    if (!content) {
-      return {
-        ok: true,
-        version: SCHEMA_VERSION,
-        values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
-      };
-    }
-    const parsed = JSON.parse(content);
-    return { ok: true, ...migrateSettingsPayload(parsed) };
-  } catch (_err) {
-    return {
-      ok: false,
-      version: SCHEMA_VERSION,
-      values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
-    };
+  } catch (_e) {
+    // Fall through to FileSystem
   }
+
+  // 2. Fallback to expo-file-system
+  const uri = getStorageUri();
+  if (uri && typeof FileSystem?.getInfoAsync === 'function') {
+    try {
+      const info = await FileSystem.getInfoAsync(uri);
+      if (info?.exists) {
+        const content = await FileSystem.readAsStringAsync(uri, { encoding: 'utf8' });
+        if (content) {
+          const parsed = JSON.parse(content);
+          const migrated = migrateSettingsPayload(parsed);
+          // Sync back to AsyncStorage
+          AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)).catch(() => {});
+          return { ok: true, ...migrated };
+        }
+      }
+    } catch (_err) {
+      // Ignore and return cache/defaults
+    }
+  }
+
+  return {
+    ok: true,
+    version: SCHEMA_VERSION,
+    values: memoryCache ? { ...defaults, ...memoryCache } : defaults,
+  };
 }
 
-/**
- * Saves sanitized preference values to local storage sequentially to avoid race conditions.
- */
 export async function saveSettingsSafe(valuesMap) {
   const cleanValues = sanitizeSettingsMap(valuesMap);
   memoryCache = { ...cleanValues };
 
-  const uri = getStorageUri();
   const envelope = {
     version: SCHEMA_VERSION,
     updatedAt: Date.now(),
     values: cleanValues,
   };
+  const serialized = JSON.stringify(envelope);
 
-  if (!uri || typeof FS?.writeAsStringAsync !== 'function') {
-    return { ok: true, values: cleanValues, memoryOnly: true };
-  }
+  return enqueueOp(async () => {
+    let saved = false;
 
-  return enqueueFileOp(async () => {
+    // 1. Save to AsyncStorage
     try {
-      await FS.writeAsStringAsync(uri, JSON.stringify(envelope), {
-        encoding: 'utf8',
-      });
-      return { ok: true, values: cleanValues };
-    } catch (err) {
-      return {
-        ok: false,
-        values: cleanValues,
-        memoryOnly: true,
-        error: err?.message || 'Failed to write settings file',
-      };
+      await AsyncStorage.setItem(STORAGE_KEY, serialized);
+      saved = true;
+    } catch (_e) {}
+
+    // 2. Mirror to FileSystem
+    const uri = getStorageUri();
+    if (uri && typeof FileSystem?.writeAsStringAsync === 'function') {
+      try {
+        await FileSystem.writeAsStringAsync(uri, serialized, { encoding: 'utf8' });
+        saved = true;
+      } catch (_err) {}
     }
+
+    return { ok: saved, values: cleanValues, memoryOnly: !saved };
   });
 }
 
-/**
- * Resets stored preferences back to schema defaults while optionally preserving themeMode.
- */
 export async function resetSettingsSafe(options = {}) {
   const preserveTheme = Boolean(options?.preserveTheme);
   const prevTheme = memoryCache?.themeMode;
@@ -242,39 +218,24 @@ export async function resetSettingsSafe(options = {}) {
     preserveTheme && prevTheme ? { ...defaults, themeMode: prevTheme } : { ...defaults };
 
   memoryCache = { ...nextDefaults };
-  const uri = getStorageUri();
+  const serialized = JSON.stringify({
+    version: SCHEMA_VERSION,
+    updatedAt: Date.now(),
+    values: nextDefaults,
+  });
 
-  return enqueueFileOp(async () => {
-    if (uri && typeof FS?.deleteAsync === 'function') {
+  return enqueueOp(async () => {
+    try {
+      await AsyncStorage.setItem(STORAGE_KEY, serialized);
+    } catch (_e) {}
+
+    const uri = getStorageUri();
+    if (uri && typeof FileSystem?.writeAsStringAsync === 'function') {
       try {
-        await FS.deleteAsync(uri, { idempotent: true });
-      } catch (_err) {
-        // Ignore delete error and try writing clean defaults
-      }
+        await FileSystem.writeAsStringAsync(uri, serialized, { encoding: 'utf8' });
+      } catch (_err) {}
     }
 
-    if (uri && typeof FS?.writeAsStringAsync === 'function') {
-      try {
-        await FS.writeAsStringAsync(
-          uri,
-          JSON.stringify({
-            version: SCHEMA_VERSION,
-            updatedAt: Date.now(),
-            values: nextDefaults,
-          }),
-          { encoding: 'utf8' }
-        );
-        return { ok: true, values: nextDefaults };
-      } catch (err) {
-        return {
-          ok: false,
-          values: nextDefaults,
-          memoryOnly: true,
-          error: err?.message || 'Failed to reset settings file',
-        };
-      }
-    }
-
-    return { ok: true, values: nextDefaults, memoryOnly: true };
+    return { ok: true, values: nextDefaults };
   });
 }
